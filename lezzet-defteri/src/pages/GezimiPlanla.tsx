@@ -31,7 +31,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
-import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
+import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, isimAra, metindeIsim, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
 import { BiletFormu, EtkinlikListesi, etkinliktenForm, type BiletForm } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
@@ -135,6 +135,21 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
 
   // BILGI SORUSU ("var mı, yok mu, ne var"): plan modu acilmaz, soru sorulmaz; dogrudan liste verilir, yoksa net soylenir
   const bilgiCevapla = async (y: GeziDurum, metin: string) => {
+    // ISIM (ör. "Ali Congun"): onbellek kullanilmaz, o isim icin hemen yeni arama; gunluk arama hakkini yemez
+    const ad = metindeIsim(metin)
+    if (ad) {
+      if (!apiAnahtari() || saglayici() !== 'gemini') {
+        kaydet({ ...y, sohbet: [...y.sohbet, { kim: 'ai', metin: 'Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).' }] })
+        return
+      }
+      setMesgul(`“${ad}” aranıyor…`)
+      const l = await isimAra(ad, async (b, s2, x) => (await aiSakaryaBuHafta(b, s2, seciliSehir, x)) as Etkinlik[])
+      const cevap2 = l.length
+        ? `“${ad}” için 30 gün içinde ${l.length} etkinlik:\n` + l.slice(0, 15).map((e) => `• ${e.ad} — ${tarihYaz(e.tarih, e.saat)}${e.yer ? `, ${e.yer}` : ''}${e.il ? ` (${e.il})` : ''}`).join('\n')
+        : `“${ad}” için 30 gün içinde etkinlik yok.`
+      kaydet({ ...y, sohbet: [...y.sohbet, { kim: 'ai', metin: cevap2 }] })
+      return
+    }
     const sehir = metindeSehir(metin, seciliSehir) ?? seciliSehir
     const { tur, bas, gun: kacGun, etiket } = soruCoz(metin)
     if (!etkinlikOnbellek(sehir) && (!apiAnahtari() || saglayici() !== 'gemini')) {

@@ -13,6 +13,7 @@ import {
   etkinlikOnbellek,
   etkinlikAnahtar,
   etkinlikYukle,
+  isimAra,
   haftaSuz,
   hatirlatSenkron,
   kalanYazi,
@@ -229,11 +230,14 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
   const [toast, goster] = useToast()
 
   // Her sehir icin gunde 1 kez aranir; 24 saat icinde o sehrin onbelleginden gosterilir (Bu Hafta ve Kültürel yerler ayni arama)
-  const yukle = async (il: string) => {
+  const [isim, setIsim] = useState('')
+  const [isimSonuc, setIsimSonuc] = useState<{ isim: string; liste: Etkinlik[] } | null>(null)
+  // zorla = Yenile: 24 saat onbellek beklenmez
+  const yukle = async (il: string, zorla = false) => {
     const no = ++sira.current
     setHata('')
     setDurum('')
-    const onbellekte = etkinlikOnbellek(il)
+    const onbellekte = zorla ? undefined : etkinlikOnbellek(il)
     if (onbellekte) {
       setHepsi(haftaSuz(onbellekte.liste, new Date(), ARAMA_GUN))
       setZaman(onbellekte.zaman)
@@ -245,10 +249,10 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
       setHata('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
       return
     }
-    setHepsi(null)
+    if (!zorla) setHepsi(null)
     setDurum(`${il}: etkinlikler aranıyor…`)
     try {
-      const r = await etkinlikYukle(il, async (bas, son, s) => (await aiSakaryaBuHafta(bas, son, s)) as Etkinlik[])
+      const r = await etkinlikYukle(il, async (bas, son, s) => (await aiSakaryaBuHafta(bas, son, s)) as Etkinlik[], zorla)
       if (no !== sira.current) return
       setHepsi(r.liste)
       setZaman(r.zaman)
@@ -263,9 +267,29 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
     void yukle(sehir)
   }, [sehir])
 
+  // ISME GORE ARA: onbellek kullanilmaz, o isim icin hemen yeni arama; gunluk 1 arama hakkini yemez
+  const isimleAra = async () => {
+    const ad = isim.trim()
+    if (ad.length < 3 || durum) return
+    if (!apiAnahtari() || saglayici() !== 'gemini') {
+      setHata('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
+      return
+    }
+    setHata('')
+    setDurum(`“${ad}” aranıyor…`)
+    try {
+      const l = await isimAra(ad, async (bas, son, x) => (await aiSakaryaBuHafta(bas, son, sehir, x)) as Etkinlik[])
+      setIsimSonuc({ isim: ad, liste: l })
+    } catch (e) {
+      setHata((e as Error).message)
+    }
+    setDurum('')
+  }
   const biletBul = (e: Etkinlik) => (e.tarih ? biletler.find((b) => etkinlikAnahtar(b) === etkinlikAnahtar(e)) : undefined)
   const liste = hepsi ? haftaSuz(hepsi, new Date(), gun) : null
-  const gorunen = (liste ?? []).filter((e) => cip === 'Hepsi' || e.tur === cip)
+  const gorunenListe = (liste ?? []).filter((e) => cip === 'Hepsi' || e.tur === cip)
+  // Isim aramasi sonucu en ustte gosterilir (hangi sehirde ve hangi gunde olursa olsun)
+  const gorunen = isimSonuc ? isimSonuc.liste : gorunenListe
   const fiyatYaz = (e: Etkinlik) => e.fiyat || YOK
 
   // Iki dugme: Bilet al (disarida tarayicida) ve Bilet aldım, gideceğim (form)
@@ -320,6 +344,35 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
           </button>
         ))}
       </div>
+      {/* YENILE: 24 saat onbellek beklenmez, o sehir icin hemen yeni arama. ISME GORE ARA: o isim icin hemen yeni arama */}
+      <div className="flex items-stretch gap-2" data-etk-araclar>
+        <button className="lz-btn-soft !min-h-[48px] !px-3 text-[13.5px] flex-shrink-0" disabled={!!durum} onClick={() => void yukle(sehir, true)} data-etk-yenile>
+          ↻ Yenile
+        </button>
+        <input
+          className="lz-input !min-h-[48px] flex-1 min-w-0 text-[14px]"
+          placeholder="İsme göre ara"
+          value={isim}
+          onChange={(e) => setIsim(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void isimleAra()}
+          data-etk-isim
+        />
+        <button className="lz-btn-soft !min-h-[48px] !px-3 text-[13.5px] flex-shrink-0" disabled={isim.trim().length < 3 || !!durum} onClick={() => void isimleAra()} data-etk-isim-ara>
+          Ara
+        </button>
+      </div>
+      {isimSonuc && (
+        <button
+          className="lz-chip !bg-lz-600 !border-lz-600 !text-white"
+          onClick={() => {
+            setIsimSonuc(null)
+            setIsim('')
+          }}
+          data-etk-isim-cip
+        >
+          “{isimSonuc.isim}” · {isimSonuc.liste.length} sonuç ✕
+        </button>
+      )}
       {durum && <p className={`text-[13.5px] ${T_SOLUK}`}>{durum}</p>}
       {hata && (
         <div className="rounded-xl bg-amber-50 dark:bg-[#33270f] px-3 py-2">
@@ -339,7 +392,7 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
       {durum && !liste && <IskeletKartlar adet={4} />}
       {liste && !durum && !hata && gorunen.length === 0 && (
         <div className={`lz-card p-6 text-center text-sm ${T_GOVDE}`} data-etk-bos>
-          {cip === 'Hepsi' ? `Önümüzdeki ${gun} gün için etkinlik bulunamadı.` : `Önümüzdeki ${gun} gün için ${cip.toLocaleLowerCase('tr')} bulunamadı.`}
+          {isimSonuc ? `“${isimSonuc.isim}” için 30 gün içinde etkinlik bulunamadı.` : cip === 'Hepsi' ? `Önümüzdeki ${gun} gün için etkinlik bulunamadı.` : `Önümüzdeki ${gun} gün için ${cip.toLocaleLowerCase('tr')} bulunamadı.`}
         </div>
       )}
       {gorunen.map((e, i) => {

@@ -23,6 +23,7 @@ export interface Etkinlik {
   aciklama?: string
   sure?: string // ör. "120 dk"
   seanslar?: string[] // sinema: o gunun seans saatleri (SS:DD), tekrarsiz
+  il?: string // adres satirindaki il (sehir, sayfadaki etiketten degil adresten bakilir)
 }
 
 const KEY = 'lz-etkinlik-hafta' // { [sehir]: { zaman, liste } } : her sehir ayri, 24 saat
@@ -260,9 +261,10 @@ export async function hatirlatSenkron(): Promise<void> {
 // ORTAK ARAMA: Bu Hafta ve Kültürel yerler ayni gunluk aramayi kullanir (sehir basina gunde 1 kez, 24 saat; ikinci arama yapilmaz).
 // Ayni anda iki ekran isterse tek istek paylasilir.
 const suren = new Map<string, Promise<{ liste: Etkinlik[]; zaman: number }>>()
-export function etkinlikYukle(sehir: string, ara: (bas: string, son: string, sehir: string) => Promise<Etkinlik[]>): Promise<{ liste: Etkinlik[]; zaman: number }> {
+// zorla = Yenile: 24 saat onbellek beklenmez, o sehir icin hemen yeni arama yapilir
+export function etkinlikYukle(sehir: string, ara: (bas: string, son: string, sehir: string) => Promise<Etkinlik[]>, zorla = false): Promise<{ liste: Etkinlik[]; zaman: number }> {
   const eski = etkinlikOnbellek(sehir)
-  if (eski) return Promise.resolve({ liste: haftaSuz(eski.liste, new Date(), ARAMA_GUN), zaman: eski.zaman })
+  if (eski && !zorla) return Promise.resolve({ liste: haftaSuz(eski.liste, new Date(), ARAMA_GUN), zaman: eski.zaman })
   const bekleyen = suren.get(sehir)
   if (bekleyen) return bekleyen
   const is = (async () => {
@@ -294,3 +296,46 @@ export function gunlerinEtkinlikleri(liste: Etkinlik[], bas: string, gun: number
   return liste.filter((e) => e.tarih && e.tarih >= bas && e.tarih <= son)
 }
 export const etkinlikAdAyni = (x: string, y: string) => sade(x) === sade(y)
+
+// ISIM ARAMASI (ör. "Ali Congun"): onbellek kullanilmaz, o isim icin hemen yeni arama yapilir.
+// Gunluk 1 arama hakkini yemez: sehrin onbellek zamani degismez; bulunanlar yalnizca o sehrin listesine eklenir.
+export async function isimAra(isim: string, ara: (bas: string, son: string, isim: string) => Promise<Etkinlik[]>): Promise<Etkinlik[]> {
+  const simdi = new Date()
+  const ham = await ara(gunYaz(simdi), gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + ARAMA_GUN)), isim)
+  const temiz = haftaSuz(ham, simdi, ARAMA_GUN)
+  try {
+    const hepsi = JSON.parse(localStorage.getItem(KEY) || '{}') as Record<string, { zaman: number; liste: Etkinlik[] }>
+    let degisti = false
+    for (const [sehir, kayit] of Object.entries(hepsi)) {
+      const il = sehrinIli(sehir).toLocaleLowerCase('tr')
+      const yeni = temiz.filter((e) => (e.il ?? '').toLocaleLowerCase('tr') === il && !kayit.liste.some((x) => etkinlikAnahtar(x) === etkinlikAnahtar(e)))
+      if (yeni.length) {
+        kayit.liste = [...kayit.liste, ...yeni]
+        degisti = true
+      }
+    }
+    if (degisti) localStorage.setItem(KEY, JSON.stringify(hepsi))
+  } catch {
+    /* yok */
+  }
+  return temiz
+}
+// Mesajdan isim: sehir, zaman, tur ve soru sozcukleri atilir; geriye kalan (ör. "Ali Congun") isimdir. Kalmazsa ''.
+const ISIM_DISI = new Set(
+  ('da de ta te nda nde dan den a e ya ye var mı mi mu mü yok ne neler hangi içinde gün günü ay hafta bu bugün yarın boyunca için bana bize listele listesini listesi çıkar nerede zaman kaç ' +
+    'gösterisi gösteri gösterileri etkinlik etkinlikler etkinliği etkinlikleri konser konseri konserleri tiyatro tiyatrosu oyun oyunu oyunları festival festivali sergi sergisi stand up standup standap standart ' +
+    'anadolu avrupa yakası bilet bileti biletleri sonu ilgili hakkında araştır ara bak bul lütfen acaba şu şuna ile ve veya ya da mı? ' +
+    'pazartesi salı çarşamba perşembe cuma cumartesi pazar bir iki üç otuz yedi tüm hepsi önümüzdeki gelecek sonraki').split(' ')
+)
+export function metindeIsim(metin: string): string {
+  const iller = new Set(ILLER.flatMap((x) => x.toLocaleLowerCase('tr').split(' ')))
+  const kalan = metin
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .filter((w) => {
+      const k = w.toLocaleLowerCase('tr')
+      return !ISIM_DISI.has(k) && !iller.has(k) && !/^\d+$/.test(k)
+    })
+  const isim = kalan.join(' ').trim()
+  return isim.length >= 3 ? isim : ''
+}

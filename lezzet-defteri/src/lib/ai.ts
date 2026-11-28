@@ -1914,7 +1914,7 @@ export const BILET_PLATFORMLARI = [
 ]
 // [SECILI SEHIR]'DE BU HAFTA: secili sehir ve cevresinin 30 gunluk etkinlikleri (Tiyatro, Stand-up, Konser, Festival, Sergi).
 // Google aramasi gerektirir (yalnizca Gemini). Bulamazsa bos liste (uydurmaz).
-export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[]> {
+export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya', isim = ''): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[]; il?: string }[]> {
   if (saglayici() !== 'gemini') throw new Error('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
   // İstanbul iki yaka olarak aranir: yalnizca secilen yakadaki ilceler
   const il = sehir.startsWith('İstanbul') ? 'İstanbul' : sehir
@@ -1922,9 +1922,12 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
   // Belediye sayfalari: yalnizca Kocaeli ve Sakarya Büyükşehir (İBB ve digerleri bakilmaz)
   const belediyeli = il === 'Sakarya' || il === 'Kocaeli'
   const nerede = yaka ? `İstanbul’un ${yaka}’ndaki ilçelerinde (YALNIZCA bu yaka; diğer yakadaki etkinlikleri YAZMA)` : `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde`
-  const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[] }>(
+  const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[]; il?: string }[] }>(
     'Sen bir etkinlik takipçisisin. Google’da güncel bilgilerle araştır: ' +
-      `${nerede}, ` +
+      // ISIM ARAMASI: yalnizca o isim (sanatci, oyun, gosteri); sehirle sinirli degil
+      (isim
+        ? `YALNIZCA şu isimle ilgili etkinlikleri ara: "${isim}" (sanatçı, oyun, gösteri ya da etkinlik adı). Türkiye genelinde, hangi şehirde olursa olsun; başka etkinlik YAZMA. `
+        : `${nerede}, `) +
       'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 5 tür: Tiyatro, Stand-up (stand-up ve tek kişilik komedi gösterileri; bunları Tiyatro diye yazma), Konser, Festival, Sergi (müze, galeri ve kültür merkezlerindeki sergiler). Sinema ve film seansı YAZMA. ' +
       'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması ve şu bilet satış platformlarının hepsi: ' +
       `${BILET_PLATFORMLARI.join(', ')}. Büyük küçük ayırma, hiçbirini atlama. Listede olmayan ama Türkiye’de geçerli yeni / küçük bir bilet platformunda bulursan onu da yaz (gerçek linkiyle; UYDURMA). ` +
@@ -1938,8 +1941,10 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
       'saat: SS:DD; bilinmiyorsa boş bırak, UYDURMA. yer: salon / mekan adı ve ilçe. fiyat: bilet fiyatı (ör. "250 TL"); ücretsizse tam olarak "Ücretsiz"; bulamazsan boş bırak, UYDURMA. ' +
       'link: etkinliğin gerçek sayfası; bulamazsan boş bırak, UYDURMA. ' +
       'satis_yeri: biletin satıldığı platformun adı (yukarıdaki listeden; gişe ise "Gişe"); bulamazsan boş. bilet_link: biletin satın alındığı GERÇEK sayfanın linki (aramada bulduğun); bulamazsan boş bırak, UYDURMA. ' +
+      'ŞEHİR ADRESTEN: etkinliğin şehrine sayfadaki şehir etiketinden DEĞİL, mekanın ADRES satırından bak. Örnek: adres "… Adapazarı / Sakarya" ise şehir Sakarya’dır; sayfadaki şehir etiketi başka yazsa bile ona bakma. il: adres satırındaki il adı (bulamazsan boş). ' +
+      'Bubilet ve Biletinial’in şehir / etkinlik sayfalarına MUTLAKA bak: tarihi aralık içinde olan ve bu ikisinden birinde bilet linki bulunan etkinlik varsa onu listeye yaz, listeyi BOŞ bırakma. ' +
       'Etkinlik bulamazsan BOŞ liste döndür. Türkçe yaz.',
-    `Tarih aralığı: ${bas} ile ${son} arası (ikisi de dahil)\nYer: ${sehir} ve çevresi`,
+    `Tarih aralığı: ${bas} ile ${son} arası (ikisi de dahil)\n${isim ? `İsim: ${isim}` : `Yer: ${sehir} ve çevresi`}`,
     {
       type: 'object',
       additionalProperties: false,
@@ -1950,7 +1955,7 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'tur', 'tarih', 'saat', 'yer', 'fiyat', 'link', 'satis_yeri', 'bilet_link', 'belediye', 'adres', 'aciklama', 'sure', 'seanslar'],
+            required: ['ad', 'tur', 'tarih', 'saat', 'yer', 'fiyat', 'link', 'satis_yeri', 'bilet_link', 'belediye', 'adres', 'aciklama', 'sure', 'seanslar', 'il'],
             properties: {
               ad: { type: 'string' },
               tur: { type: 'string' },
@@ -1965,7 +1970,8 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
               adres: { type: 'string' },
               aciklama: { type: 'string' },
               sure: { type: 'string' },
-              seanslar: { type: 'array', items: { type: 'string' } }
+              seanslar: { type: 'array', items: { type: 'string' } },
+              il: { type: 'string' }
             }
           }
         }
@@ -1988,7 +1994,8 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
     adres: String(e.adres ?? '').trim(),
     aciklama: String(e.aciklama ?? '').trim(),
     sure: String(e.sure ?? '').trim(),
-    seanslar: Array.isArray(e.seanslar) ? e.seanslar.map((x) => String(x).trim()) : []
+    seanslar: Array.isArray(e.seanslar) ? e.seanslar.map((x) => String(x).trim()) : [],
+    il: String(e.il ?? '').trim()
   }))
 }
 
