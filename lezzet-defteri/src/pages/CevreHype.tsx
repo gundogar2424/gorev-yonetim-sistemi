@@ -6,12 +6,12 @@ import { ayniMekan, mesafeKm, mesafeYaz, oneriKaydet } from '../lib/mekan'
 import { merkezAl, useMerkez } from '../lib/merkez'
 import { fiyatYazi } from '../lib/mekanGoster'
 import { disariAc } from '../lib/disariAc'
-import { DahaFazlaGoster, MESAFE_KM } from '../components/DahaFazla'
+import { MESAFE_KM, MesafeCipleri } from '../components/DahaFazla'
 import { guvenSkoru, ReklamRozeti } from './Takip'
 import { Header, IskeletKartlar, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
 
 // CEVREMDEKI HYPE: bulundugun yerin cevresinde son zamanlarda cok konusulan, yuksek puanli, HENUZ KAYITLI OLMAYAN yerler.
-// Konum onceligi Yakininda ile ayni (GPS > yazilan semt > son GPS en fazla 6 saat). 1 km ile baslar; Daha fazla goster ile 3, 5, 10 km.
+// Konum onceligi Yakininda ile ayni (GPS > yazilan semt > son GPS en fazla 6 saat). 1 km ile baslar; ustteki mesafe ciplerinden 1, 3, 10, 30 km secilir.
 // Tek aramada en fazla 25 mekan; ayni arama 24 saat onbellekten gosterilir (para harcanmaz).
 
 const KEY = 'lz-cevre-hype' // { [anahtar]: { zaman, merkez, km, liste } }
@@ -137,6 +137,8 @@ export default function CevreHype() {
           <p className={`text-[13.5px] ${T_SOLUK}`}>Konum alınıyor…</p>
         ) : null}
 
+        {/* Mesafe cipleri: yalnizca secilen mesafe aranir (30 km birden taranmaz) */}
+        {mz.durum === 'tamam' && <MesafeCipleri km={km} sec={(yeni) => setKm(yeni)} kapali={!!durum} />}
         {durum && <p className={`text-[13.5px] ${T_SOLUK}`}>{durum}</p>}
         {hata && <p className="rounded-xl bg-amber-50 dark:bg-[#33270f] text-amber-900 dark:text-amber-200 text-[13.5px] px-3 py-2">{hata}</p>}
         {zaman > 0 && !durum && (
@@ -193,7 +195,6 @@ export default function CevreHype() {
           </div>
         )}
 
-        {mz.durum === 'tamam' && liste && <DahaFazlaGoster simdiKm={km} kapali={!!durum} buyut={(yeni) => setKm(yeni)} />}
         <p className={`text-[12px] ${T_SOLUK}`}>
           Kayıtlı mekanların burada gösterilmez. Bir aramada en fazla 25 mekan araştırılır; aynı arama 24 saat içinde yeniden para harcamaz. Google araması yalnızca Gemini’de çalışır ve Ayarlar’daki harcama sayacına eklenir.
         </p>

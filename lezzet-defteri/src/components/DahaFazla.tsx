@@ -1,17 +1,16 @@
-// MESAFE: Harita ve Mekanlarim ayni dugmeyi kullanir. 1 km ile baslar; her dokunusta 3, 5, 10 km.
-export const MESAFE_KM = [1, 3, 5, 10]
+// MESAFE: her yerde tek set. 1 km, 3 km, 10 km, 30 km; baslangic her zaman 1 km.
+// Yakınımda ne var?, Yakınında suzgeci, Konum karti, Harita, Çevremdeki Hype ayni cipleri kullanir.
+// 10 km ya da 30 km birden taranmaz: cipe basinca yalnizca o mesafe gelir.
+export const MESAFE_KM = [1, 3, 10, 30]
 
-export function sonrakiKm(km: number): number | undefined {
-  const i = MESAFE_KM.indexOf(km)
-  return i >= 0 ? MESAFE_KM[i + 1] : undefined
-}
-
-export function DahaFazlaGoster({ simdiKm, buyut, kapali = false }: { simdiKm: number; buyut: (km: number) => void; kapali?: boolean }) {
-  const s = sonrakiKm(simdiKm)
-  if (!s) return null
+export function MesafeCipleri({ km, sec, kapali = false }: { km: number; sec: (km: number) => void; kapali?: boolean }) {
   return (
-    <button className="lz-btn-soft w-full text-[14px]" disabled={kapali} onClick={() => buyut(s)}>
-      Daha fazla göster ({s} km)
-    </button>
+    <div className="grid grid-cols-4 gap-2" data-mesafe-cipleri>
+      {MESAFE_KM.map((k) => (
+        <button key={k} className={`lz-chip justify-center !px-1 ${km === k ? 'lz-chip-on' : ''}`} disabled={kapali} onClick={() => sec(k)}>
+          {k} km
+        </button>
+      ))}
+    </div>
   )
 }

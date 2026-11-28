@@ -24,7 +24,7 @@ export function sinirsizTeklif(m: LzMekan): string {
 export default function Sinirsiz() {
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const kayitli = mekanlar.filter((m) => sinirsizTeklif(m))
-  const [km, setKm] = useState(10)
+  const [km, setKm] = useState(1)
   const [konum, setKonum] = useState<Konum>()
   const [sonuc, setSonuc] = useState<(MekanOnerisi & { km?: number })[] | null>(null)
   const [durum, setDurum] = useState('')
@@ -74,7 +74,7 @@ export default function Sinirsiz() {
         <div className="lz-card p-4 space-y-2.5">
           <div className={`font-semibold ${T_BASLIK}`}>Yakınımda sınırsız yemek</div>
           <div className="flex gap-1.5">
-            {[1, 3, 5, 10, 0].map((x) => (
+            {[1, 3, 10, 30, 0].map((x) => (
               <button key={x} className={`lz-chip justify-center flex-1 !px-1 text-[12.5px] ${km === x ? 'lz-chip-on' : ''}`} onClick={() => setKm(x)}>
                 {x ? `${x} km` : 'Sınırsız'}
               </button>

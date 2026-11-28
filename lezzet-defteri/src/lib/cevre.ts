@@ -11,7 +11,7 @@ const KEY_CEVRE = 'lz-cevre-onbellek'
 const AYNI_YER_M = 100
 const ONBELLEK_SAAT = 24
 const GOOGLE_SN = 4
-export const YARICAPLAR = [1000, 3000, 5000, 10000]
+export const YARICAPLAR = [1000, 3000, 10000, 30000] // tek mesafe seti: 1, 3, 10, 30 km
 
 function oku<T>(k: string): T | null {
   try {

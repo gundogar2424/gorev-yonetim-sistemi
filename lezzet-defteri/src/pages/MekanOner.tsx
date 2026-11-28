@@ -48,7 +48,7 @@ function onbellekYaz(anahtar: string, liste: MekanOnerisi[]): void {
 
 type Yemek = { ad: string }
 type Arama = { istek: string; hesap: string; diyet: string; yemek?: Yemek }
-const YARICAPLAR = [1, 3, 5, 10, 0] // 0: sinirsiz
+const YARICAPLAR = [1, 3, 10, 30, 0] // tek mesafe seti; 0: sinirsiz
 const KEY_KM = 'lz-oneri-km'
 const KEY_SEKME = 'lz-oneri-sekme'
 type Sekme = 'oner' | 'yemek' | 'hesap' | 'diyet'
@@ -75,9 +75,10 @@ export default function MekanOner() {
   const [km, setKm] = useState<number>(() => {
     try {
       const v = localStorage.getItem(KEY_KM)
-      return v === null ? 5 : Number(v)
+      // Baslangic 1 km; eski kayittaki 5 km artik yok
+      return v === null || !YARICAPLAR.includes(Number(v)) ? 1 : Number(v)
     } catch {
-      return 5
+      return 1
     }
   })
   const [sekme, setSekme] = useState<Sekme>(() => {

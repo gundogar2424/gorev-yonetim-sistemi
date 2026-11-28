@@ -8,7 +8,7 @@ import 'leaflet.markercluster/dist/MarkerCluster.css'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { Header, Icon, T_BASLIK, T_SOLUK } from '../components/ui'
-import { DahaFazlaGoster } from '../components/DahaFazla'
+import { MesafeCipleri } from '../components/DahaFazla'
 import { mesafeKm, type Konum } from '../lib/mekan'
 import { yeriKaydet, type YakinYer } from '../lib/burada'
 import { YARICAPLAR, akilliKonum, cevreGetir, onceYaz, sonKonum, yurumeYaz } from '../lib/cevre'
@@ -133,7 +133,7 @@ export default function Harita() {
   }, [])
   // Merkez ya da yaricap degisince cevre (arka planda)
   useEffect(() => {
-    if (merkez) void cevreYukle(merkez, yaricap)
+    if (merkez) void cevreYukle(merkez, Math.min(yaricap, 10000))
   }, [merkez?.lat, merkez?.lon, yaricap])
 
   // Harita bir kez kurulur
@@ -329,6 +329,7 @@ export default function Harita() {
   const seciliSatir = satirlar.find((x) => x.anahtar === secili)
   const liste = seciliSatir ? [seciliSatir, ...satirlar.filter((x) => x !== seciliSatir)] : satirlar
   const sonraki = YARICAPLAR[adim + 1]
+  const adimSec = (km: number) => setAdim(Math.max(0, YARICAPLAR.indexOf(km * 1000)))
 
   return (
     // Sayfa ekrana sabit: belge kaymaz. Alt menu (z-20) ve + dugmesi panelin ustunde; liste sonu onlarin ustunde biter.
@@ -363,7 +364,7 @@ export default function Harita() {
               <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">Çevre yavaş geliyor.</p>
               <p className={`text-[11.5px] ${T_SOLUK}`}>Kayıtlı mekanların ekranda; harita kullanılabilir.</p>
               {merkez && (
-                <button className="text-[12.5px] font-semibold text-lz-600 underline mt-0.5" onClick={() => void cevreYukle(merkez, yaricap, true)}>
+                <button className="text-[12.5px] font-semibold text-lz-600 underline mt-0.5" onClick={() => void cevreYukle(merkez, Math.min(yaricap, 10000), true)}>
                   ↻ Tekrar dene
                 </button>
               )}
@@ -372,7 +373,7 @@ export default function Harita() {
           {!yukleniyor && guncel > 0 && merkez && (
             <span className={`pointer-events-auto text-[12px] rounded-full bg-white/95 dark:bg-[#231E18]/95 px-3 py-1 shadow ${T_SOLUK}`}>
               Son güncelleme {onceYaz(guncel)} ·{' '}
-              <button className="text-lz-600 font-semibold underline" onClick={() => void cevreYukle(merkez, yaricap, true)}>
+              <button className="text-lz-600 font-semibold underline" onClick={() => void cevreYukle(merkez, Math.min(yaricap, 10000), true)}>
                 Yenile
               </button>
             </span>
@@ -382,7 +383,7 @@ export default function Harita() {
               <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">{uyari}</p>
               <p className={`text-[11.5px] ${T_SOLUK}`}>Kayıtlı mekanların görünmeye devam ediyor.</p>
               {merkez && (
-                <button className="text-[12.5px] font-semibold text-lz-600 underline mt-0.5" onClick={() => void cevreYukle(merkez, yaricap, true)}>
+                <button className="text-[12.5px] font-semibold text-lz-600 underline mt-0.5" onClick={() => void cevreYukle(merkez, Math.min(yaricap, 10000), true)}>
                   ↻ Tekrar dene
                 </button>
               )}
@@ -443,6 +444,8 @@ export default function Harita() {
                 ))}
               </select>
             </div>
+            {/* Mesafe cipleri: 1, 3, 10, 30 km (yalnizca Yakınımdakiler'de; sehir secilince o sehrin tamami) */}
+            {!sehir && <MesafeCipleri km={yaricap / 1000} sec={adimSec} />}
             <div className="flex flex-wrap gap-1.5">
               {SUZGEC.map(([k, ad]) => (
                 <button key={k} className={`lz-chip !min-h-[48px] text-[12.5px] ${suzgec === k ? 'lz-chip-on' : ''}`} onClick={() => setSuzgec(k)}>
@@ -504,9 +507,8 @@ export default function Harita() {
               </div>
             ))}
             {!liste.length && !yukleniyor && (
-              <p className={`text-[13px] text-center py-4 ${T_SOLUK}`}>Bu alanda mekan yok. {sonraki ? 'Daha geniş bakmayı dene.' : ''}</p>
+              <p className={`text-[13px] text-center py-4 ${T_SOLUK}`}>Bu alanda mekan yok. {sonraki ? 'Üstteki mesafe çiplerinden daha genişini seç.' : ''}</p>
             )}
-            {!sehir && merkez && <DahaFazlaGoster simdiKm={yaricap / 1000} kapali={yukleniyor} buyut={() => setAdim(adim + 1)} />}
             {/* Cevremdeki Hype: yakinda cok konusulan, henuz kayitli olmayan yerler (ayri ekran) */}
             <button className="lz-btn-soft w-full text-[14px]" onClick={() => navigate('/cevre-hype')} data-cevre-hype>
               ★ Çevremdeki Hype

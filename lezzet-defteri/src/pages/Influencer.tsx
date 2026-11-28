@@ -53,7 +53,7 @@ export default function Influencer() {
   const [zaman, setZaman] = useState<'son' | 'tum'>('tum')
   const [yerSecim, setYerSecim] = useState<'her' | 'yakin' | 'sehir'>('her')
   const [sehir, setSehir] = useState('')
-  const [km, setKm] = useState(10)
+  const [km, setKm] = useState(1)
   const [tur, setTur] = useState('Hepsi')
   const [sira, setSira] = useState<'begeni' | 'ovdu' | 'yeni'>('begeni')
   const [baslik, setBaslik] = useState('')
@@ -277,7 +277,7 @@ export default function Influencer() {
               </div>
               {yerSecim !== 'her' && (
                 <div className="flex gap-1.5">
-                  {[3, 5, 10, 25].map((x) => (
+                  {[1, 3, 10, 30].map((x) => (
                     <button key={x} className={`lz-chip justify-center flex-1 text-[12.5px] ${km === x ? 'lz-chip-on' : ''}`} onClick={() => setKm(x)}>
                       {x} km
                     </button>

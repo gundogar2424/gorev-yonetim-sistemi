@@ -9,7 +9,7 @@ import { bugunAyYil, odemeler, tlYaz } from '../lib/harcama'
 import type { LzMekan } from '../types'
 import { Header, Icon, IskeletKartlar, T_BASLIK, T_GOVDE, T_SOLUK, Thumb } from '../components/ui'
 import { SonAramalar } from '../components/SonAramalar'
-import { DahaFazlaGoster, MESAFE_KM } from '../components/DahaFazla'
+import { MESAFE_KM, MesafeCipleri } from '../components/DahaFazla'
 import { aiMekanHype, apiAnahtari } from '../lib/ai'
 import { bildirimIzniIste, kampanyaKontrolEt, sonKontrol, useKampanyaDurumu } from '../lib/kampanya'
 import { etiketAdi, fiyatSeviyesi, kulturelMi } from '../lib/mekanGoster'
@@ -48,7 +48,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const [sadeceGidilmedi, setSadeceGidilmedi] = useState(false)
   const [sadeceYeni, setSadeceYeni] = useState(false)
   const [sehirSec, setSehirSec] = useState('') // Sehir sec: '' = Tümü
-  const [yakinMod, setYakinMod] = useState(false) // "Yakınımda ne var?" ile acildi: 1/3/10/30 km cipleri // son 7 gunde eklenenler, en yeni ustte
+  const [, setYakinMod] = useState(false) // "Yakınımda ne var?" ile acildi: 1/3/10/30 km cipleri // son 7 gunde eklenenler, en yeni ustte
   // Mekan sayfasindaki etikete / yemege dokununca buraya ?etiket= / ?yemek= ile gelinir
   const [params] = useSearchParams()
   const [kulturel, setKulturel] = useState(() => {
@@ -189,7 +189,9 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
       setHypeDurum(`${(e as Error).message}`)
     }
   }
-  const yakinlar = konum ? sirali.filter((m) => (mesafe(m) ?? 1e9) <= YAKIN_KM) : []
+  // Konum karti: secili mesafe (yoksa 1 km) icindeki kayitli mekan sayisi
+  const kartKm = yaricap || MESAFE_KM[0]
+  const kartSayi = konum ? liste.filter((m) => (mesafe(m) ?? 1e9) <= kartKm).length : 0
   // Hype suzgeci bos kalinca uyari kucuk kalir, altinda (hype haric ayni suzgeclerle) mekanlar gosterilir
   const hypeBos = sadeceHype && !hypeDurum && liste.length > 0 && sirali.length === 0
   const gosterilen = hypeBos
@@ -261,7 +263,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             setSehirSec('')
             setKulturel(false)
             setYakinMod(true)
-            setYaricap(YAKIN_CIPLER[0])
+            setYaricap(MESAFE_KM[0])
             if (!konum) void merkezAl(true)
             listeyeGit()
           }}
@@ -338,7 +340,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             >
               Yeni
             </button>
-            {/* Yakininda: ayri ekran degil; ayni liste 1 km icindekilerle, yakindan uzaga (Daha fazla goster ile 3, 5, 10 km) */}
+            {/* Yakininda: ayri ekran degil; ayni liste 1 km icindekilerle, yakindan uzaga (ustteki mesafe cipleri: 1, 3, 10, 30 km) */}
             <button
               className={`lz-chip col-span-2 justify-center !whitespace-normal text-center leading-tight ${yaricap > 0 ? 'lz-chip-on' : ''}`}
               onClick={() => {
@@ -384,14 +386,10 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
               )}
             </div>
           )}
-          {/* "Yakınımda ne var?" ile acildiysa mesafe cipleri: yalnizca secilen mesafe kadar bakilir */}
-          {yakinMod && yaricap > 0 && (
-            <div className="grid grid-cols-4 gap-2" data-yakin-cipler>
-              {YAKIN_CIPLER.map((k) => (
-                <button key={k} className={`lz-chip justify-center !px-1 ${yaricap === k ? 'lz-chip-on' : ''}`} onClick={() => setYaricap(k)}>
-                  {k} km
-                </button>
-              ))}
+          {/* Mesafe cipleri (Yakınımda ne var? ve Yakınında): 1, 3, 10, 30 km; yalnizca secilen mesafe kadar bakilir */}
+          {yaricap > 0 && (
+            <div data-yakin-cipler>
+              <MesafeCipleri km={yaricap} sec={(k) => setYaricap(k)} />
             </div>
           )}
           {yaricap > 0 &&
@@ -434,7 +432,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
         )}
         {!kulturel && yaricap > 0 && konum && liste.length > 0 && sirali.length === 0 && (
           <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>
-            {yaricap} km içinde kayıtlı mekan yok. {yakinMod ? 'Üstteki mesafe çiplerinden daha genişini seç.' : 'Aşağıdaki “Daha fazla göster” ile büyüt.'}
+            {yaricap} km içinde kayıtlı mekan yok. Üstteki mesafe çiplerinden daha genişini seç.
           </div>
         )}
         {!kulturel && !sadeceHype && !yaricap && liste.length > 0 && sirali.length === 0 && (
@@ -449,7 +447,6 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             ))}
           </div>
         )}
-        {yaricap > 0 && !yakinMod && <DahaFazlaGoster simdiKm={yaricap} buyut={(km) => setYaricap(km)} />}
 
         {/* KISAYOLLAR: 2 sutun kucuk kartlar */}
         <div className="grid grid-cols-2 gap-3 pt-2">
@@ -497,8 +494,21 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
           <div className={`font-semibold ${T_BASLIK}`}>{konum ? `Konum: ${konum.ad ?? 'Bulunduğun yer'}` : 'Neredesin?'}</div>
           {konum && (
             <p className={`text-[13px] ${T_GOVDE}`}>
-              {yakinlar.length ? `${YAKIN_KM} km içinde kayıtlı ${yakinlar.length} mekan var` : `${YAKIN_KM} km içinde kayıtlı mekan yok.`}
+              {kartSayi ? `${kartKm} km içinde kayıtlı ${kartSayi} mekan var` : `${kartKm} km içinde kayıtlı mekan yok.`}
             </p>
+          )}
+          {/* Konum karti da ayni cipleri kullanir: 1, 3, 10, 30 km (baslangic 1 km) */}
+          {konum && (
+            <div data-konum-cipler>
+              <MesafeCipleri
+                km={kartKm}
+                sec={(k) => {
+                  if (!yaricap) digerleriniKapat('yakin')
+                  setYaricap(k)
+                  listeyeGit()
+                }}
+              />
+            </div>
           )}
           <input
             className="lz-input text-[14px] w-full min-h-[48px]"
@@ -560,7 +570,6 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
 }
 
 // "Yakınımda ne var?" mesafe cipleri (km)
-const YAKIN_CIPLER = [1, 3, 10, 30]
 
 // Yeni mekan: son 7 gunde eklenen (7 gun dolunca kendiliginden cikar; kontrol dugmesi gerekmez)
 const YENI_MEKAN_GUN = 7
