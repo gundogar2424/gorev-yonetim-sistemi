@@ -261,7 +261,8 @@ export default function Harita() {
     if (konum) {
       L.circleMarker([konum.lat, konum.lon], { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).bindTooltip('Buradasın').addTo(u)
     }
-    if (m0) {
+    if (m0 && !sehir) {
+      // Sehir secilince Yakininda kapanir: cember gizlenir, o sehrin tamami listelenir
       // Secili mesafe cemberi (1, 3, 10 ya da 30 km) ince kesik cizgiyle
       L.circle([m0.lat, m0.lon], { radius: yaricap, color: '#2563eb', weight: 1, opacity: 0.6, fill: false, dashArray: '4 4', interactive: false }).addTo(u)
     }
@@ -444,8 +445,15 @@ export default function Harita() {
                 ))}
               </select>
             </div>
-            {/* Mesafe cipleri: 1, 3, 10, 30 km her zaman gorunur. Yakınında seciliyken liste de o mesafeyle suzulur; sehir seciliyken o sehrin tamami listelenir, cember secili mesafeyi gosterir */}
-            <MesafeCipleri km={yaricap / 1000} sec={adimSec} />
+            {/* Mesafe cipleri: 1, 3, 10, 30 km her zaman gorunur. Yakınında seciliyken liste o mesafeyle suzulur; sehir secilince Yakınında kapanir (hicbir cip secili degil), cember gizlenir, o sehrin tamami listelenir */}
+            <MesafeCipleri
+              km={sehir ? 0 : yaricap / 1000}
+              sec={(k) => {
+                // Mesafe cipine basinca Yakininda'ya donulur (sehir secimi kalkar), liste o mesafeyle suzulur
+                setSehir('')
+                adimSec(k)
+              }}
+            />
             <div className="flex flex-wrap gap-1.5">
               {SUZGEC.map(([k, ad]) => (
                 <button key={k} className={`lz-chip !min-h-[48px] text-[12.5px] ${suzgec === k ? 'lz-chip-on' : ''}`} onClick={() => setSuzgec(k)}>
