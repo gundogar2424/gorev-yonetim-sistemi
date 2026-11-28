@@ -3,6 +3,11 @@ import { aiGeziDegistir, aiGeziPlan, aiSakaryaBuHafta, apiAnahtari, saglayici } 
 import {
   BOS_GEZI,
   GEZI_ACILIS,
+  bilgiSorusuMu,
+  cevapsizMi,
+  planIstegiMi,
+  soruCoz,
+  varsayilanlaDevam,
   KULTUR_ACILIS,
   acikYazi,
   baslangicYazi,
@@ -26,7 +31,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
-import { ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikYukle, gunYaz, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
+import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
 import { BiletFormu, EtkinlikListesi, etkinliktenForm, type BiletForm } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
@@ -62,10 +67,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
   }, [d.sohbet.length, mesgul])
 
   const planOlustur = async (y: GeziDurum) => {
-    if (!apiAnahtari()) {
-      setHata('Plan için Ayarlar’dan yapay zeka anahtarı gir.')
-      return
-    }
+    if (!apiAnahtari()) throw new Error('Plan için Ayarlar’dan yapay zeka anahtarı gir.')
     setHata('')
     // SOHBETTEN PROGRAM VE ETKINLIK: cumledeki sehir ve gun icin etkinlik listesi (ayni gunluk arama; onbellekteyse yeniden aranmaz)
     const etkSehri = metindeSehir(y.anlatim, seciliSehir) ?? (kultur ? seciliSehir : undefined)
@@ -108,9 +110,48 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
       kaydet({ ...k, sohbet: [...k.sohbet, ...listeler, { kim: 'ai', metin: 'Planın hazır, aşağıda. Değiştirmek istediğin yeri yaz; yalnızca orası değişir.' }, ...kapali] })
       setGun(0)
     } catch (e) {
-      setHata((e as Error).message)
+      setMesgul('')
+      throw e
     }
     setMesgul('')
+  }
+
+  // Cevap gelmezse "Yanıtlıyor" bari donup kalmaz: sure dolunca hata + Tekrar dene
+  const SURE_MS = 90000
+  const sureli = <T,>(is: Promise<T>): Promise<T> =>
+    Promise.race([is, new Promise<never>((_, red) => window.setTimeout(() => red(new Error('Cevap gelmedi.')), SURE_MS))])
+  const sonIs = useRef<(() => Promise<void>) | null>(null)
+  const calistir = async (is: () => Promise<void>) => {
+    sonIs.current = is
+    setHata('')
+    try {
+      await sureli(is())
+      sonIs.current = null
+    } catch (e) {
+      setHata((e as Error).message || 'Cevap gelmedi.')
+    }
+    setMesgul('')
+  }
+
+  // BILGI SORUSU ("var mı, yok mu, ne var"): plan modu acilmaz, soru sorulmaz; dogrudan liste verilir, yoksa net soylenir
+  const bilgiCevapla = async (y: GeziDurum, metin: string) => {
+    const sehir = metindeSehir(metin, seciliSehir) ?? seciliSehir
+    const { tur, bas, gun: kacGun, etiket } = soruCoz(metin)
+    if (!etkinlikOnbellek(sehir) && (!apiAnahtari() || saglayici() !== 'gemini')) {
+      kaydet({ ...y, sohbet: [...y.sohbet, { kim: 'ai', metin: 'Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).' }] })
+      return
+    }
+    setMesgul(`${sehir}: etkinliklere bakılıyor…`)
+    const r = await etkinlikYukle(sehir, async (b, s, il) => (await aiSakaryaBuHafta(b, s, il)) as Etkinlik[])
+    const l = gunlerinEtkinlikleri(r.liste, bas, kacGun).filter((e) => !tur || e.tur === tur)
+    const ne = tur ? tur.toLocaleLowerCase('tr') : 'etkinlik'
+    const baslik = `${bulunmaEki(sehir)} ${etiket} ${ne}`
+    const cevap = l.length
+      ? `${baslik}: ${l.length} tane\n` +
+        l.slice(0, 15).map((e) => `• ${e.ad} — ${tarihYaz(e.tarih, e.saat)}${e.yer ? `, ${e.yer}` : ''}`).join('\n') +
+        (l.length > 15 ? `\n+${l.length - 15} tane daha (Etkinlikler listesinde)` : '')
+      : `${baslik} yok.`
+    kaydet({ ...y, sohbet: [...y.sohbet, { kim: 'ai', metin: cevap }] })
   }
 
   const gonder = async () => {
@@ -118,11 +159,33 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
     if (!metin || mesgul) return
     setYazi('')
     setHata('')
+    const soru = bilgiSorusuMu(metin) && !planIstegiMi(metin)
+    // 1) Bilgi sorusu: her durumda (plan varken ya da soru beklenirken de) dogrudan cevap; plan ve bekleyen soru aynen kalir
+    if (soru) {
+      const y: GeziDurum = { ...d, sohbet: [...d.sohbet, { kim: 'ben', metin }] }
+      kaydet(y)
+      await calistir(() => bilgiCevapla(y, metin))
+      return
+    }
     if (!d.plan) {
-      // Plan yok: bilgi toplanir (soru telefonda sorulur), tamamsa plan TEK cagriyla olusturulur
-      const { durum, sonraki } = geziMesajIsle(d, metin, mod)
-      kaydet(durum)
-      if (sonraki === 'plan') await planOlustur(durum)
+      // 2) Soruya cevap verilmedi ("geç", "bilmiyorum"…): kilitlenmez, varsayilanla devam (Yalnız, saat belirtilmemiş)
+      if (d.bekleyen && cevapsizMi(metin)) {
+        const y = varsayilanlaDevam({ ...d, sohbet: [...d.sohbet, { kim: 'ben', metin }] }, mod)
+        kaydet(y)
+        await calistir(() => planOlustur(y))
+        return
+      }
+      // 3) Plan modu yalnizca "plan yap, program yap, gideceğim, gezi yap" denirse (ya da plan sorusu cevaplanirken) acilir
+      if (d.bekleyen || planIstegiMi(metin)) {
+        const { durum, sonraki } = geziMesajIsle(d, metin, mod)
+        kaydet(durum)
+        if (sonraki === 'plan') await calistir(() => planOlustur(durum))
+        return
+      }
+      // 4) Plan istegi degil: bilgi olarak cevaplanir (soru sorulmaz)
+      const y: GeziDurum = { ...d, sohbet: [...d.sohbet, { kim: 'ben', metin }] }
+      kaydet(y)
+      await calistir(() => bilgiCevapla(y, metin))
       return
     }
     // Plan var: yalnizca istenen kisim degisir
@@ -132,15 +195,19 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
       setHata('Değişiklik için Ayarlar’dan yapay zeka anahtarı gir.')
       return
     }
-    setMesgul('Yalnızca istediğin kısım değiştiriliyor…')
-    try {
+    await calistir(async () => {
+      setMesgul('Yalnızca istediğin kısım değiştiriliyor…')
       const r = await aiGeziDegistir(planOzeti(y), metin, `${kultur ? `YALNIZCA KÜLTÜREL MEKANLAR (müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri); tek gün, ${y.sure ?? 3} saat · ` : ''}${y.anlatim} · ${y.gun ?? 1} gün · ${y.kimlerle ?? ''} · İlk gün: ${baslangicYazi(y.baslangic) || 'belirtilmedi (yalnızca saate göre kontrol et)'}`)
       const { durum, sayi, kapali } = degisiklikUygula({ ...y, aiCagri: y.aiCagri + 1 }, r.degisiklikler)
       kaydet({ ...durum, sohbet: [...durum.sohbet, { kim: 'ai', metin: sayi ? `${r.cevap || 'Değiştirdim.'} (${sayi} durak değişti, diğerleri aynı kaldı.)` : r.cevap || 'Değiştirilecek bir şey bulamadım; hangi durağı kastettiğini yazar mısın?' }, ...kapali.map((metin) => ({ kim: 'ai' as const, metin }))] })
-    } catch (e) {
-      setHata((e as Error).message)
-    }
-    setMesgul('')
+    })
+  }
+  // Soru beklenirken "Geç": varsayilanla devam
+  const gec = async () => {
+    if (mesgul || !d.bekleyen) return
+    const y = varsayilanlaDevam(d, mod)
+    kaydet(y)
+    await calistir(() => planOlustur(y))
   }
 
   const gunler = d.plan?.gunler ?? []
@@ -187,7 +254,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
               <p
                 key={i}
                 data-mesaj={m.kim}
-                className={`text-[14px] rounded-[10px] px-3 py-2 ${m.kim === 'ben' ? `ml-8 bg-[#221C15] text-white dark:bg-[#F4EFE6] dark:text-[#221C15]` : `mr-8 bg-[#EFE7D8] dark:bg-[#2C261F] ${T_BASLIK}`}`}
+                className={`text-[14px] rounded-[10px] px-3 py-2 whitespace-pre-line ${m.kim === 'ben' ? `ml-8 bg-[#221C15] text-white dark:bg-[#F4EFE6] dark:text-[#221C15]` : `mr-8 bg-[#EFE7D8] dark:bg-[#2C261F] ${T_BASLIK}`}`}
               >
                 {m.metin}
               </p>
@@ -198,8 +265,8 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
           {hata && (
             <div className="rounded-xl bg-amber-50 dark:bg-[#33270f] px-3 py-2">
               <p className="text-[13.5px] text-amber-900 dark:text-amber-200">{hata}</p>
-              {!d.plan && !d.bekleyen && d.anlatim && (
-                <button className="text-[13px] font-semibold text-lz-600 underline min-h-[48px]" onClick={() => void planOlustur(d)}>
+              {sonIs.current && (
+                <button className="text-[13px] font-semibold text-lz-600 underline min-h-[48px]" disabled={!!mesgul} onClick={() => sonIs.current && void calistir(sonIs.current)} data-gezi-tekrar>
                   ↻ Tekrar dene
                 </button>
               )}
@@ -218,6 +285,12 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
               Gönder
             </button>
           </div>
+          {/* Soruya cevap vermek zorunlu degil: Geç ile varsayilanla (Yalnız, saat belirtilmemiş) devam edilir */}
+          {!d.plan && d.bekleyen && (
+            <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" disabled={!!mesgul} onClick={() => void gec()} data-gezi-gec>
+              Geç, varsayılanla devam et
+            </button>
+          )}
         </div>
 
         {/* Kayitli kulturel mekanlar: Mekanlarim listesinde (yakindan uzaga; Sehir sec ve Yakininda ile) */}

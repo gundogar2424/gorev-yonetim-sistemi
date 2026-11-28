@@ -1900,7 +1900,18 @@ export async function aiPilavPisirici(r: {
 }
 
 // Etkinlik aramasinda tek gunluk aramada bakilan bilet platformlari (her biri icin ayri arama yapilmaz)
-export const BILET_PLATFORMLARI = ['Biletix', 'Bubilet', 'Passo', 'Biletinial', 'Mobilet', 'Etkinlik.io', 'Tiyatrolar.com.tr', 'Tiyatro.co', 'Sanatcepte', 'Biletiva', 'Biletwise', 'Biletall']
+export const BILET_PLATFORMLARI = [
+  // Buyuk / ana
+  'Biletix', 'Passo', 'Biletinial', 'Bubilet', 'Mobilet', 'Biletino', 'iTicket', 'Biletiva', 'Biletwise', 'Biletall',
+  // Tiyatroya ozel + kurum gisesi
+  'Tiyatrolar.com.tr', 'Tiyatro.co', 'Sanatcepte', 'Devlet Tiyatroları gişesi', 'Devlet Opera ve Balesi gişesi', 'Zorlu PSM kendi gişesi',
+  // Festival / gece / genclik
+  'Bugece', 'BiletimGO', 'Biletevo', 'Biletono', 'EventPal', 'Etkinlik.io', 'Biletway', 'Etko', 'KonserBilet',
+  // Kucuk / yeni / ikinci el
+  'Mybilet', 'Biletalsat', 'Yesbilet', 'Bilet Dükkanı', 'Stubhub Türkiye', 'Viagogo Türkiye',
+  // Muze
+  'MüzeKart', 'muze.gov.tr bilet sayfası'
+]
 // [SECILI SEHIR]'DE BU HAFTA: secili sehir ve cevresinin 30 gunluk etkinlikleri (Tiyatro, Stand-up, Konser, Festival, Sergi).
 // Google aramasi gerektirir (yalnizca Gemini). Bulamazsa bos liste (uydurmaz).
 export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[]> {
@@ -1916,7 +1927,7 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
       `${nerede}, ` +
       'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 5 tür: Tiyatro, Stand-up (stand-up ve tek kişilik komedi gösterileri; bunları Tiyatro diye yazma), Konser, Festival, Sergi (müze, galeri ve kültür merkezlerindeki sergiler). Sinema ve film seansı YAZMA. ' +
       'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması ve şu bilet satış platformlarının hepsi: ' +
-      `${BILET_PLATFORMLARI.join(', ')}. ` +
+      `${BILET_PLATFORMLARI.join(', ')}. Büyük küçük ayırma, hiçbirini atlama. Listede olmayan ama Türkiye’de geçerli yeni / küçük bir bilet platformunda bulursan onu da yaz (gerçek linkiyle; UYDURMA). ` +
       (belediyeli
         ? 'Ayrıca yalnızca şu iki belediyenin kültür / etkinlik sayfaları: Kocaeli Büyükşehir Belediyesi ve Sakarya Büyükşehir Belediyesi; özellikle ücretsiz konser, tiyatro, stand-up ve festival için kontrol et. Başka belediye sayfasına bakma. '
         : 'Belediye sayfalarına bakma. ') +

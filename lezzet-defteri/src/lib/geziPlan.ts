@@ -282,3 +282,31 @@ export function gunHaritaLinkleri(g: GeziDurak[], bolge = ''): string[] {
   }
   return linkler
 }
+
+// SOHBET TAKILIP KALMAZ.
+// Plan modu yalnizca kullanici "plan yap, program yap, gideceğim, gezi yap" derse acilir.
+export function planIstegiMi(m: string): boolean {
+  return /\bplan|program|gideceğ|gidece[gk]|gidiyor|gidicem|gezi yap|gezeceğ|gezmek isti|rota/.test(m.toLocaleLowerCase('tr'))
+}
+// "var mı, yok mu, ne var" bilgi sorusudur: plan modu acilmaz, soru sorulmaz, dogrudan liste verilir
+export function bilgiSorusuMu(m: string): boolean {
+  return /var m[ıi]|yok mu|ne var|neler var|hangi|listele|listesini/.test(m.toLocaleLowerCase('tr'))
+}
+// Soruya cevap verilmezse sohbet kilitlenmez: varsayilanla devam (Yalnız, saat belirtilmemiş)
+export function cevapsizMi(m: string): boolean {
+  return /^(geç|gec|bilmiyorum|bilmem|fark ?etmez|farketmez|boş ?ver|önemli değil|yok|-)\.?$/.test(m.trim().toLocaleLowerCase('tr'))
+}
+export function varsayilanlaDevam(d: GeziDurum, mod: GeziMod): GeziDurum {
+  return { ...d, bekleyen: undefined, gun: d.gun ?? 1, sure: mod === 'kultur' ? d.sure ?? 3 : d.sure, kimlerle: d.kimlerle ?? 'Yalnız', cikis: d.cikis ?? '' }
+}
+// Bilgi sorusunun turu ve zamani: "Sakarya'da 30 gün içinde stand-up var mı"
+export function soruCoz(m: string, simdi = new Date()): { tur?: string; bas: string; gun: number; etiket: string } {
+  const k = m.toLocaleLowerCase('tr')
+  const tur = /stand\s*-?\s*(up|ap)|standup|standap|standart gösteri|komedi gösteri/.test(k) ? 'Stand-up' : /tiyatro|oyun\b/.test(k) ? 'Tiyatro' : /konser/.test(k) ? 'Konser' : /festival|şenli/.test(k) ? 'Festival' : /sergi/.test(k) ? 'Sergi' : undefined
+  const bugun = gunStr(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()))
+  if (/hafta ?sonu/.test(k)) return { tur, bas: baslangicOku(m, simdi) ?? bugun, gun: 2, etiket: 'hafta sonu' }
+  const gunu = /\b(30|otuz) gün|\b1 ay|bir ay|bu ay/.test(k) ? undefined : baslangicOku(m, simdi)
+  if (gunu) return { tur, bas: gunu, gun: 1, etiket: gunu === bugun ? 'bugün' : baslangicYazi(gunu).split(' ')[1] + ' günü' }
+  if (/bu hafta|\b(7|yedi) gün|bir hafta|\b1 hafta/.test(k)) return { tur, bas: bugun, gun: 7, etiket: '7 gün içinde' }
+  return { tur, bas: bugun, gun: 30, etiket: '30 gün içinde' }
+}
