@@ -460,7 +460,7 @@ export default function Harita() {
               </p>
             )}
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 space-y-2" style={{ paddingBottom: 'calc(4rem + 24px + 24px + env(safe-area-inset-bottom))' }}>
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 space-y-2" style={{ paddingBottom: 'calc(4rem + 68px + 24px + env(safe-area-inset-bottom))' }}>
             {liste.map((s) => (
               <div
                 key={s.anahtar}

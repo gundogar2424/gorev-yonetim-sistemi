@@ -123,8 +123,8 @@ export default function LzApp() {
   }, [])
   return (
     <div className="lz-app min-h-full flex flex-col max-w-xl mx-auto">
-      {/* Liste sonu: + dugmesinin (menunun 24 px ustune tasar) altinda en az 100 px bosluk */}
-      <main className="flex-1" style={{ paddingBottom: pisirme ? 0 : 'calc(4rem + 24px + 100px + env(safe-area-inset-bottom))' }}>
+      {/* Liste sonu: + dugmesi menunun ustunde yuzer (8 px bosluk + 60 px); onun da ustunde en az 100 px bosluk */}
+      <main className="flex-1" style={{ paddingBottom: pisirme ? 0 : 'calc(4rem + 68px + 100px + env(safe-area-inset-bottom))' }}>
         <Routes>
           <Route path="/" element={<Recipes />} />
           <Route path="/ekle" element={<AddRecipe />} />
@@ -164,26 +164,24 @@ export default function LzApp() {
         </Routes>
       </main>
 
+      {/* + (Tarif ekle): alt menunun parcasi degil; menunun ustunde ortada yuzen ayri dugme. Cubuga ve Bu Hafta sekmesine binmez */}
+      {!pisirme && (
+        <div className="fixed inset-x-0 max-w-xl mx-auto z-20 flex justify-center pointer-events-none" style={{ bottom: 'calc(4rem + 8px + env(safe-area-inset-bottom))' }}>
+          <Link
+            to="/ekle"
+            aria-label="Tarif ekle"
+            className="pointer-events-auto w-[60px] h-[60px] rounded-full bg-lz-600 text-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,0,0,0.22)] ring-4 ring-white dark:ring-[#16130F] active:scale-95 transition"
+          >
+            <Icon name="plus" className="w-7 h-7" />
+          </Link>
+        </div>
+      )}
       {!pisirme && (
       <nav
-        className="fixed bottom-0 inset-x-0 max-w-xl mx-auto grid grid-cols-6 z-20 backdrop-blur-xl bg-white/90 dark:bg-[#16130F]/90 border-t border-[#DDD2BF] dark:border-[#2C261F]"
+        className="fixed bottom-0 inset-x-0 max-w-xl mx-auto grid grid-cols-5 z-20 backdrop-blur-xl bg-white/90 dark:bg-[#16130F]/90 border-t border-[#DDD2BF] dark:border-[#2C261F]"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        {tabs.flatMap((t, i) => [
-          ...(i === 2
-            ? [
-                // Tarif ekle: alt menunun ortasinda buyuk yuvarlak dugme
-                <div key="ekle" className="flex items-start justify-center">
-                  <Link
-                    to="/ekle"
-                    aria-label="Tarif ekle"
-                    className="-mt-6 w-[60px] h-[60px] rounded-full bg-lz-600 text-white flex items-center justify-center shadow-[0_6px_16px_rgba(0,0,0,0.22)] ring-4 ring-white dark:ring-[#16130F] active:scale-95 transition"
-                  >
-                    <Icon name="plus" className="w-7 h-7" />
-                  </Link>
-                </div>
-              ]
-            : []),
+        {tabs.flatMap((t) => [
           <NavLink key={t.to} to={t.to} end={t.end} className="flex flex-col items-center justify-center pt-2 pb-2 gap-[2px] min-h-[56px] min-w-0 px-0.5 overflow-hidden">
             {({ isActive }) => (
               <>
