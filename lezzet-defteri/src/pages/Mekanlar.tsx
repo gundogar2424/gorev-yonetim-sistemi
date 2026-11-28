@@ -472,11 +472,11 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
               listeyeGit()
             }}
             ikon={<Icon name="bookmark" className="w-[17px] h-[17px]" />}
-            baslik="Gitmek istediğim"
+            baslik="Gitmek istediklerim"
             alt={istekSayisi ? `${istekSayisi} yer` : 'İşaretle, burada topla'}
           />
           <KisaKart to="/sinirsiz" ikon={<span className="text-[17px] font-bold leading-none">∞</span>} baslik="Sınırsız" alt={sinirsizSayisi ? `${sinirsizSayisi} mekanda teklif` : 'Pizza, köfte, açık büfe'} />
-          <KisaKart to="/gittiklerim" ikon={<Icon name="check" className="w-[17px] h-[17px]" />} baslik="Gittiğim yerler" alt={gidilenSayisi ? `${gidilenSayisi} mekan` : 'Puanına göre sıralı'} />
+          <KisaKart to="/gittiklerim" ikon={<Icon name="check" className="w-[17px] h-[17px]" />} baslik="Gittiklerim" alt={gidilenSayisi ? `${gidilenSayisi} mekan` : 'Puanına göre sıralı'} />
           <KisaKart to="/harcamalarim" ikon={<span className="text-[14px] font-bold leading-none">TL</span>} baslik="Harcamalarım" alt={harcama} />
           <KisaKart
             onClick={() => {

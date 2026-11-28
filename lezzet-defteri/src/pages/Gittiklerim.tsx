@@ -34,7 +34,7 @@ export default function Gittiklerim() {
 
   return (
     <div>
-      <Header title="Gittiğim yerler" subtitle={gidilen.length ? `${gidilen.length} mekan · ${sehirler.length} şehir` : 'Ziyaret ettiğin mekanlar'} back />
+      <Header title="Gittiklerim" subtitle={gidilen.length ? `${gidilen.length} mekan · ${sehirler.length} şehir` : 'Ziyaret ettiğin mekanlar'} back />
       <div className="px-4 space-y-3 pb-8">
         {!gidilen.length && (
           <div className={`lz-card p-5 text-[13.5px] ${T_GOVDE}`}>

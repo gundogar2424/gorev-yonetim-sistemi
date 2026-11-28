@@ -433,7 +433,7 @@ export default function Harita() {
           <div className="px-4 pb-2 space-y-2">
             <div className="flex items-center gap-2">
               <span className={`flex-1 text-[13px] font-semibold ${T_BASLIK}`}>
-                {satirlar.length} mekan · {yaricap / 1000} km içinde
+                {satirlar.length} mekan · {sehir ? sehir : `${yaricap / 1000} km içinde`}
               </span>
               <select className="lz-input !py-1.5 !min-h-[48px] text-[13px] w-auto max-w-[45%]" value={sehir} onChange={(e) => setSehir(e.target.value)}>
                 <option value="">Yakınında</option>
@@ -444,8 +444,8 @@ export default function Harita() {
                 ))}
               </select>
             </div>
-            {/* Mesafe cipleri: 1, 3, 10, 30 km (yalnizca Yakınında'da; sehir secilince o sehrin tamami) */}
-            {!sehir && <MesafeCipleri km={yaricap / 1000} sec={adimSec} />}
+            {/* Mesafe cipleri: 1, 3, 10, 30 km her zaman gorunur. Yakınında seciliyken liste de o mesafeyle suzulur; sehir seciliyken o sehrin tamami listelenir, cember secili mesafeyi gosterir */}
+            <MesafeCipleri km={yaricap / 1000} sec={adimSec} />
             <div className="flex flex-wrap gap-1.5">
               {SUZGEC.map(([k, ad]) => (
                 <button key={k} className={`lz-chip !min-h-[48px] text-[12.5px] ${suzgec === k ? 'lz-chip-on' : ''}`} onClick={() => setSuzgec(k)}>
