@@ -232,4 +232,6 @@ export interface LzBilet {
   nasilGecti?: string
   kimlerle?: string
   harcama?: { bilet?: number; yol?: number; yemek?: number } // toplami Harcamalarim'a girer
+  iptal?: boolean // Etkinlik iptal oldu: kum saati durur, hatirlatma gelmez
+  iptalZaman?: number
 }

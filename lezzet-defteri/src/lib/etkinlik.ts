@@ -18,6 +18,10 @@ export interface Etkinlik {
   satisYeri?: string // bilet satis yeri adi (aramadan geldiyse)
   biletLink?: string // gercek bilet linki (aramadan geldiyse; uydurulmaz)
   belediye?: boolean // belediyenin kultur / etkinlik sayfasinda duyurulmus
+  adres?: string
+  aciklama?: string
+  sure?: string // ör. "120 dk"
+  seanslar?: string[] // sinema: o gunun seans saatleri (SS:DD), tekrarsiz
 }
 
 const KEY = 'lz-etkinlik-hafta' // { [sehir]: { zaman, liste } } : her sehir ayri, 24 saat
@@ -93,22 +97,57 @@ export function etkinlikOnbellegeYaz(sehir: string, liste: Etkinlik[]): void {
 // Yalnizca onumuzdeki 7 gun (bugun dahil), bilinen 4 turden, tarihe gore sirali
 // Her sehir icin 30 gunluk liste aranip saklanir; Bu Hafta bunun onumuzdeki 7 gununu gosterir (ikinci arama yapilmaz)
 export const ARAMA_GUN = 30
+const saatTemiz = (x: unknown): string => (/^\d{1,2}:\d{2}$/.test(String(x ?? '').trim()) ? String(x).trim().padStart(5, '0') : '')
+// Etkinlik listesi: gecmis gorunmez; tarih sirasina gore (en yakin tarih, ayni gunde en erken saat ustte);
+// tarihi bilinmeyen en alta (tarih uydurulmaz). Sinemada ayni film + salon + gun tek satirda, seanslar birlesir (ayni saat iki kez yazilmaz).
 export function haftaSuz(liste: Etkinlik[], simdi = new Date(), gun = 7): Etkinlik[] {
   const bas = gunYaz(simdi)
   const son = gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + gun))
-  return liste
-    .filter((e) => e?.ad && /^\d{4}-\d{2}-\d{2}$/.test(e.tarih) && e.tarih >= bas && e.tarih <= son && (ETKINLIK_TURLERI as readonly string[]).includes(e.tur))
-    .map((e) => ({ ...e, saat: /^\d{1,2}:\d{2}$/.test(e.saat ?? '') ? e.saat.padStart(5, '0') : '' }))
-    .sort((a, b) => (a.tarih + (a.saat || '99')).localeCompare(b.tarih + (b.saat || '99')))
+  const tarihli = (e: Etkinlik) => /^\d{4}-\d{2}-\d{2}$/.test(e.tarih ?? '')
+  const birlesik = new Map<string, Etkinlik>()
+  for (const ham of liste) {
+    if (!ham?.ad || !(ETKINLIK_TURLERI as readonly string[]).includes(ham.tur)) continue
+    const e: Etkinlik = { ...ham, tarih: tarihli(ham) ? ham.tarih : '', saat: saatTemiz(ham.saat) }
+    if (e.tarih && (e.tarih < bas || e.tarih > son)) continue
+    const seanslar = [...new Set([...(Array.isArray(ham.seanslar) ? ham.seanslar : []).map(saatTemiz), e.saat].filter(Boolean))].sort()
+    if (e.tur === 'Sinema') {
+      e.seanslar = seanslar
+      e.saat = seanslar[0] ?? ''
+      const k = `${sade(e.ad)}|${sade(e.yer ?? '')}|${e.tarih}`
+      const onceki = birlesik.get(k)
+      if (onceki) {
+        const hepsi = [...new Set([...(onceki.seanslar ?? []), ...seanslar])].sort()
+        birlesik.set(k, {
+          ...onceki,
+          seanslar: hepsi,
+          saat: hepsi[0] ?? '',
+          fiyat: onceki.fiyat || e.fiyat,
+          link: onceki.link || e.link,
+          biletLink: onceki.biletLink || e.biletLink,
+          satisYeri: onceki.biletLink ? onceki.satisYeri : e.satisYeri || onceki.satisYeri,
+          adres: onceki.adres || e.adres,
+          aciklama: onceki.aciklama || e.aciklama,
+          sure: onceki.sure || e.sure
+        })
+        continue
+      }
+      birlesik.set(k, e)
+    } else birlesik.set(`${sade(e.ad)}|${sade(e.yer ?? '')}|${e.tarih}|${e.saat}|${birlesik.size}`, e)
+  }
+  const anahtar = (e: Etkinlik) => (e.tarih ? e.tarih + (e.saat || '99:99') : '9999')
+  return [...birlesik.values()].sort((a, b) => anahtar(a).localeCompare(anahtar(b)))
 }
 
-const sade = (x: string) => x.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '')
+function sade(x: string): string {
+  return x.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '')
+}
 export const etkinlikAnahtar = (e: { ad: string; tarih: string }) => `${sade(e.ad)}|${e.tarih}`
 
 const GUNLER = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt']
 const AYLAR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara']
 // "29 Kas Cmt · 20:30"
 export function tarihYaz(tarih: string, saat = ''): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih)) return `Belirtilmemiş${saat ? ` · ${saat}` : ''}` // tarih uydurulmaz
   const [y, a, g] = tarih.split('-').map(Number)
   const d = new Date(y, a - 1, g)
   return `${g} ${AYLAR[a - 1]} ${GUNLER[d.getDay()]}${saat ? ` · ${saat}` : ''}`
@@ -130,7 +169,8 @@ export function gunKaldi(tarih: string, simdi = new Date()): number {
   return Math.round((new Date(y, a - 1, g).getTime() - bugun) / 864e5)
 }
 // Biletlerim durum yazisi: Gideceğim / Bugün / Geçti
-export function biletDurumu(b: Pick<LzBilet, 'tarih' | 'saat'>, simdi = new Date()): 'Gideceğim' | 'Bugün' | 'Geçti' {
+export function biletDurumu(b: Pick<LzBilet, 'tarih' | 'saat' | 'iptal'>, simdi = new Date()): 'Gideceğim' | 'Bugün' | 'Geçti' | 'İptal oldu' {
+  if (b.iptal) return 'İptal oldu'
   const g = gunKaldi(b.tarih, simdi)
   if (g < 0 || gectiMi(b, simdi.getTime())) return 'Geçti'
   return g === 0 ? 'Bugün' : 'Gideceğim'
@@ -142,7 +182,9 @@ export function kalanYazi(b: Pick<LzBilet, 'tarih' | 'saat'>, simdi = new Date()
   return `${g} gün kaldı`
 }
 // Kum saati: bilet alindigi gun dolu (1), etkinlik gunu bos (0); gun azaldikca azalir
-export function kumOrani(b: Pick<LzBilet, 'tarih' | 'createdAt'>, simdi = new Date()): number {
+export function kumOrani(b: Pick<LzBilet, 'tarih' | 'createdAt' | 'iptal' | 'iptalZaman'>, simdiHam = new Date()): number {
+  // Iptal olduysa kum saati durur: iptal anindaki haliyle kalir
+  const simdi = b.iptal && b.iptalZaman ? new Date(b.iptalZaman) : simdiHam
   const kalan = gunKaldi(b.tarih, simdi)
   if (kalan <= 0) return 0
   const toplam = Math.max(kalan, gunKaldi(b.tarih, new Date(b.createdAt)), 1)
@@ -177,6 +219,7 @@ export interface Hatirlatma {
 }
 // 7 gun kala, 3 gun kala, 1 gun kala (10:00), etkinlik gunu sabah (09:00), 2 saat once "Yola cik" (saat biliniyorsa)
 export function hatirlatmalar(b: LzBilet, simdi = Date.now()): Hatirlatma[] {
+  if (b.iptal) return [] // iptal olan etkinlige hatirlatma gelmez
   const [y, a, g] = b.tarih.split('-').map(Number)
   const gun = (once: number, saat: number) => new Date(y, a - 1, g - once, saat, 0).getTime()
   const nerede = `${tarihYaz(b.tarih, b.saat)}${b.yer ? ` · ${b.yer}` : ''}`
@@ -202,4 +245,23 @@ export async function hatirlatSenkron(): Promise<void> {
   } catch {
     /* yok */
   }
+}
+
+// ORTAK ARAMA: Bu Hafta ve Kültürel yerler ayni gunluk aramayi kullanir (sehir basina gunde 1 kez, 24 saat; ikinci arama yapilmaz).
+// Ayni anda iki ekran isterse tek istek paylasilir.
+const suren = new Map<string, Promise<{ liste: Etkinlik[]; zaman: number }>>()
+export function etkinlikYukle(sehir: string, ara: (bas: string, son: string, sehir: string) => Promise<Etkinlik[]>): Promise<{ liste: Etkinlik[]; zaman: number }> {
+  const eski = etkinlikOnbellek(sehir)
+  if (eski) return Promise.resolve({ liste: haftaSuz(eski.liste, new Date(), ARAMA_GUN), zaman: eski.zaman })
+  const bekleyen = suren.get(sehir)
+  if (bekleyen) return bekleyen
+  const is = (async () => {
+    const simdi = new Date()
+    const ham = await ara(gunYaz(simdi), gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + ARAMA_GUN)), sehir)
+    const temiz = haftaSuz(ham, simdi, ARAMA_GUN)
+    etkinlikOnbellegeYaz(sehir, temiz)
+    return { liste: temiz, zaman: Date.now() }
+  })().finally(() => suren.delete(sehir))
+  suren.set(sehir, is)
+  return is
 }

@@ -22,11 +22,12 @@ import {
   type GeziMod
 } from '../lib/geziPlan'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
-import { useMerkez } from '../lib/merkez'
+import { etkinlikSehri } from '../lib/etkinlik'
+import { EtkinlikListesi } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../components/ui'
@@ -36,7 +37,10 @@ import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../componen
 // sohbetten "sunu degistir" yazilinca yalnizca o duraklar degisir, plan yeniden yazilmaz.
 export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: GeziMod; gomulu?: boolean }) {
   const kultur = mod === 'kultur'
-  const mz = useMerkez()
+  const navigate = useNavigate()
+  // Kültürel yerler: yer yazilmadiysa Etkinlikler icin Şehir seç'te secili sehir esas alinir (GPS kullanilmaz)
+  const seciliSehir = etkinlikSehri()
+  const sehirAyni = (x: string) => x.trim().toLocaleLowerCase('tr') === seciliSehir.toLocaleLowerCase('tr')
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const kulturelKayitli = kultur ? mekanlar.filter((m) => kulturelMi(m)) : []
   const [d, setD] = useState<GeziDurum>(() => geziOku(mod))
@@ -64,7 +68,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
     setHata('')
     try {
       const p = await aiGeziPlan({ anlatim: y.anlatim, gun: y.gun ?? 1, kimlerle: y.kimlerle ?? '', cikis: y.cikis ?? '', cocuk: y.cocuk, cocukYas: y.cocukYas, baslangic: baslangicYazi(y.baslangic),
-        ...(kultur ? { kultur: { saat: y.sure ?? 3, yer: mz.ad ?? '', kayitli: kulturelKayitli.map((m) => [m.ad, m.ilce, m.sehir].filter(Boolean).join(', ')) } } : {})
+        ...(kultur ? { kultur: { saat: y.sure ?? 3, yer: seciliSehir, kayitli: kulturelKayitli.filter((m) => sehirAyni(m.sehir ?? '')).map((m) => [m.ad, m.ilce, m.sehir].filter(Boolean).join(', ')) } } : {})
       })
       if (!p.gunler.some((g) => g.length)) throw new Error(kultur ? 'Kültürel mekan yok' : 'Plan çıkarılamadı. Nereye gideceğini biraz daha açık yaz.')
       const k = planKur({ ...y, aiCagri: y.aiCagri + 1 }, p)
@@ -270,6 +274,13 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
                 </div>
               </div>
             )}
+          </div>
+        )}
+        {/* Planin altinda: secili sehrin tarih sirasina gore etkinlik listesi (Bu Hafta ile ayni 30 gunluk arama, ayni kartlar) */}
+        {kultur && (
+          <div className="space-y-3 pt-1" data-kultur-etkinlikler>
+            <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{seciliSehir} etkinlikleri</div>
+            <EtkinlikListesi sehir={seciliSehir} gun={30} biletlerimAc={() => navigate('/sakarya-bu-hafta?sekme=bilet')} />
           </div>
         )}
       </div>

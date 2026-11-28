@@ -1901,15 +1901,18 @@ export async function aiPilavPisirici(r: {
 
 // SAKARYA'DA BU HAFTA: onumuzdeki 7 gun Sakarya ve cevresindeki sinema, tiyatro, konser, festival.
 // Google aramasi gerektirir (yalnizca Gemini). Bulamazsa bos liste (uydurmaz).
-export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean }[]> {
+export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[]> {
   if (saglayici() !== 'gemini') throw new Error('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
-  const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean }[] }>(
+  const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[] }>(
     'Sen bir etkinlik takipçisisin. Google’da güncel bilgilerle araştır: ' +
       `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde, ` +
       'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 4 tür: Sinema (vizyondaki ve bu hafta gösterimi olan filmler), Tiyatro, Konser, Festival. ' +
-      'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması; bilet satış platformları; sinema için sinemalar.com; ' +
+      'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması; bilet satış platformları; sinema için sinemalar.com ve beyazperde.com; ' +
       `${sehir} Büyükşehir Belediyesi ve ilçe belediyelerinin kültür / etkinlik sayfaları. ` +
-      'Sinema seansları için sinemalar.com’daki salon, film, tarih ve saat bilgisini kullan. Konser, tiyatro ve festival için bilet satış platformlarındaki satış sayfasına bak. ' +
+      'Sinema seansları için sinemalar.com ve beyazperde.com’daki salon, film, tarih ve saat bilgisini kullan (biri yoksa diğerini kullan; ikisi de varsa seansları birleştir, aynı saati iki kez yazma). ' +
+      'Sinemada her film + salon + gün için TEK kayıt yaz; seanslar: o günün seans saatleri (SS:DD listesi); saat: ilk seans. Seans saati bulamazsan seanslar boş, saat boş, UYDURMA. Sinema dışındakilerde seanslar boş liste. ' +
+      'adres: mekanın açık adresi; aciklama: etkinliği anlatan tek kısa cümle; sure: süre (ör. "120 dk"). Üçünü de bulamazsan boş bırak, UYDURMA. Tarihi bulamazsan tarih boş kalsın, UYDURMA. ' +
+      'Konser, tiyatro ve festival için bilet satış platformlarındaki satış sayfasına bak. ' +
       'Belediyelerin kültür / etkinlik sayfalarını özellikle ücretsiz konser, tiyatro ve festival için kontrol et. ' +
       'belediye: etkinlik bir belediyenin kültür / etkinlik sayfasında duyurulmuşsa true, değilse false. En fazla 60 etkinlik; yakın tarihlilere öncelik ver. ' +
       'tur: tam olarak "Sinema", "Tiyatro", "Konser" ya da "Festival". tarih: YYYY-AA-GG; aralığın DIŞINDAKİ etkinliği yazma (film için aralıktaki ilk gösterim günü). ' +
@@ -1928,7 +1931,7 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'tur', 'tarih', 'saat', 'yer', 'fiyat', 'link', 'satis_yeri', 'bilet_link', 'belediye'],
+            required: ['ad', 'tur', 'tarih', 'saat', 'yer', 'fiyat', 'link', 'satis_yeri', 'bilet_link', 'belediye', 'adres', 'aciklama', 'sure', 'seanslar'],
             properties: {
               ad: { type: 'string' },
               tur: { type: 'string' },
@@ -1939,13 +1942,17 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
               link: { type: 'string' },
               satis_yeri: { type: 'string' },
               bilet_link: { type: 'string' },
-              belediye: { type: 'boolean' }
+              belediye: { type: 'boolean' },
+              adres: { type: 'string' },
+              aciklama: { type: 'string' },
+              sure: { type: 'string' },
+              seanslar: { type: 'array', items: { type: 'string' } }
             }
           }
         }
       }
     },
-    10000,
+    12000,
     true
   )
   return (v.etkinlikler ?? []).filter((e) => e?.ad).map((e) => ({
@@ -1958,7 +1965,11 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
     link: /^https?:\/\//.test(String(e.link ?? '')) ? String(e.link).trim() : '',
     satisYeri: String(e.satis_yeri ?? '').trim(),
     biletLink: /^https?:\/\//.test(String(e.bilet_link ?? '')) ? String(e.bilet_link).trim() : '',
-    belediye: e.belediye === true
+    belediye: e.belediye === true,
+    adres: String(e.adres ?? '').trim(),
+    aciklama: String(e.aciklama ?? '').trim(),
+    sure: String(e.sure ?? '').trim(),
+    seanslar: Array.isArray(e.seanslar) ? e.seanslar.map((x) => String(x).trim()) : []
   }))
 }
 
@@ -2032,8 +2043,8 @@ export async function aiGeziPlan(b: {
       `\nİlk gün: ${b.baslangic || 'belirtilmedi (haftanın günü bilinmiyor: yalnızca saate göre kontrol et, kapalı günü acikNot’a yaz)'}` +
       (b.cocuk ? `\nÇocuk: var${b.cocukYas ? `, yaş: ${b.cocukYas}` : ', yaş belirtilmedi'}` : '') +
       (b.kultur
-        ? `\nSüre: ${b.kultur.saat} saat${b.kultur.yer ? `\nBulunduğum yer (anlattıklarımda yer yoksa burası): ${b.kultur.yer}` : ''}` +
-          (b.kultur.kayitli.length ? `\nKayıtlı kültürel mekanlarım (yakınsa ve uygunsa kullan): ${b.kultur.kayitli.slice(0, 30).join(', ')}` : '')
+        ? `\nSüre: ${b.kultur.saat} saat${b.kultur.yer ? `\nSeçili şehir (anlattıklarımda başka şehir / yer yoksa burası; başka şehir yazdıysam o şehri kullan): ${b.kultur.yer}` : ''}` +
+          (b.kultur.kayitli.length ? `\nSeçili şehirdeki kayıtlı kültürel mekanlarım (yakınsa ve uygunsa kullan): ${b.kultur.kayitli.slice(0, 30).join(', ')}` : '')
         : ''),
     {
       type: 'object',
