@@ -1906,7 +1906,7 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
   const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[] }>(
     'Sen bir etkinlik takipçisisin. Google’da güncel bilgilerle araştır: ' +
       `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde, ` +
-      'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 4 tür: Sinema (vizyondaki ve bu hafta gösterimi olan filmler), Tiyatro, Konser, Festival. ' +
+      'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 5 tür: Sinema (vizyondaki ve gösterimi olan filmler), Tiyatro, Konser, Festival, Sergi (müze, galeri ve kültür merkezlerindeki sergiler). ' +
       'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması; bilet satış platformları; sinema için sinemalar.com ve beyazperde.com; ' +
       `${sehir} Büyükşehir Belediyesi ve ilçe belediyelerinin kültür / etkinlik sayfaları. ` +
       'Sinema seansları için sinemalar.com ve beyazperde.com’daki salon, film, tarih ve saat bilgisini kullan (biri yoksa diğerini kullan; ikisi de varsa seansları birleştir, aynı saati iki kez yazma). ' +
@@ -1915,7 +1915,7 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
       'Konser, tiyatro ve festival için bilet satış platformlarındaki satış sayfasına bak. ' +
       'Belediyelerin kültür / etkinlik sayfalarını özellikle ücretsiz konser, tiyatro ve festival için kontrol et. ' +
       'belediye: etkinlik bir belediyenin kültür / etkinlik sayfasında duyurulmuşsa true, değilse false. En fazla 60 etkinlik; yakın tarihlilere öncelik ver. ' +
-      'tur: tam olarak "Sinema", "Tiyatro", "Konser" ya da "Festival". tarih: YYYY-AA-GG; aralığın DIŞINDAKİ etkinliği yazma (film için aralıktaki ilk gösterim günü). ' +
+      'tur: tam olarak "Sinema", "Tiyatro", "Konser", "Festival" ya da "Sergi". tarih: YYYY-AA-GG; aralığın DIŞINDAKİ etkinliği yazma (film için aralıktaki ilk gösterim günü). ' +
       'saat: SS:DD; bilinmiyorsa boş bırak, UYDURMA. yer: salon / mekan adı ve ilçe. fiyat: bilet fiyatı (ör. "250 TL"); ücretsizse tam olarak "Ücretsiz"; bulamazsan boş bırak, UYDURMA. ' +
       'link: etkinliğin gerçek sayfası; bulamazsan boş bırak, UYDURMA. ' +
       'satis_yeri: biletin satıldığı yerin adı (ör. Biletix, Passo, Bubilet, gişe); bulamazsan boş. bilet_link: biletin satın alındığı GERÇEK sayfanın linki (aramada bulduğun); bulamazsan boş bırak, UYDURMA. ' +

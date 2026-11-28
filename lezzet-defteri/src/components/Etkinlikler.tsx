@@ -372,7 +372,7 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
               <BiletKaynagi e={e} />
               {b ? (
                 <div className="font-semibold text-lz-600" data-etk-durum>
-                  {biletDurumu(b)}
+                  {biletDurumu(b) === 'İptal oldu' ? 'İptal oldu' : `Biletin var · ${biletDurumu(b) === 'Gideceğim' ? kalanYazi(b) : biletDurumu(b)}`}
                 </div>
               ) : (
                 <div className={T_SOLUK} data-etk-durum>

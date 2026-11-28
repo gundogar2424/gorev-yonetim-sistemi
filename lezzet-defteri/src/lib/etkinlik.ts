@@ -4,7 +4,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core'
 import { lzDb } from '../db'
 import type { LzBilet } from '../types'
 
-export const ETKINLIK_TURLERI = ['Sinema', 'Tiyatro', 'Konser', 'Festival'] as const
+export const ETKINLIK_TURLERI = ['Sinema', 'Tiyatro', 'Konser', 'Festival', 'Sergi'] as const
 export type EtkinlikTur = (typeof ETKINLIK_TURLERI)[number]
 
 export interface Etkinlik {
