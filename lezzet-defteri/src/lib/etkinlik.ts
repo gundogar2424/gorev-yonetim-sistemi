@@ -3,6 +3,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { lzDb } from '../db'
 import type { LzBilet } from '../types'
+import { tutarOku } from './harcama'
 
 export const ETKINLIK_TURLERI = ['Sinema', 'Tiyatro', 'Konser', 'Festival', 'Sergi'] as const
 export type EtkinlikTur = (typeof ETKINLIK_TURLERI)[number]
@@ -192,9 +193,14 @@ export function kumOrani(b: Pick<LzBilet, 'tarih' | 'createdAt' | 'iptal' | 'ipt
 }
 
 // --- Harcama -------------------------------------------------------------
-export function biletToplam(b: Pick<LzBilet, 'harcama'>): number {
+// Bilet fiyati Bilet aldım formunda yazilir (eski kayitlarda etkinlik sonrasi yazilan bilet tutari gecerli kalir)
+export function biletTutari(b: Pick<LzBilet, 'fiyat' | 'harcama'>): number {
+  return tutarOku(b.fiyat ?? '') ?? b.harcama?.bilet ?? 0
+}
+// Toplam = bilet + yol + yemek; etkinlik gecip kaydedilince Harcamalarim'a girer
+export function biletToplam(b: Pick<LzBilet, 'fiyat' | 'harcama'>): number {
   const h = b.harcama
-  return h ? (h.bilet || 0) + (h.yol || 0) + (h.yemek || 0) : 0
+  return h ? biletTutari(b) + (h.yol || 0) + (h.yemek || 0) : 0
 }
 export interface EtkinlikOdeme {
   tarih: string

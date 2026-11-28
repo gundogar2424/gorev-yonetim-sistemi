@@ -5,7 +5,7 @@ import { lzDb } from '../db'
 import type { LzBilet } from '../types'
 import { disariAc } from '../lib/disariAc'
 import { tlYaz, tutarOku } from '../lib/harcama'
-import { ILLER, biletDurumu, buHaftaBaslik, etkinlikSehri, etkinlikSehriYaz, gectiMi, hatirlatSenkron, kalanYazi, kumOrani, tarihYaz } from '../lib/etkinlik'
+import { ILLER, biletDurumu, biletTutari, etkinlikSehri, etkinlikSehriYaz, gectiMi, hatirlatSenkron, kalanYazi, kumOrani, tarihYaz } from '../lib/etkinlik'
 import { BiletFormu, EtkinlikListesi, KumSaati, useDakika, type BiletForm } from '../components/Etkinlikler'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../components/ui'
 
@@ -34,7 +34,7 @@ export default function SakaryaBuHafta() {
 
   return (
     <div>
-      <Header title={buHaftaBaslik(sehir)} subtitle={`Önümüzdeki 7 gün · ${sehir} ve çevresi`} back />
+      <Header title="Etkinlikler" subtitle={`Önümüzdeki 7 gün · ${sehir} ve çevresi`} back />
       <div className="px-4 pt-3 space-y-3">
         {/* Sehir sec: varsayilan Sakarya; her sehrin listesi ayri saklanir */}
         <label className={`flex items-center gap-2 text-[13.5px] font-semibold ${T_BASLIK}`} data-etk-sehir>
@@ -108,17 +108,17 @@ function BiletKarti({ b, fotoAc, duzenle, bildir }: { b: LzBilet; fotoAc: () => 
   const [nasil, setNasil] = useState(b.nasilGecti ?? '')
   const [kimler, setKimler] = useState(b.kimlerle ?? '')
   const sayiYaz = (n: number | undefined) => (n ? String(n).replace('.', ',') : '')
-  const [bilet, setBilet] = useState(b.harcama ? sayiYaz(b.harcama.bilet) : sayiYaz(tutarOku(b.fiyat)))
+  const biletTl = biletTutari(b) // bilet fiyati Bilet aldım formundan gelir
   const [yol, setYol] = useState(sayiYaz(b.harcama?.yol))
   const [yemek, setYemek] = useState(sayiYaz(b.harcama?.yemek))
   const [silSor, setSilSor] = useState(false)
-  const toplam = (tutarOku(bilet) ?? 0) + (tutarOku(yol) ?? 0) + (tutarOku(yemek) ?? 0)
+  const toplam = biletTl + (tutarOku(yol) ?? 0) + (tutarOku(yemek) ?? 0)
 
   const sonrasiKaydet = async () => {
     await lzDb.biletler.update(b.id!, {
       nasilGecti: nasil.trim().slice(0, 600),
       kimlerle: kimler.trim().slice(0, 200),
-      harcama: { bilet: tutarOku(bilet), yol: tutarOku(yol), yemek: tutarOku(yemek) }
+      harcama: { bilet: biletTl || undefined, yol: tutarOku(yol), yemek: tutarOku(yemek) }
     })
     bildir(toplam > 0 ? `✓ Kaydedildi · ${tlYaz(toplam)} Harcamalarım’a eklendi` : '✓ Kaydedildi')
   }
@@ -175,7 +175,7 @@ function BiletKarti({ b, fotoAc, duzenle, bildir }: { b: LzBilet; fotoAc: () => 
         </button>
       )}
 
-      {/* Etkinlik gecince: Nasil gecti, Kimlerle gittim, Toplam harcama */}
+      {/* Etkinlik gecince: Nasil gecti, Kimlerle gittim, Yol ucreti, Yemek ucreti; bilet fiyati formdan, toplam kendiliginden */}
       {gecti && (
         <div className="lz-kenar space-y-2 pt-1" data-bilet-sonrasi>
           <label className={`block text-[13px] font-semibold ${T_BASLIK}`}>
@@ -187,12 +187,15 @@ function BiletKarti({ b, fotoAc, duzenle, bildir }: { b: LzBilet; fotoAc: () => 
             <input className="lz-input mt-1 font-normal" placeholder="İsimleri yaz" value={kimler} onChange={(e) => setKimler(e.target.value)} data-kimlerle />
           </label>
           <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Toplam harcama</div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`flex items-center justify-between text-[13.5px] ${T_GOVDE}`} data-harcama-bilet>
+            <span>Bilet (Bilet aldım formundan)</span>
+            <span className="tabular-nums">{biletTl ? tlYaz(biletTl) : 'Belirtilmemiş'}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             {(
               [
-                ['Bilet', bilet, setBilet, 'bilet'],
-                ['Yol', yol, setYol, 'yol'],
-                ['Yemek', yemek, setYemek, 'yemek']
+                ['Yol ücreti', yol, setYol, 'yol'],
+                ['Yemek ücreti', yemek, setYemek, 'yemek']
               ] as const
             ).map(([ad, deger, yaz, anahtar]) => (
               <label key={ad} className={`text-[12.5px] ${T_SOLUK}`}>

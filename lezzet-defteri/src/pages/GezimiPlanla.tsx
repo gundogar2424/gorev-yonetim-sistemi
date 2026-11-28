@@ -119,6 +119,12 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
     <div>
       {!gomulu && <Header title={kultur ? 'Kültürel yerler' : 'Gezimi Planla'} subtitle={d.plan ? d.plan.baslik || 'Planın hazır' : kultur ? 'Anlat, kültür gezisi planı çıksın' : 'Anlat, gün gün plan çıksın'} back />}
       <div className={gomulu ? 'space-y-3' : 'px-4 pt-3 space-y-3'}>
+        {/* Kültürel yerler: ayri Şehir seç ve Biletlerim dugmesi yok; yalnizca secili sehir yazar */}
+        {kultur && (
+          <div className={`text-[14px] font-semibold ${T_BASLIK}`} data-kultur-sehir>
+            Şehir: {seciliSehir}
+          </div>
+        )}
         {/* SOHBET KUTUSU */}
         <div className="lz-card p-3 space-y-2" data-gezi-sohbet>
           <div className="space-y-1.5 max-h-56 overflow-y-auto overscroll-contain">

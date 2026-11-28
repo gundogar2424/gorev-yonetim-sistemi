@@ -128,7 +128,7 @@ export function BiletFormu({ form, setForm, bildir }: { form: BiletForm | null; 
     void hatirlatSenkron() // tarih degistiyse hatirlatmalar yeni tarihe gore; iptalse kaldirilir
   }
   return (
-    <Sheet open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Bileti düzenle' : 'Biletim var'}>
+    <Sheet open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Bileti düzenle' : 'Bilet aldım, gideceğim'}>
       {form && (
         <div className="space-y-3" data-bilet-form>
           <p className={`text-[14px] font-semibold ${T_BASLIK}`}>{form.ad}</p>
