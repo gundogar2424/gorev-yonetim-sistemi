@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { etkilesimEski, etkilesimGetir } from '../lib/begeni'
@@ -10,6 +10,7 @@ import { apiAnahtari } from '../lib/ai'
 import { SiraRozeti, useSiraOzeti } from './Sira'
 import Mekanlar, { useYakinMekanSayisi } from './Mekanlar'
 import GezimiPlanla from './GezimiPlanla'
+import { YAZI_BOYUTLARI, yaziBoyutu, yaziDinle, yaziSonraki } from '../lib/yazi'
 import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
 import type { LzRecipe, LzTable } from '../types'
@@ -40,6 +41,7 @@ type Filtre = 'hepsi' | 'yeni' | 'favori' | string // string = etiket adi
 export default function Recipes() {
   const tarifHam = useLiveQuery(() => listRecipes(), [])
   const tarifler = tarifHam ?? []
+  const yazi = useSyncExternalStore(yaziDinle, yaziBoyutu)
   const mekanSayisi = useLiveQuery(() => lzDb.mekanlar.count(), [], 0) ?? 0
   const sofralar = useLiveQuery(() => lzDb.sofralar.orderBy('name').toArray(), [], [] as LzTable[]) ?? []
   const kulturelSayisi = useLiveQuery(async () => (await lzDb.mekanlar.toArray()).filter((m) => kulturelMi(m)).length, [], 0) ?? 0
@@ -169,6 +171,18 @@ export default function Recipes() {
           </span>
         }
         subtitle={`${tarifler.length} tarif · ${mekanSayisi} mekan`}
+        right={
+          // A+: Normal -> Büyük -> Çok Büyük -> Normal. Mutfak Modu'nu degistirmez
+          <button
+            className="min-w-[48px] min-h-[48px] px-2 rounded-xl bg-white dark:bg-[#231E18] border border-[#DDD2BF] dark:border-[#342D25] font-bold text-[15px] text-[#221C15] dark:text-[#F4EFE6] active:scale-95 transition"
+            style={{ fontSize: 15 }}
+            onClick={() => yaziSonraki()}
+            aria-label={`Yazı boyutu: ${YAZI_BOYUTLARI.find(([k]) => k === yazi)?.[1]}. Değiştirmek için dokun`}
+            data-yazi-dugme
+          >
+            A+
+          </button>
+        }
       >
           <label className={`relative ${sekme === 'kultur' ? 'hidden' : 'block'}`}>
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#3A3228] dark:text-[#DDD5C8]">
@@ -250,7 +264,7 @@ export default function Recipes() {
                 aria-selected={sekme === x}
                 data-sekme={x}
                 onClick={() => setSekme(x)}
-                className={`h-[48px] min-w-0 px-1 overflow-hidden rounded-[10px] flex items-center justify-center gap-[3px] whitespace-nowrap transition ${
+                className={`lz-ust-sekme h-[48px] min-w-0 px-1 overflow-hidden rounded-[10px] flex items-center justify-center gap-[3px] whitespace-nowrap transition ${
                   // Secili: beyaz, siyah kalin, altta 3 px domates cizgi. Degil: #EFE6D4, #221C15 kalin (sayi da ayni koyulukta)
                   sekme === x
                     ? 'bg-white dark:bg-[#453C31] text-black dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.12),inset_0_-3px_0_#221C15] dark:shadow-[inset_0_-3px_0_#F4EFE6]'

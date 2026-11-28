@@ -164,9 +164,14 @@ export default function LzApp() {
         </Routes>
       </main>
 
-      {/* + (Tarif ekle): alt menunun parcasi degil; menunun ustunde ortada yuzen ayri dugme. Cubuga ve Bu Hafta sekmesine binmez */}
       {!pisirme && (
-        <div className="fixed inset-x-0 max-w-xl mx-auto z-20 flex justify-center pointer-events-none" style={{ bottom: 'calc(4rem + 8px + env(safe-area-inset-bottom))' }}>
+      <nav
+        className="fixed bottom-0 inset-x-0 max-w-xl mx-auto grid grid-cols-5 z-20 backdrop-blur-xl bg-white/90 dark:bg-[#16130F]/90 border-t border-[#DDD2BF] dark:border-[#2C261F]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        {/* + (Tarif ekle): alt menunun parcasi degil; menunun ustunde ortada yuzen ayri dugme. Cubuga ve Bu Hafta sekmesine binmez.
+            Menunun ust kenarina baglidir: yazi buyuyup menu uzasa da hep 8 px ustunde durur */}
+        <div className="absolute inset-x-0 bottom-full mb-2 flex justify-center pointer-events-none">
           <Link
             to="/ekle"
             aria-label="Tarif ekle"
@@ -175,14 +180,8 @@ export default function LzApp() {
             <Icon name="plus" className="w-7 h-7" />
           </Link>
         </div>
-      )}
-      {!pisirme && (
-      <nav
-        className="fixed bottom-0 inset-x-0 max-w-xl mx-auto grid grid-cols-5 z-20 backdrop-blur-xl bg-white/90 dark:bg-[#16130F]/90 border-t border-[#DDD2BF] dark:border-[#2C261F]"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-      >
         {tabs.flatMap((t) => [
-          <NavLink key={t.to} to={t.to} end={t.end} className="flex flex-col items-center justify-center pt-2 pb-2 gap-[2px] min-h-[56px] min-w-0 px-0.5 overflow-hidden">
+          <NavLink key={t.to} to={t.to} end={t.end} className="flex flex-col items-center justify-center pt-2 pb-2 gap-[2px] min-h-[56px] min-w-0 px-0.5">
             {({ isActive }) => (
               <>
                 <span className={`px-2.5 py-1 rounded-full transition-colors ${isActive ? 'bg-lz-50 dark:bg-[#3a1d16]' : ''}`}>

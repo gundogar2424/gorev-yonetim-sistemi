@@ -3,9 +3,11 @@ import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import LzApp from './LzApp'
 import { initTheme } from './lib/theme'
+import { yaziUygula } from './lib/yazi'
 import './index.css'
 
 initTheme()
+yaziUygula() // Yazi Boyutu secimi (Normal / Büyük / Çok Büyük)
 
 // Lezzet Defteri giris noktasi. Beyaz ekrana karsi: render hata verirse mesaj goster.
 const rootEl = document.getElementById('root')!

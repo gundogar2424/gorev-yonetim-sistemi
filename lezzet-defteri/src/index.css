@@ -400,3 +400,18 @@ textarea {
 .dark .text-lz-600 {
   color: #ff8566;
 }
+
+/* YAZI BOYUTU (Ayarlar > Gorunum; ustteki A+): govde ve baslik olcekleri. Normal'de hicbir sey degismez. */
+:root { --lz-yazi: 1; }
+html[data-yazi='buyuk'] { --lz-yazi: 1.25; }
+html[data-yazi='buyuk'] :is(h1, h2, h3, .lz-baslik) { --lz-yazi: 1.2; }
+html[data-yazi='cok'] { --lz-yazi: 1.4; }
+html[data-yazi='cok'] :is(h1, h2, h3, .lz-baslik) { --lz-yazi: 1.3; }
+/* Büyük ve Çok Büyük'te hicbir yazi kesilmez, ust uste binmez: kartlar uzar, basliklar 3 satira kadar iner, cipler ve sekmeler alt satira sarilir */
+html[data-yazi] .line-clamp-2 { -webkit-line-clamp: 3; }
+html[data-yazi] .line-clamp-1 { -webkit-line-clamp: 2; }
+html[data-yazi] .truncate { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+html[data-yazi] .lz-chip, html[data-yazi] .lz-btn-primary, html[data-yazi] .lz-btn-soft, html[data-yazi] .lz-btn-danger { white-space: normal; height: auto; text-align: center; }
+html[data-yazi] .lz-ust-sekme { white-space: normal; height: auto; flex-direction: column; gap: 0; padding-block: 6px; text-align: center; overflow: visible; }
+html[data-yazi] .lz-hap { white-space: normal; }
+html[data-yazi] .whitespace-nowrap { white-space: normal; }

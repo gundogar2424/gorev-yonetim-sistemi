@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Header, Icon, Logo, T_BASLIK, T_GOVDE, T_SOLUK } from '../components/ui'
 import {
   VARSAYILAN_MODEL,
@@ -20,6 +20,7 @@ import { bildirimIzniIste } from '../lib/kampanya'
 import { PP_CIHAZLAR, PP_KILAVUZ, ppCihaz, ppCihazKaydet } from '../lib/pisirici'
 import { downloadBackup, otomatikYedek, restoreBackup, sonOtomatikYedek } from '../lib/backup'
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
+import { YAZI_BOYUTLARI, yaziBoyutu, yaziBoyutuYaz, yaziDinle } from '../lib/yazi'
 import { lzDb } from '../db'
 import { SES_MODELLERI, sesModeli, sesModeliKaydet, type SesModeli } from '../lib/video'
 import { placesAnahtari, placesAnahtariKaydet, placesTest } from '../lib/places'
@@ -27,6 +28,7 @@ import { VARSAYILAN_DEPO, anahtarOlusturUrl, githubAnahtari, githubAnahtariKayde
 import { gunlukSinir, gunlukSinirAyarla, kullanimOku, tahminiTl, tasarrufModu, tasarrufModuAyarla } from '../lib/ai'
 
 export default function LzSettings() {
+  const yazi = useSyncExternalStore(yaziDinle, yaziBoyutu)
   const [sag, setSag] = useState<Saglayici>(saglayici())
   const [anahtar, setAnahtar] = useState(anahtarOku(saglayici()))
   const [model, setModel] = useState(modelOku(saglayici()))
@@ -214,6 +216,15 @@ export default function LzSettings() {
                   setThemePref(v)
                 }}
               >
+                {ad}
+              </button>
+            ))}
+          </div>
+          {/* YAZI BOYUTU: Normal (su anki boyutlar) / Büyük (govde %25, baslik %20) / Çok Büyük (govde %40, baslik %30) */}
+          <div className={`font-semibold pt-1 ${T_BASLIK}`}>Yazı Boyutu</div>
+          <div className="grid grid-cols-3 gap-2" data-yazi-boyutu>
+            {YAZI_BOYUTLARI.map(([v, ad]) => (
+              <button key={v} className={`lz-chip justify-center ${yazi === v ? 'lz-chip-on' : ''}`} onClick={() => yaziBoyutuYaz(v)}>
                 {ad}
               </button>
             ))}
