@@ -20,6 +20,9 @@ import type { PisirmeKaydi } from '../types'
 import { isaretsiz, kaydiDuzenle, kaydiSil, pisirmeKaydet } from '../lib/gunluk'
 import { pisirmeYazi } from './Recipes'
 
+// Sofralar bolumu gizli (sofra verileri silinmez)
+const SOFRA_GORUNUR: boolean = false
+
 export default function RecipeDetail() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
@@ -450,7 +453,7 @@ export default function RecipeDetail() {
           </div>
         )}
 
-        <div className="lz-card p-4">
+        <div className={`lz-card p-4 ${SOFRA_GORUNUR ? '' : 'hidden'}`}>
           <h2 className={`font-bold text-[17px] mb-2 ${T_BASLIK}`}>Sofralar</h2>
           {sofralar.length === 0 ? (
             <p className={`text-sm ${T_SOLUK}`}>Henüz sofra yok. Tariflerim › Sofralarım’dan oluşturabilirsin.</p>

@@ -18,6 +18,9 @@ const ORNEKLER = [
 
 // NE PISIRSEM: istek ya da dolaptaki malzemeler -> aileye uygun yeni tarif.
 // Secilen sofralarin notlari (sevmedikleri, alerjileri) yapay zekaya iletilir.
+// Kimler icin? sofra secimi gizli (sofra verileri silinmez)
+const SOFRA_GORUNUR: boolean = false
+
 export default function NePisirsem() {
   const navigate = useNavigate()
   const sofralar = useLiveQuery(() => lzDb.sofralar.orderBy('name').toArray(), [], [] as LzTable[]) ?? []
@@ -123,7 +126,7 @@ export default function NePisirsem() {
           </div>
         )}
 
-        {sofralar.length > 0 && (
+        {SOFRA_GORUNUR && sofralar.length > 0 && (
           <div className="lz-card p-4 space-y-2">
             <div className={`font-semibold ${T_BASLIK}`}>Kimler için?</div>
             <div className="flex flex-wrap gap-2">

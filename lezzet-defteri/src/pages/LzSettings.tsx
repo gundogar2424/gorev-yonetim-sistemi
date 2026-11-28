@@ -174,8 +174,7 @@ export default function LzSettings() {
         <section className="lz-card p-4 space-y-3">
           <div className={`font-semibold ${T_BASLIK}`}>Beslenme biçimi</div>
           <p className={`text-[13px] ${T_SOLUK}`}>
-            Tüm evi ilgilendiren tercihler. Kişiye özel olanları (eşinin sevmedikleri, çocuğunun alerjisi) Tariflerim › Sofralarım’da ilgili sofraya
-            yaz. “Ne pişirsem?” ve sihirli haftalık menü bunlara uyar.
+            Tüm evi ilgilendiren tercihler. “Ne pişirsem?” ve sihirli haftalık menü bunlara uyar.
           </p>
           <textarea
             className="lz-input min-h-[80px] text-[15px]"

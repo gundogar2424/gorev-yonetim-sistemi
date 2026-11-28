@@ -34,7 +34,7 @@ import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../componen
 // GEZIMI PLANLA: ustte sohbet kutusu, altinda plan karti (gun sekmeleri; her durakta Kalsin ve Cikar).
 // Eksik bilgi sorulari telefonda sorulur (yapay zeka harcanmaz). Plan 1 kez olusturulur ve saklanir;
 // sohbetten "sunu degistir" yazilinca yalnizca o duraklar degisir, plan yeniden yazilmaz.
-export default function GezimiPlanla({ mod = 'gezi' }: { mod?: GeziMod }) {
+export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: GeziMod; gomulu?: boolean }) {
   const kultur = mod === 'kultur'
   const mz = useMerkez()
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
@@ -113,8 +113,8 @@ export default function GezimiPlanla({ mod = 'gezi' }: { mod?: GeziMod }) {
 
   return (
     <div>
-      <Header title={kultur ? 'Kültürel yerler' : 'Gezimi Planla'} subtitle={d.plan ? d.plan.baslik || 'Planın hazır' : kultur ? 'Anlat, kültür gezisi planı çıksın' : 'Anlat, gün gün plan çıksın'} back />
-      <div className="px-4 pt-3 space-y-3">
+      {!gomulu && <Header title={kultur ? 'Kültürel yerler' : 'Gezimi Planla'} subtitle={d.plan ? d.plan.baslik || 'Planın hazır' : kultur ? 'Anlat, kültür gezisi planı çıksın' : 'Anlat, gün gün plan çıksın'} back />}
+      <div className={gomulu ? 'space-y-3' : 'px-4 pt-3 space-y-3'}>
         {/* SOHBET KUTUSU */}
         <div className="lz-card p-3 space-y-2" data-gezi-sohbet>
           <div className="space-y-1.5 max-h-56 overflow-y-auto overscroll-contain">
@@ -158,7 +158,19 @@ export default function GezimiPlanla({ mod = 'gezi' }: { mod?: GeziMod }) {
 
         {/* Kayitli kulturel mekanlar: Mekanlarim listesinde (yakindan uzaga; Sehir sec ve Yakininda ile) */}
         {kultur && (
-          <Link to="/?sekme=mekanlar&kulturel=1" className="lz-btn-soft w-full !min-h-[48px] text-[14px]" data-kulturel-liste>
+          <Link
+            to="/?sekme=mekanlar"
+            onClick={() => {
+              // Mekanlarım yalnizca kulturel mekanlarla acilsin (bir kez)
+              try {
+                sessionStorage.setItem('lz-kulturel-ac', '1')
+              } catch {
+                /* yok */
+              }
+            }}
+            className="lz-btn-soft w-full !min-h-[48px] text-[14px]"
+            data-kulturel-liste
+          >
             {kulturelKayitli.length ? `Kayıtlı kültürel mekanlarım · ${kulturelKayitli.length}` : 'Kayıtlı kültürel mekanlarım'}
           </Link>
         )}

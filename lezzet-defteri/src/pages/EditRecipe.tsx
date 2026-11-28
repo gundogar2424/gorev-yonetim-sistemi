@@ -26,6 +26,8 @@ const BOS: LzDraft = {
   tags: []
 }
 
+const SOFRA_GORUNUR: boolean = false
+
 export default function EditRecipe() {
   const { id } = useParams()
   const duzenle = id ? Number(id) : 0
@@ -235,8 +237,9 @@ export default function EditRecipe() {
         </div>
 
         <div className="lz-card p-4 space-y-3">
-          <div className={`font-semibold ${T_BASLIK}`}>Sofralar</div>
-          <div className="flex flex-wrap gap-2">
+          {/* Sofralar alani gizli (veri silinmez; tarifin sofra bilgisi kaydederken korunur) */}
+          <div className={`font-semibold ${T_BASLIK} ${SOFRA_GORUNUR ? '' : 'hidden'}`}>Sofralar</div>
+          <div className={`flex flex-wrap gap-2 ${SOFRA_GORUNUR ? '' : 'hidden'}`}>
             {sofralar.map((t) => {
               const on = secili.includes(t.id!)
               return (
@@ -254,7 +257,7 @@ export default function EditRecipe() {
             </button>
           </div>
 
-          <div className={`font-semibold pt-2 ${T_BASLIK}`}>Etiketler</div>
+          <div className={`font-semibold ${SOFRA_GORUNUR ? 'pt-2' : ''} ${T_BASLIK}`}>Etiketler</div>
           <div className="flex flex-wrap gap-2">
             {tumEtiketler.map((e) => (
               <button key={e} onClick={() => etiketDegis(e)} className={`lz-chip ${d.tags.includes(e) ? 'lz-chip-on' : ''}`}>

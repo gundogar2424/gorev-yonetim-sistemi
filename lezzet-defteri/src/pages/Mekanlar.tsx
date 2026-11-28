@@ -51,7 +51,21 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const [yakinMod, setYakinMod] = useState(false) // "Yakınımda ne var?" ile acildi: 1/3/10/30 km cipleri // son 7 gunde eklenenler, en yeni ustte
   // Mekan sayfasindaki etikete / yemege dokununca buraya ?etiket= / ?yemek= ile gelinir
   const [params] = useSearchParams()
-  const [kulturel, setKulturel] = useState(params.get('kulturel') === '1') // Kültürel yerler: yalnizca kulturel mekanlar, yakindan uzaga
+  const [kulturel, setKulturel] = useState(() => {
+    // Kültürel yerler sekmesindeki "Kayıtlı kültürel mekanlarım"dan gelindiyse (bir kez)
+    try {
+      return sessionStorage.getItem('lz-kulturel-ac') === '1'
+    } catch {
+      return false
+    }
+  })
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('lz-kulturel-ac')
+    } catch {
+      /* yok */
+    }
+  }, []) // Kültürel yerler: yalnizca kulturel mekanlar, yakindan uzaga
   const [etiket, setEtiket] = useState(params.get('etiket') ?? '')
   const [yemek, setYemek] = useState(params.get('yemek') ?? '')
   const [sadeceFavori, setSadeceFavori] = useState(false)
@@ -151,7 +165,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
       : [...suzulmus].sort((a, b) => mekanSkoru(b) - mekanSkoru(a) || (mesafe(a) ?? 1e9) - (mesafe(b) ?? 1e9))
   // Etiket / yemekle gelindiyse liste goruntulenir
   useEffect(() => {
-    if (params.get('etiket') || params.get('yemek') || params.get('kulturel')) setTimeout(() => document.getElementById('mekan-listesi')?.scrollIntoView({ behavior: 'smooth' }), 300)
+    if (params.get('etiket') || params.get('yemek') || kulturel) setTimeout(() => document.getElementById('mekan-listesi')?.scrollIntoView({ behavior: 'smooth' }), 300)
   }, [])
   // HYPE: listedeki mekanlardan hangileri su an sosyal medyada konusuluyor? Tek aramada en fazla 25 mekan;
   // son 7 gunde bakilanlara tekrar bakilmaz (kredi harcamamak icin)
@@ -255,6 +269,10 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
         >
           <Icon name="pin" className="w-5 h-5" /> Yakınımda ne var?
         </button>
+        {/* HARITADA GOSTER: Yakinimda ne var? ile ayni boyda; Harita ekranini acar */}
+        <Link to="/harita" className="lz-btn-soft w-full !min-h-[56px] text-[16.5px] font-bold" data-haritada-goster>
+          <Icon name="pin" className="w-5 h-5" /> Haritada göster
+        </Link>
 
         {/* ETIKETLER: yalnizca 6 sabit etiket + Tumu (hepsi ayri ekranda) */}
         <div className="flex flex-wrap gap-1.5">
@@ -438,7 +456,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
           <KisaKart to="/oner" ikon={<Icon name="sparkle" className="w-[17px] h-[17px]" />} baslik="Bana mekan öner" alt="Yakında, isteğine göre" vurgu />
           <KisaKart to="/cevre-hype" ikon={<Icon name="star" className="w-[17px] h-[17px]" />} baslik="Çevremdeki Hype" alt="Yakında çok konuşulanlar" />
           <KisaKart to="/sakarya-bu-hafta" ikon={<Icon name="calendar" className="w-[17px] h-[17px]" />} baslik={buHaftaBaslik(etkinlikSehri())} alt="Sinema, tiyatro, konser, festival" />
-          <KisaKart to="/kulturel-yerler" ikon={<Icon name="book" className="w-[17px] h-[17px]" />} baslik="Kültürel yerler" alt={kulturelSayisi ? `${kulturelSayisi} kayıtlı · sohbetle plan` : 'Müze, tarihi yer, sergi'} />
+          <KisaKart to="/?sekme=kultur" ikon={<Icon name="book" className="w-[17px] h-[17px]" />} baslik="Kültürel yerler" alt={kulturelSayisi ? `${kulturelSayisi} kayıtlı · sohbetle plan` : 'Müze, tarihi yer, sergi'} />
           <KisaKart to="/gezimi-planla" ikon={<Icon name="sparkle" className="w-[17px] h-[17px]" />} baslik="Gezimi Planla" alt="Anlat, gün gün plan çıksın" />
           <KisaKart to="/gezi" ikon={<Icon name="pin" className="w-[17px] h-[17px]" />} baslik="Yemek gezisi" alt="Rota kur, yola çık" />
           <KisaKart to="/harita" ikon={<Icon name="pin" className="w-[17px] h-[17px]" />} baslik="Harita" alt="Mekanlarım haritada" />

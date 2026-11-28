@@ -9,6 +9,8 @@ import { addTable, deleteTable, listRecipes, lzDb, toggleFavorite } from '../db'
 import { apiAnahtari } from '../lib/ai'
 import { SiraRozeti, useSiraOzeti } from './Sira'
 import Mekanlar, { YAKIN_SERIT_KM, useYakinMekanSayisi } from './Mekanlar'
+import GezimiPlanla from './GezimiPlanla'
+import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
 import type { LzRecipe, LzTable } from '../types'
 import { Header, Icon, IskeletKartlar, Logo, PlatformLabel, Sheet, SofraRozet, T_BASLIK, T_SOLUK, Thumb, sureYaz } from '../components/ui'
@@ -18,11 +20,13 @@ const YENI_GUN = 7
 
 let begeniOkundu = false
 const ACILIS_BEGENI = 5 // acilista en fazla bu kadar tarifin begeni sayisi yenilenir
-type Sekme = 'tarifler' | 'mekanlar' | 'sofralar'
-const SEKMELER: Sekme[] = ['tarifler', 'mekanlar', 'sofralar']
+// Sofralarim sekmesi kalkti, yerine Kültürel yerler geldi. Sofra verileri silinmez (yedekte de kalir); yalnizca ekranlari gizlidir.
+const SOFRA_GORUNUR: boolean = false
+type Sekme = 'tarifler' | 'mekanlar' | 'kultur'
+const SEKMELER: Sekme[] = ['tarifler', 'mekanlar', 'kultur']
 const SEKME_ANAHTAR = 'lz-ana-sekme'
-const SEKME_AD: Record<Sekme, string> = { tarifler: 'Tariflerim', mekanlar: 'Mekanlarım', sofralar: 'Sofralarım' }
-const IPUCU: Record<Sekme, string> = { tarifler: 'Tariflerinde ara…', mekanlar: 'Mekanlarında ara…', sofralar: 'Sofralarında ara…' }
+const SEKME_AD: Record<Sekme, string> = { tarifler: 'Tariflerim', mekanlar: 'Mekanlarım', kultur: 'Kültürel yerler' }
+const IPUCU: Record<Sekme, string> = { tarifler: 'Tariflerinde ara…', mekanlar: 'Mekanlarında ara…', kultur: 'Mekanlarında ara…' }
 function sonSekme(): Sekme {
   try {
     const x = localStorage.getItem(SEKME_ANAHTAR) as Sekme | null
@@ -38,19 +42,23 @@ export default function Recipes() {
   const tarifler = tarifHam ?? []
   const mekanSayisi = useLiveQuery(() => lzDb.mekanlar.count(), [], 0) ?? 0
   const sofralar = useLiveQuery(() => lzDb.sofralar.orderBy('name').toArray(), [], [] as LzTable[]) ?? []
+  const kulturelSayisi = useLiveQuery(async () => (await lzDb.mekanlar.toArray()).filter((m) => kulturelMi(m)).length, [], 0) ?? 0
   // ?sekme=mekanlar ile gelindiyse (Etiketler, mekan sayfasi vb.) o sekme acilir; hatirlanan sekme degismez
   const [params, setParams] = useSearchParams()
   const [sekme, setSekmeHam] = useState<Sekme>(() => {
     const x = params.get('sekme') as Sekme | null
     return x && SEKMELER.includes(x) ? x : sonSekme()
   })
+  // Ayni ekrandayken de calisir (ör. Mekanlarım'daki Kültürel yerler karti ?sekme=kultur ile ustteki sekmeyi acar)
   useEffect(() => {
-    if (!params.get('sekme')) return
+    const x = params.get('sekme') as Sekme | null
+    if (!x) return
+    if (SEKMELER.includes(x)) setSekmeHam(x)
     const p = new URLSearchParams(params)
     p.delete('sekme')
     setParams(p, { replace: true })
     setTimeout(() => sekmeRef.current?.scrollIntoView({ block: 'start' }), 50)
-  }, [])
+  }, [params])
   // Durum seridindeki "Yakininda"ya dokunuldu: Mekanlarim "Yakininda" (1 km) suzgeciyle acilir
   const [yakinIstek, setYakinIstek] = useState(0)
   const setSekme = (x: Sekme) => {
@@ -162,7 +170,7 @@ export default function Recipes() {
         }
         subtitle={`${tarifler.length} tarif · ${mekanSayisi} mekan`}
       >
-          <label className="relative block">
+          <label className={`relative ${sekme === 'kultur' ? 'hidden' : 'block'}`}>
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#3A3228] dark:text-[#DDD5C8]">
               <Icon name="search" className="w-[20px] h-[20px]" />
             </span>
@@ -192,6 +200,7 @@ export default function Recipes() {
               ['/ne-pisirsem', 'sparkle', 'Ne pişirsem'],
               ['/hype', 'star', 'Hype tarifler'],
               ['/mekanlar', 'pin', 'Mekanlar'],
+              ['/harita', 'pin', 'Harita'],
               ['/takip', 'users', 'Influencer'],
               ['/diyet', 'leaf', 'Diyetim'],
               ['/sira', 'inbox', 'Sıra']
@@ -230,10 +239,10 @@ export default function Recipes() {
           }}
         />
 
-        {/* Tariflerim / Mekanlarım / Sofralarım: esit genislik, tek satir, 48 px; sayilar gercek kayitlardan */}
+        {/* Tariflerim / Mekanlarım / Kültürel yerler: esit genislik, tek satir, 48 px; sayilar gercek kayitlardan */}
         <div ref={sekmeRef} role="tablist" className="grid grid-cols-3 gap-1 bg-[#EFE6D4] dark:bg-[#2C261F] rounded-xl p-1 scroll-mt-[150px]">
           {SEKMELER.map((x) => {
-            const sayi = x === 'tarifler' ? tarifler.length : x === 'mekanlar' ? mekanSayisi : sofralar.length
+            const sayi = x === 'tarifler' ? tarifler.length : x === 'mekanlar' ? mekanSayisi : kulturelSayisi
             return (
               <button
                 key={x}
@@ -248,7 +257,7 @@ export default function Recipes() {
                     : 'bg-[#EFE6D4] dark:bg-[#2C261F] text-[#221C15] dark:text-[#E8E1D4]'
                 }`}
               >
-                <span className="text-[13px] max-[350px]:text-[12px] font-bold tracking-[-0.02em]">{SEKME_AD[x]}</span>
+                <span className={`${x === 'kultur' ? 'text-[12px] max-[350px]:text-[11px]' : 'text-[13px] max-[350px]:text-[12px]'} font-bold tracking-[-0.02em]`}>{SEKME_AD[x]}</span>
                 <span className="text-[11.5px] max-[350px]:text-[10.5px] font-bold tabular-nums">({sayi})</span>
               </button>
             )
@@ -259,7 +268,7 @@ export default function Recipes() {
         {sekme === 'tarifler' ? (
           <>
             {/* Sofradan gelindiyse secili sofra (Sofra ekle yalnizca Sofralarım sekmesinde) */}
-            {seciliSofra && (
+            {SOFRA_GORUNUR && seciliSofra && (
               <div className="flex">
                 <button className="lz-chip !bg-lz-600 !border-lz-600 !text-white" onClick={() => setSofra(0)}>
                   Sofra: {seciliSofra.name} ✕
@@ -318,6 +327,9 @@ export default function Recipes() {
           </>
         ) : sekme === 'mekanlar' ? (
           <Mekanlar gomulu disArama={q} yakinIstek={yakinIstek} />
+        ) : !SOFRA_GORUNUR ? (
+          // KULTUREL YERLER: sohbet kutusu, tek gunluk kulturel plan, Kayitli kulturel mekanlarim (ayri ekran yok)
+          <GezimiPlanla mod="kultur" gomulu />
         ) : (
           <>
             {/* Sofra daireleri ve "Sofra ekle" yalnizca burada */}
