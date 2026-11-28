@@ -148,6 +148,7 @@ export default function LzApp() {
           <Route path="/cevre-hype" element={<CevreHype />} />
           <Route path="/sakarya-bu-hafta" element={<SakaryaBuHafta />} />
           <Route path="/gezimi-planla" element={<GezimiPlanla />} />
+          <Route path="/kulturel-yerler" element={<GezimiPlanla key="kultur" mod="kultur" />} />
           <Route path="/hype" element={<HypeTarifler />} />
           <Route path="/takip" element={<Takip />} />
           <Route path="/harcamalarim" element={<Harcamalarim />} />

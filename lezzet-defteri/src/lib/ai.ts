@@ -1206,7 +1206,7 @@ export const MEKAN_ETIKETLERI = [
   'Kahvaltı', 'Brunch', 'Esnaf lokantası', 'Ev yemekleri', 'Kebap & Et', 'Döner', 'Pide & Lahmacun', 'Köfte', 'Balık & Deniz ürünleri',
   'Meyhane', 'Sokak lezzeti', 'Burger', 'Pizza', 'Makarna & İtalyan', 'Uzak Doğu', 'Dünya mutfağı', 'Vegan & Vejetaryen', 'Sağlıklı',
   'Tatlı', 'Baklava', 'Pastane', 'Fırın & Börek', 'Dondurma', 'Kahve', 'Çay bahçesi', 'Bar',
-  'Manzaralı', 'Deniz kenarı', 'Bahçeli', 'Romantik', 'Aile & Çocuk dostu', 'Tarihi', 'Gizli kalmış', 'Popüler',
+  'Manzaralı', 'Deniz kenarı', 'Bahçeli', 'Romantik', 'Aile & Çocuk dostu', 'Tarihi', 'Müze', 'Kültür', 'Sergi', 'Gizli kalmış', 'Popüler',
   'Rezervasyon gerekir', 'Paket servis', 'Geç saate kadar açık', '₺', '₺₺', '₺₺₺'
 ]
 
@@ -1986,7 +1986,14 @@ export async function aiGeziPlan(b: {
   cocuk?: boolean
   cocukYas?: string // yazildigi gibi; bos = yas belirtilmedi
   baslangic?: string // "2026-12-05 Cumartesi" ya da bos (bilinmiyor)
+  kultur?: { saat: number; yer: string; kayitli: string[] } // Kültürel yerler: yalnizca kulturel mekanlar, tek gun
 }): Promise<{ baslik: string; gunler: GeziDurakAi[][] }> {
+  const kulturKural = b.kultur
+    ? 'YALNIZCA KÜLTÜREL MEKANLAR: müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri, tiyatro binası gibi yerler. Restoran, kafe, alışveriş, eğlence yeri KOYMA; ' +
+      'yeme-içme yalnızca mola olarak girebilir (tur: "Mola"). ' +
+      `Plan TEK GÜN ve toplam ${b.kultur.saat} saat sürsün; bu süreye rahat sığacak kadar durak koy ("her günde 4-7 durak" kuralı burada geçerli değil). ` +
+      'Kullanıcının anlattığı yerde uygun kültürel mekan bulamazsan gunler listesini BOŞ döndür, UYDURMA. '
+    : ''
   const cocukKural = b.cocuk
     ? 'ÇOCUK VAR: yürüme kısa olsun (duraklar arası en fazla 10 dk yürüme), merdivensiz ve bebek arabasına uygun yerler seç, yemekleri erken saate koy (öğle en geç 12:30, akşam en geç 18:30), ' +
       'geç saate (19:00 sonrası) konser, tiyatro, gösteri KOYMA, her günün ortasına bir oyun molası (park, oyun alanı) koy. ' +
@@ -1998,6 +2005,7 @@ export async function aiGeziPlan(b: {
       'İlk günün ilk durağı çıkış saatine göre başlasın; duraklar arası yol süresi gerçekçi olsun. Kimlerle gidildiğine uygun seç (çocuk, yaşlı, arkadaş grubu…). ' +
       'saat: SS:DD. ad: yerin adı. tur: tek-iki kelime (ör. Kahvaltı, Müze, Manzara, Yürüyüş, Mola, Oyun molası, Akşam yemeği). aciklama: tek kısa cümle, neden / ne yapılır. ' +
       cocukKural +
+      kulturKural +
       'AÇIK / KAPALI: her durağın o GÜN ve o SAATTE açık olup olmadığını Google’da çalışma saatlerine bakarak kontrol et. Kapalıysa o saate KOYMA: saatini açık olduğu bir saate çek. ' +
       'acik: "acik" (o saatte açık olduğunu doğruladın), "kapali" (o saatte kapalı ama saatini değiştiremedin), "bilinmiyor" (çalışma saatini bulamadın; UYDURMA). ' +
       'Park, sahil, meydan gibi her zaman açık yerler "acik". acikNot: bulduğun çalışma saati ya da kapalı günü (ör. "09:00-17:00, Pazartesi kapalı"); bulamadıysan boş. ' +
@@ -2010,7 +2018,11 @@ export async function aiGeziPlan(b: {
       'baslik: planın kısa adı (ör. "2 gün Sapanca"). Türkçe yaz.',
     `Anlattıkları: ${b.anlatim}\nKaç gün: ${b.gun}\nKimlerle: ${b.kimlerle || 'belirtilmedi'}\nÇıkış saati: ${b.cikis || 'belirtilmedi'}` +
       `\nİlk gün: ${b.baslangic || 'belirtilmedi (haftanın günü bilinmiyor: yalnızca saate göre kontrol et, kapalı günü acikNot’a yaz)'}` +
-      (b.cocuk ? `\nÇocuk: var${b.cocukYas ? `, yaş: ${b.cocukYas}` : ', yaş belirtilmedi'}` : ''),
+      (b.cocuk ? `\nÇocuk: var${b.cocukYas ? `, yaş: ${b.cocukYas}` : ', yaş belirtilmedi'}` : '') +
+      (b.kultur
+        ? `\nSüre: ${b.kultur.saat} saat${b.kultur.yer ? `\nBulunduğum yer (anlattıklarımda yer yoksa burası): ${b.kultur.yer}` : ''}` +
+          (b.kultur.kayitli.length ? `\nKayıtlı kültürel mekanlarım (yakınsa ve uygunsa kullan): ${b.kultur.kayitli.slice(0, 30).join(', ')}` : '')
+        : ''),
     {
       type: 'object',
       additionalProperties: false,

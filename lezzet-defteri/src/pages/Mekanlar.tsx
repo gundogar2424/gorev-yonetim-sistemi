@@ -12,7 +12,7 @@ import { SonAramalar } from '../components/SonAramalar'
 import { DahaFazlaGoster, MESAFE_KM } from '../components/DahaFazla'
 import { aiMekanHype, apiAnahtari } from '../lib/ai'
 import { bildirimIzniIste, kampanyaKontrolEt, sonKontrol, useKampanyaDurumu } from '../lib/kampanya'
-import { etiketAdi, fiyatSeviyesi } from '../lib/mekanGoster'
+import { etiketAdi, fiyatSeviyesi, kulturelMi } from '../lib/mekanGoster'
 import { buHaftaBaslik, etkinlikSehri } from '../lib/etkinlik'
 import { merkezAl, semtMerkezi, useMerkez, yaricapIcinde, type Merkez } from '../lib/merkez'
 import { esles, sonAramaEkle } from '../lib/arama'
@@ -51,6 +51,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const [yakinMod, setYakinMod] = useState(false) // "Yakınımda ne var?" ile acildi: 1/3/10/30 km cipleri // son 7 gunde eklenenler, en yeni ustte
   // Mekan sayfasindaki etikete / yemege dokununca buraya ?etiket= / ?yemek= ile gelinir
   const [params] = useSearchParams()
+  const [kulturel, setKulturel] = useState(params.get('kulturel') === '1') // Kültürel yerler: yalnizca kulturel mekanlar, yakindan uzaga
   const [etiket, setEtiket] = useState(params.get('etiket') ?? '')
   const [yemek, setYemek] = useState(params.get('yemek') ?? '')
   const [sadeceFavori, setSadeceFavori] = useState(false)
@@ -129,6 +130,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const suzulmus = liste.filter(
     (m) =>
       sehirUyar(m) &&
+      (!kulturel || kulturelMi(m)) &&
       (!sadeceGidilmedi || !m.gidildi) &&
       (!sadeceYeni || yeniMekan(m)) &&
       (!etiket || m.etiketler.includes(etiket)) &&
@@ -144,12 +146,12 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
  // Yeni: en yeni en ustte (puan siralamasi yok); Yakininda/etiket/yemek: yakindan uzaga; digerleri: puana gore
   const sirali = sadeceYeni
     ? [...suzulmus].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-    : etiket || yemek || yaricap
+    : etiket || yemek || yaricap || kulturel
       ? [...suzulmus].sort((a, b) => (mesafe(a) ?? 1e9) - (mesafe(b) ?? 1e9) || mekanSkoru(b) - mekanSkoru(a))
       : [...suzulmus].sort((a, b) => mekanSkoru(b) - mekanSkoru(a) || (mesafe(a) ?? 1e9) - (mesafe(b) ?? 1e9))
   // Etiket / yemekle gelindiyse liste goruntulenir
   useEffect(() => {
-    if (params.get('etiket') || params.get('yemek')) setTimeout(() => document.getElementById('mekan-listesi')?.scrollIntoView({ behavior: 'smooth' }), 300)
+    if (params.get('etiket') || params.get('yemek') || params.get('kulturel')) setTimeout(() => document.getElementById('mekan-listesi')?.scrollIntoView({ behavior: 'smooth' }), 300)
   }, [])
   // HYPE: listedeki mekanlardan hangileri su an sosyal medyada konusuluyor? Tek aramada en fazla 25 mekan;
   // son 7 gunde bakilanlara tekrar bakilmaz (kredi harcamamak icin)
@@ -181,6 +183,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
         .filter(
           (m) =>
             sehirUyar(m) &&
+            (!kulturel || kulturelMi(m)) &&
             (!sadeceGidilmedi || !m.gidildi) &&
             (!sadeceYeni || yeniMekan(m)) &&
             (!etiket || m.etiketler.includes(etiket)) &&
@@ -193,6 +196,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
     : sirali
   const listeyeGit = () => setTimeout(() => document.getElementById('mekan-listesi')?.scrollIntoView({ behavior: 'smooth' }), 100)
   const istekSayisi = liste.filter((m) => m.gitmekIstiyorum).length
+  const kulturelSayisi = liste.filter((m) => kulturelMi(m)).length
   const sinirsizSayisi = liste.filter((m) => sinirsizTeklif(m)).length
   const gidilenSayisi = liste.filter((m) => m.gidildi).length
   const kampanyaSayisi = liste.filter((m) => m.kampanya && Date.now() - m.kampanya.zaman < 7 * 24 * 3600 * 1000).length
@@ -241,6 +245,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             setSadeceGidilmedi(false)
             setSadeceYeni(false)
             setSehirSec('')
+            setKulturel(false)
             setYakinMod(true)
             setYaricap(YAKIN_CIPLER[0])
             if (!konum) void merkezAl(true)
@@ -330,8 +335,13 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
               <Icon name="pin" className="w-4 h-4" /> Yakınında
             </button>
           </div>
-          {(yemek || (etiket && !SABIT_ETIKETLER.includes(etiket)) || yaricap > 0) && (
+          {(yemek || (etiket && !SABIT_ETIKETLER.includes(etiket)) || yaricap > 0 || kulturel) && (
             <div className="flex items-center gap-2 flex-wrap">
+              {kulturel && (
+                <button className="lz-chip !bg-lz-600 !border-lz-600 !text-white" onClick={() => setKulturel(false)} data-kulturel-cip>
+                  Kültürel yerler ✕
+                </button>
+              )}
               {yemek && (
                 <button className="lz-chip !bg-lz-600 !border-lz-600 !text-white" onClick={() => setYemek('')}>
                   Yemek: {yemek} ✕
@@ -384,7 +394,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
                 </button>
               </p>
             ))}
-          {!yaricap && (etiket || yemek) && <p className={`text-[12px] ${T_SOLUK}`}>{konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}</p>}
+          {!yaricap && (etiket || yemek || kulturel) && <p className={`text-[12px] ${T_SOLUK}`}>{konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}</p>}
           {hypeDurum && <p className={`text-[12.5px] px-1 ${T_SOLUK}`}>{hypeDurum}</p>}
         </div>
 
@@ -398,12 +408,18 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             Şu an sosyal medyada çok konuşulan mekan yok; tüm mekanlar aşağıda.
           </p>
         )}
-        {yaricap > 0 && konum && liste.length > 0 && sirali.length === 0 && (
+        {kulturel && liste.length > 0 && sirali.length === 0 && (
+          // Kulturel mekan yoksa uydurulmaz
+          <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`} data-kulturel-bos>
+            Kültürel mekan yok
+          </div>
+        )}
+        {!kulturel && yaricap > 0 && konum && liste.length > 0 && sirali.length === 0 && (
           <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>
             {yaricap} km içinde kayıtlı mekan yok. {yakinMod ? 'Üstteki mesafe çiplerinden daha genişini seç.' : 'Aşağıdaki “Daha fazla göster” ile büyüt.'}
           </div>
         )}
-        {!sadeceHype && !yaricap && liste.length > 0 && sirali.length === 0 && (
+        {!kulturel && !sadeceHype && !yaricap && liste.length > 0 && sirali.length === 0 && (
           <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>
             {sadeceYeni && !q && !etiket && !yemek && !sadeceFavori && !sadeceIstek && !sadeceGidilmedi ? 'Son 7 günde yeni mekan yok' : 'Bu seçime uyan mekan yok.'}
           </div>
@@ -422,6 +438,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
           <KisaKart to="/oner" ikon={<Icon name="sparkle" className="w-[17px] h-[17px]" />} baslik="Bana mekan öner" alt="Yakında, isteğine göre" vurgu />
           <KisaKart to="/cevre-hype" ikon={<Icon name="star" className="w-[17px] h-[17px]" />} baslik="Çevremdeki Hype" alt="Yakında çok konuşulanlar" />
           <KisaKart to="/sakarya-bu-hafta" ikon={<Icon name="calendar" className="w-[17px] h-[17px]" />} baslik={buHaftaBaslik(etkinlikSehri())} alt="Sinema, tiyatro, konser, festival" />
+          <KisaKart to="/kulturel-yerler" ikon={<Icon name="book" className="w-[17px] h-[17px]" />} baslik="Kültürel yerler" alt={kulturelSayisi ? `${kulturelSayisi} kayıtlı · sohbetle plan` : 'Müze, tarihi yer, sergi'} />
           <KisaKart to="/gezimi-planla" ikon={<Icon name="sparkle" className="w-[17px] h-[17px]" />} baslik="Gezimi Planla" alt="Anlat, gün gün plan çıksın" />
           <KisaKart to="/gezi" ikon={<Icon name="pin" className="w-[17px] h-[17px]" />} baslik="Yemek gezisi" alt="Rota kur, yola çık" />
           <KisaKart to="/harita" ikon={<Icon name="pin" className="w-[17px] h-[17px]" />} baslik="Harita" alt="Mekanlarım haritada" />
@@ -534,7 +551,7 @@ function yeniMekan(m: Pick<LzMekan, 'createdAt'>, simdi = Date.now()): boolean {
 }
 
 // En ustteki sabit etiketler (hepsi "Tumu" ekraninda)
-const SABIT_ETIKETLER = ['Popüler', 'Tatlı', 'Sokak lezzeti', 'Pastane', 'Kahve', 'Kahvaltı']
+const SABIT_ETIKETLER = ['Popüler', 'Tatlı', 'Sokak lezzeti', 'Pastane', 'Kahve', 'Kahvaltı', 'Müze', 'Tarihi', 'Kültür', 'Sergi']
 
 // Kisayol karti: baslik + 1 satir aciklama, ok her kartta ayni yerde (sag, ortada)
 function KisaKart({ to, onClick, ikon, baslik, alt, vurgu = false, acik }: { to?: string; onClick?: () => void; ikon: ReactNode; baslik: string; alt: string; vurgu?: boolean; acik?: boolean }) {

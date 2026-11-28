@@ -26,3 +26,20 @@ export function fiyatSeviyesi(m: Pick<LzMekan, 'etiketler' | 'fiyat'>): string {
   const f = (m.fiyat || '').match(/(?:^|[^\d\s])\s*(₺{1,4})(?!\s*\d)/)
   return f ? (FIYAT[f[1]] ?? '') : ''
 }
+
+// KULTUREL YERLER: muze, tarihi yer, oren yeri, cami, kilise, kultur merkezi, sergi, galeri, tiyatro binasi…
+// Mekanin turune, etiketlerine ve adina bakilir; yapay zeka kullanilmaz, bir sey uydurulmaz.
+const KULTUR_TUR = /müze|ören|antik|tarihi (yer|eser|yapı|alan|mekan)|cami|kilise|katedral|sinagog|türbe|külliye|medrese|kervansaray|kale(si)?\b|saray|anıt|kültür|sergi|galeri|tiyatro|opera|sanat merkezi|kütüphane|arkeoloji/i
+const KULTUR_AD = /müze|ören yeri|antik kent|camii|kilisesi|katedral|sinagog|türbesi|külliyesi|medresesi|kervansaray|kalesi|sarayı|kültür merkezi|sanat galerisi|galeri|tiyatrosu|opera|kütüphanesi/i
+const KULTUR_ETIKET = ['müze', 'kültür', 'sergi']
+const YEMEK_TUR = /restoran|lokanta|kafe|cafe|kahve|pastane|tatlı|kebap|döner|pide|köfte|balık|burger|pizza|fırın|börek|meyhane|bar\b|dondurma|kahvaltı|büfe|çay bahçesi|ocakbaşı|mantı|çiğ köfte/i
+export function kulturelMi(m: { ad: string; tur?: string; etiketler?: string[] }): boolean {
+  const tur = m.tur ?? ''
+  const etiketler = (m.etiketler ?? []).map((e) => e.toLocaleLowerCase('tr'))
+  if (KULTUR_TUR.test(tur)) return true
+  if (etiketler.some((e) => KULTUR_ETIKET.includes(e))) return true
+  const yemekYeri = YEMEK_TUR.test(tur)
+  // "Tarihi" etiketi tarihi lokanta icin de kullanilir: yeme-icme yeri degilse kulturel sayilir
+  if (etiketler.includes('tarihi') && !yemekYeri) return true
+  return !yemekYeri && KULTUR_AD.test(m.ad)
+}

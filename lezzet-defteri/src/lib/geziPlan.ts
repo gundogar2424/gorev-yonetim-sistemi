@@ -10,13 +10,15 @@ export interface GeziMesaj {
   kim: 'ben' | 'ai'
   metin: string
 }
-export type GeziSoru = 'gun' | 'kimlerle' | 'cikis' | 'cocukYas'
+export type GeziSoru = 'gun' | 'kimlerle' | 'cikis' | 'cocukYas' | 'sure'
+export type GeziMod = 'gezi' | 'kultur' // kultur: Kültürel yerler (tek gun, saat sayisina gore, yalnizca kulturel mekanlar)
 export interface GeziDurum {
   sohbet: GeziMesaj[]
   anlatim: string
   gun?: number
   kimlerle?: string
   cikis?: string
+  sure?: number // Kültürel yerler: kac saat
   cocuk?: boolean // kimlerle icinde cocuk var
   cocukYas?: string // yazildigi gibi (ör. "4, 7"); bos = yas yazilmadi (uydurulmaz)
   cocukSoruldu?: boolean
@@ -29,21 +31,24 @@ export interface GeziDurum {
 }
 
 const KEY = 'lz-gezi-plan'
+const KEY_KULTUR = 'lz-kultur-plan'
+const anahtar = (mod: GeziMod) => (mod === 'kultur' ? KEY_KULTUR : KEY)
+export const KULTUR_ACILIS = 'Ne gezmek istiyorsun, kaç saatin var, kimlerle, anlat.'
 export const BOS_GEZI: GeziDurum = { sohbet: [], anlatim: '', soruSayisi: 0, sonNo: 0, aiCagri: 0 }
 export const GEZI_EN_FAZLA_SORU = 3
 export const GEZI_ACILIS = 'Nereye gideceksin, kaç gün, kimlerle, ne yapmak istiyorsun, anlat.'
-export const GEZI_SORULAR: Record<GeziSoru, string> = { gun: 'Kaç gün?', kimlerle: 'Kimlerle gideceksin?', cikis: 'Kaçta çıkacaksın?', cocukYas: 'Çocukların yaşı kaç? Her çocuk için yaz.' }
+export const GEZI_SORULAR: Record<GeziSoru, string> = { gun: 'Kaç gün?', kimlerle: 'Kimlerle gideceksin?', cikis: 'Kaçta çıkacaksın?', cocukYas: 'Çocukların yaşı kaç? Her çocuk için yaz.', sure: 'Kaç saatin var?' }
 
-export function geziOku(): GeziDurum {
+export function geziOku(mod: GeziMod = 'gezi'): GeziDurum {
   try {
-    return { ...BOS_GEZI, ...(JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<GeziDurum>) }
+    return { ...BOS_GEZI, ...(JSON.parse(localStorage.getItem(anahtar(mod)) || '{}') as Partial<GeziDurum>) }
   } catch {
     return { ...BOS_GEZI }
   }
 }
-export function geziYaz(d: GeziDurum): void {
+export function geziYaz(d: GeziDurum, mod: GeziMod = 'gezi'): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...d, sohbet: d.sohbet.slice(-40) }))
+    localStorage.setItem(anahtar(mod), JSON.stringify({ ...d, sohbet: d.sohbet.slice(-40) }))
   } catch {
     /* yok */
   }
@@ -59,6 +64,17 @@ export function gunOku(m: string): number | undefined {
   if (y) return SAYI[y[1]] + (y[2] === 'gece' ? 1 : 0)
   if (/günübirlik|günü birlik/.test(k)) return 1
   if (/hafta ?sonu/.test(k)) return 2
+  return undefined
+}
+// "3 saat", "iki saatim var", "yarım gün", "tüm gün"
+export function sureOku(m: string): number | undefined {
+  const k = m.toLocaleLowerCase('tr')
+  const r = k.match(/(\d{1,2})(?:[.,]5)?\s*saat/)
+  if (r) return Math.max(1, Math.min(12, Number(r[1])))
+  const y = k.match(/(bir|iki|üç|dört|beş|altı|yedi)\s*saat/)
+  if (y) return SAYI[y[1]]
+  if (/yarım gün/.test(k)) return 4
+  if (/(tüm|bütün|tam) gün/.test(k)) return 8
   return undefined
 }
 export function kimlerleOku(m: string): string | undefined {
@@ -112,11 +128,12 @@ export function cikisOku(m: string): string | undefined {
 }
 
 // Kullanici mesaji (plan yokken): bilgiyi isler, siradaki eksik soruyu ya da "plan" dondurur. Yapay zeka KULLANMAZ.
-export function geziMesajIsle(d: GeziDurum, metin: string): { durum: GeziDurum; sonraki: GeziSoru | 'plan' } {
+export function geziMesajIsle(d: GeziDurum, metin: string, mod: GeziMod = 'gezi'): { durum: GeziDurum; sonraki: GeziSoru | 'plan' } {
   const y: GeziDurum = { ...d, sohbet: [...d.sohbet, { kim: 'ben', metin }] }
   if (d.bekleyen) {
     // Sorunun cevabi: anlasilmasa da yazildigi gibi alinir (ayni soru ikinci kez sorulmaz)
-    if (d.bekleyen === 'gun') y.gun = gunOku(metin) ?? (Number(metin.match(/\d{1,2}/)?.[0]) || SAYI[metin.trim().toLocaleLowerCase('tr')] || 1)
+    if (d.bekleyen === 'sure') y.sure = sureOku(metin) ?? Math.max(1, Math.min(12, Number(metin.match(/\d{1,2}/)?.[0]) || SAYI[metin.trim().toLocaleLowerCase('tr')] || 3))
+    else if (d.bekleyen === 'gun') y.gun = gunOku(metin) ?? (Number(metin.match(/\d{1,2}/)?.[0]) || SAYI[metin.trim().toLocaleLowerCase('tr')] || 1)
     else if (d.bekleyen === 'kimlerle') {
       y.kimlerle = metin.trim().slice(0, 120)
       if (cocukVarMi(metin)) y.cocuk = true
@@ -127,7 +144,10 @@ export function geziMesajIsle(d: GeziDurum, metin: string): { durum: GeziDurum; 
     y.anlatim = `${d.anlatim} ${metin}`.trim().slice(0, 1200)
   }
   // Anlatimin icinde gecen bilgiler sorulmaz
-  y.gun ??= gunOku(metin)
+  if (mod === 'kultur') {
+    y.gun = 1 // Kültürel yerler tek gunluk plandir
+    y.sure ??= sureOku(metin)
+  } else y.gun ??= gunOku(metin)
   y.kimlerle ??= kimlerleOku(metin)
   y.cikis ??= cikisOku(metin)
   y.baslangic ??= baslangicOku(metin)
@@ -140,7 +160,7 @@ export function geziMesajIsle(d: GeziDurum, metin: string): { durum: GeziDurum; 
     y.sohbet = [...y.sohbet, { kim: 'ai', metin: GEZI_SORULAR.cocukYas }]
     return { durum: y, sonraki: 'cocukYas' }
   }
-  const eksik: Exclude<GeziSoru, 'cocukYas'> | undefined = !y.gun ? 'gun' : !y.kimlerle ? 'kimlerle' : !y.cikis ? 'cikis' : undefined
+  const eksik: Exclude<GeziSoru, 'cocukYas'> | undefined = mod === 'kultur' && !y.sure ? 'sure' : !y.gun ? 'gun' : !y.kimlerle ? 'kimlerle' : !y.cikis ? 'cikis' : undefined
   if (eksik && y.soruSayisi < GEZI_EN_FAZLA_SORU) {
     y.bekleyen = eksik
     y.soruSayisi++

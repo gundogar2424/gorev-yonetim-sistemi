@@ -3,6 +3,7 @@ import { aiGeziDegistir, aiGeziPlan, apiAnahtari } from '../lib/ai'
 import {
   BOS_GEZI,
   GEZI_ACILIS,
+  KULTUR_ACILIS,
   acikYazi,
   baslangicYazi,
   cocukYazi,
@@ -17,8 +18,15 @@ import {
   geziYaz,
   planKur,
   planOzeti,
-  type GeziDurum
+  type GeziDurum,
+  type GeziMod
 } from '../lib/geziPlan'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router-dom'
+import { lzDb } from '../db'
+import type { LzMekan } from '../types'
+import { kulturelMi } from '../lib/mekanGoster'
+import { useMerkez } from '../lib/merkez'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../components/ui'
@@ -26,8 +34,12 @@ import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../componen
 // GEZIMI PLANLA: ustte sohbet kutusu, altinda plan karti (gun sekmeleri; her durakta Kalsin ve Cikar).
 // Eksik bilgi sorulari telefonda sorulur (yapay zeka harcanmaz). Plan 1 kez olusturulur ve saklanir;
 // sohbetten "sunu degistir" yazilinca yalnizca o duraklar degisir, plan yeniden yazilmaz.
-export default function GezimiPlanla() {
-  const [d, setD] = useState<GeziDurum>(geziOku)
+export default function GezimiPlanla({ mod = 'gezi' }: { mod?: GeziMod }) {
+  const kultur = mod === 'kultur'
+  const mz = useMerkez()
+  const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
+  const kulturelKayitli = kultur ? mekanlar.filter((m) => kulturelMi(m)) : []
+  const [d, setD] = useState<GeziDurum>(() => geziOku(mod))
   const [yazi, setYazi] = useState('')
   const [mesgul, setMesgul] = useState('')
   const [hata, setHata] = useState('')
@@ -37,7 +49,7 @@ export default function GezimiPlanla() {
   const son = useRef<HTMLDivElement>(null)
   const kaydet = (y: GeziDurum) => {
     setD(y)
-    geziYaz(y)
+    geziYaz(y, mod)
   }
   useEffect(() => {
     son.current?.scrollIntoView({ block: 'nearest' })
@@ -51,8 +63,10 @@ export default function GezimiPlanla() {
     setMesgul('Plan hazırlanıyor…')
     setHata('')
     try {
-      const p = await aiGeziPlan({ anlatim: y.anlatim, gun: y.gun ?? 1, kimlerle: y.kimlerle ?? '', cikis: y.cikis ?? '', cocuk: y.cocuk, cocukYas: y.cocukYas, baslangic: baslangicYazi(y.baslangic) })
-      if (!p.gunler.some((g) => g.length)) throw new Error('Plan çıkarılamadı. Nereye gideceğini biraz daha açık yaz.')
+      const p = await aiGeziPlan({ anlatim: y.anlatim, gun: y.gun ?? 1, kimlerle: y.kimlerle ?? '', cikis: y.cikis ?? '', cocuk: y.cocuk, cocukYas: y.cocukYas, baslangic: baslangicYazi(y.baslangic),
+        ...(kultur ? { kultur: { saat: y.sure ?? 3, yer: mz.ad ?? '', kayitli: kulturelKayitli.map((m) => [m.ad, m.ilce, m.sehir].filter(Boolean).join(', ')) } } : {})
+      })
+      if (!p.gunler.some((g) => g.length)) throw new Error(kultur ? 'Kültürel mekan yok' : 'Plan çıkarılamadı. Nereye gideceğini biraz daha açık yaz.')
       const k = planKur({ ...y, aiCagri: y.aiCagri + 1 }, p)
       // O saatte kapali kalan durak varsa sohbette yazilir
       const kapali = kapaliDuraklar(k).map((metin) => ({ kim: 'ai' as const, metin }))
@@ -71,7 +85,7 @@ export default function GezimiPlanla() {
     setHata('')
     if (!d.plan) {
       // Plan yok: bilgi toplanir (soru telefonda sorulur), tamamsa plan TEK cagriyla olusturulur
-      const { durum, sonraki } = geziMesajIsle(d, metin)
+      const { durum, sonraki } = geziMesajIsle(d, metin, mod)
       kaydet(durum)
       if (sonraki === 'plan') await planOlustur(durum)
       return
@@ -85,7 +99,7 @@ export default function GezimiPlanla() {
     }
     setMesgul('Yalnızca istediğin kısım değiştiriliyor…')
     try {
-      const r = await aiGeziDegistir(planOzeti(y), metin, `${y.anlatim} · ${y.gun ?? 1} gün · ${y.kimlerle ?? ''} · İlk gün: ${baslangicYazi(y.baslangic) || 'belirtilmedi (yalnızca saate göre kontrol et)'}`)
+      const r = await aiGeziDegistir(planOzeti(y), metin, `${kultur ? `YALNIZCA KÜLTÜREL MEKANLAR (müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri); tek gün, ${y.sure ?? 3} saat · ` : ''}${y.anlatim} · ${y.gun ?? 1} gün · ${y.kimlerle ?? ''} · İlk gün: ${baslangicYazi(y.baslangic) || 'belirtilmedi (yalnızca saate göre kontrol et)'}`)
       const { durum, sayi, kapali } = degisiklikUygula({ ...y, aiCagri: y.aiCagri + 1 }, r.degisiklikler)
       kaydet({ ...durum, sohbet: [...durum.sohbet, { kim: 'ai', metin: sayi ? `${r.cevap || 'Değiştirdim.'} (${sayi} durak değişti, diğerleri aynı kaldı.)` : r.cevap || 'Değiştirilecek bir şey bulamadım; hangi durağı kastettiğini yazar mısın?' }, ...kapali.map((metin) => ({ kim: 'ai' as const, metin }))] })
     } catch (e) {
@@ -99,12 +113,12 @@ export default function GezimiPlanla() {
 
   return (
     <div>
-      <Header title="Gezimi Planla" subtitle={d.plan ? d.plan.baslik || 'Planın hazır' : 'Anlat, gün gün plan çıksın'} back />
+      <Header title={kultur ? 'Kültürel yerler' : 'Gezimi Planla'} subtitle={d.plan ? d.plan.baslik || 'Planın hazır' : kultur ? 'Anlat, kültür gezisi planı çıksın' : 'Anlat, gün gün plan çıksın'} back />
       <div className="px-4 pt-3 space-y-3">
         {/* SOHBET KUTUSU */}
         <div className="lz-card p-3 space-y-2" data-gezi-sohbet>
           <div className="space-y-1.5 max-h-56 overflow-y-auto overscroll-contain">
-            <p className={`text-[14px] rounded-[10px] px-3 py-2 bg-[#EFE7D8] dark:bg-[#2C261F] ${T_BASLIK}`}>{GEZI_ACILIS}</p>
+            <p className={`text-[14px] rounded-[10px] px-3 py-2 bg-[#EFE7D8] dark:bg-[#2C261F] ${T_BASLIK}`}>{kultur ? KULTUR_ACILIS : GEZI_ACILIS}</p>
             {d.sohbet.map((m, i) => (
               <p
                 key={i}
@@ -142,10 +156,16 @@ export default function GezimiPlanla() {
           </div>
         </div>
 
+        {/* Kayitli kulturel mekanlar: Mekanlarim listesinde (yakindan uzaga; Sehir sec ve Yakininda ile) */}
+        {kultur && (
+          <Link to="/?sekme=mekanlar&kulturel=1" className="lz-btn-soft w-full !min-h-[48px] text-[14px]" data-kulturel-liste>
+            {kulturelKayitli.length ? `Kayıtlı kültürel mekanlarım · ${kulturelKayitli.length}` : 'Kayıtlı kültürel mekanlarım'}
+          </Link>
+        )}
         {/* PLAN KARTI: sohbetin disinda, kaybolmaz */}
         {d.plan && (
           <div className="lz-card p-3.5 space-y-3" data-gezi-plan>
-            <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{d.plan.baslik || 'Gezi planım'}</div>
+            <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{d.plan.baslik || (kultur ? 'Kültür gezim' : 'Gezi planım')}</div>
             {(d.kimlerle || d.cocuk) && (
               <div className={`text-[13px] ${T_GOVDE}`} data-gezi-kimlerle>
                 {d.kimlerle ? `Kimlerle: ${d.kimlerle}` : ''}
