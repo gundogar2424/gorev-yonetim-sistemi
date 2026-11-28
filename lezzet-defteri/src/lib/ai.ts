@@ -2029,6 +2029,10 @@ export interface GeziDegisiklik {
   ad: string
   tur: string
   aciklama: string
+  acik?: 'acik' | 'kapali' | 'bilinmiyor'
+  acikNot?: string
+  yurumeDk?: number
+  aracDk?: number
 }
 export async function aiGeziDegistir(
   ozet: string,
@@ -2039,6 +2043,9 @@ export async function aiGeziDegistir(
     'Bir gezi planında kullanıcının istediği KÜÇÜK değişikliği yap. Planı yeniden yazma: YALNIZCA değişen durakları döndür. ' +
       'Her satır: #no | gün | saat | ad | tür. Başında [KALSIN] olan duraklara DOKUNMA. ' +
       'islem: "degistir" (id = o durağın no’su; yeni saat/ad/tur/aciklama), "ekle" (id = 0; gun, saat, ad, tur, aciklama), "cikar" (id = no). ' +
+      'AÇIK / KAPALI: değiştirdiğin ya da eklediğin her durağın o GÜN ve o SAATTE açık olup olmadığını Google’da çalışma saatlerine bakarak kontrol et. Kapalıysa o saate KOYMA: saatini açık olduğu bir saate çek. ' +
+      'acik: "acik" (doğruladın), "kapali" (o saatte kapalı ama saatini değiştiremedin), "bilinmiyor" (çalışma saatini gerçekten bulamadın; UYDURMA). Park, sahil, meydan gibi her zaman açık yerler "acik". ' +
+      'acikNot: bulduğun çalışma saati ya da kapalı günü; bulamadıysan boş. yurumeDk: bir önceki duraktan yürüyerek kaç dakika (yürünmüyorsa 0); aracDk: araçla kaç dakika (yoksa 0). "cikar" için bu alanları boş / 0 bırak. ' +
       'İstenmeyen hiçbir durağı değiştirme. Yerler gerçek olsun, UYDURMA. cevap: ne değiştirdiğini anlatan tek kısa cümle. İstek anlaşılmıyorsa boş liste döndür ve cevap’ta kısaca sor. Türkçe yaz.',
     `Gezi: ${baglam}\nPlan:\n${ozet}\n\nİstek: ${istek}`,
     {
@@ -2052,7 +2059,7 @@ export async function aiGeziDegistir(
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['islem', 'id', 'gun', 'saat', 'ad', 'tur', 'aciklama'],
+            required: ['islem', 'id', 'gun', 'saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk'],
             properties: {
               islem: { type: 'string', enum: ['degistir', 'ekle', 'cikar'] },
               id: { type: 'integer' },
@@ -2060,13 +2067,18 @@ export async function aiGeziDegistir(
               saat: { type: 'string' },
               ad: { type: 'string' },
               tur: { type: 'string' },
-              aciklama: { type: 'string' }
+              aciklama: { type: 'string' },
+              acik: { type: 'string', enum: ['acik', 'kapali', 'bilinmiyor'] },
+              acikNot: { type: 'string' },
+              yurumeDk: { type: 'integer' },
+              aracDk: { type: 'integer' }
             }
           }
         }
       }
     },
-    1200
+    1500,
+    true // degisen / eklenen duragin calisma saati Google'da kontrol edilir
   )
   return { cevap: String(v.cevap ?? '').trim(), degisiklikler: Array.isArray(v.degisiklikler) ? v.degisiklikler : [] }
 }

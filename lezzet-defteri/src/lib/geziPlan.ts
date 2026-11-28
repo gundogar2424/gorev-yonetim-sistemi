@@ -202,8 +202,13 @@ export function planOzeti(d: GeziDurum): string {
 }
 const saatSirala = (g: GeziDurak[]) => [...g].sort((a, b) => (a.saat || '99').localeCompare(b.saat || '99'))
 // Degisiklikleri uygular: yalnizca adi gecen duraklar degisir; Kalsin denenlere dokunulmaz
-export function degisiklikUygula(d: GeziDurum, l: GeziDegisiklik[]): { durum: GeziDurum; sayi: number } {
-  if (!d.plan) return { durum: d, sayi: 0 }
+const acikDeger = (v: unknown): 'acik' | 'kapali' | 'bilinmiyor' => (v === 'acik' || v === 'kapali' ? v : 'bilinmiyor')
+export function degisiklikUygula(d: GeziDurum, l: GeziDegisiklik[]): { durum: GeziDurum; sayi: number; kapali: string[] } {
+  const kapali: string[] = []
+  const kapaliYaz = (x: GeziDegisiklik, ad: string, saat: string) => {
+    if (x.acik === 'kapali') kapali.push(`${saat} ${ad}: o saatte kapalı${x.acikNot ? ` (${x.acikNot})` : ''}`)
+  }
+  if (!d.plan) return { durum: d, sayi: 0, kapali }
   let no = d.sonNo
   let sayi = 0
   let gunler = d.plan.gunler.map((g) => [...g])
@@ -212,15 +217,20 @@ export function degisiklikUygula(d: GeziDurum, l: GeziDegisiklik[]): { durum: Ge
     if (x.islem === 'ekle') {
       if (!x.ad?.trim()) continue
       const gi = Math.max(0, Math.min(gunler.length - 1, (x.gun || 1) - 1))
-      gunler[gi] = saatSirala([...gunler[gi], { id: ++no, saat: x.saat, ad: x.ad.trim(), tur: x.tur, aciklama: x.aciklama, acik: 'bilinmiyor' as const }])
+      gunler[gi] = saatSirala([...gunler[gi], { id: ++no, saat: x.saat, ad: x.ad.trim(), tur: x.tur, aciklama: x.aciklama, acik: acikDeger(x.acik), acikNot: x.acikNot ?? '', yurumeDk: x.yurumeDk || 0, aracDk: x.aracDk || 0 }])
+      kapaliYaz(x, x.ad.trim(), x.saat)
       sayi++
     } else if (!kilitli.has(x.id) && gunler.some((g) => g.some((y) => y.id === x.id))) {
       if (x.islem === 'cikar') gunler = gunler.map((g) => g.filter((y) => y.id !== x.id))
-      else gunler = gunler.map((g) => (g.some((y) => y.id === x.id) ? saatSirala(g.map((y) => (y.id === x.id ? { ...y, saat: x.saat || y.saat, ad: x.ad?.trim() || y.ad, tur: x.tur || y.tur, aciklama: x.aciklama || y.aciklama, acik: 'bilinmiyor' as const, acikNot: '', yurumeDk: 0, aracDk: 0 } : y))) : g))
+      else {
+        const eski = gunler.flat().find((y) => y.id === x.id)!
+        kapaliYaz(x, x.ad?.trim() || eski.ad, x.saat || eski.saat)
+        gunler = gunler.map((g) => (g.some((y) => y.id === x.id) ? saatSirala(g.map((y) => (y.id === x.id ? { ...y, saat: x.saat || y.saat, ad: x.ad?.trim() || y.ad, tur: x.tur || y.tur, aciklama: x.aciklama || y.aciklama, acik: acikDeger(x.acik), acikNot: x.acikNot ?? '', yurumeDk: x.yurumeDk || 0, aracDk: x.aracDk || 0 } : y))) : g))
+      }
       sayi++
     }
   }
-  return { durum: { ...d, plan: { ...d.plan, gunler }, sonNo: no }, sayi }
+  return { durum: { ...d, plan: { ...d.plan, gunler }, sonNo: no }, sayi, kapali }
 }
 export function durakCikar(d: GeziDurum, id: number): GeziDurum {
   return d.plan ? { ...d, plan: { ...d.plan, gunler: d.plan.gunler.map((g) => g.filter((x) => x.id !== id)) } } : d

@@ -533,13 +533,13 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
         <li><b>Sohbet kutusu:</b> Ekranın üstünde. İlk yazı: "Nereye gideceksin, kaç gün, kimlerle, ne yapmak istiyorsun, anlat." Cümleyle yazılır.</li>
         <li><b>Sorular:</b> Eksik bilgi varsa en fazla 3 soru sorulur: "Kaç gün?", "Kimlerle gideceksin?", "Kaçta çıkacaksın?". Cümlede yazılmış olan sorulmaz. Sorular telefonda sorulur, yapay zeka harcamaz.</li>
         <li><b>Çocuk yaşı:</b> "Kimlerle gideceksin?" cevabında çocuk varsa her çocuğun yaşı da sorulur ("Çocukların yaşı kaç? Her çocuk için yaz.") ve planda saklanır; plan kartında "Çocuk var · yaş: 4, 7" yazar. Bu soru 3 soru sınırına dahil değildir, bir kez sorulur. Yaş yazılmazsa yaş uydurulmaz: "yaş belirtilmemiş" yazar. Çocuk varsa plan ona göre yapılır: yürüme kısa, merdivensiz ve bebek arabasına uygun yerler, yemekler erken saatte, geç saate konser ya da tiyatro konmaz, araya oyun molası konur.</li>
-        <li><b>Açık / Kapalı:</b> Plan oluşturulurken her durak o gün ve o saatte açık mı diye kontrol edilir. Kapalıysa o saate konmaz, saati değiştirilir; değiştirilemediyse durakta ve sohbette "O saatte kapalı" yazar. Bilinmiyorsa uydurulmaz: "Açık / Kapalı: Belirtilmemiş" yazar. Gezinin günü cümleden anlaşılırsa (bugün, yarın, cumartesi, hafta sonu) o güne göre bakılır; anlaşılmazsa gün uydurulmaz, yalnızca saate göre bakılır. Sohbetle değiştirilen ya da eklenen durakta da "Belirtilmemiş" yazar.</li>
+        <li><b>Açık / Kapalı:</b> Plan oluşturulurken her durak o gün ve o saatte açık mı diye kontrol edilir. Kapalıysa o saate konmaz, saati değiştirilir; değiştirilemediyse durakta ve sohbette "O saatte kapalı" yazar. Bilinmiyorsa uydurulmaz: "Açık / Kapalı: Belirtilmemiş" yazar. Gezinin günü cümleden anlaşılırsa (bugün, yarın, cumartesi, hafta sonu) o güne göre bakılır; anlaşılmazsa gün uydurulmaz, yalnızca saate göre bakılır. Sohbetle değiştirilen ya da eklenen durakta da aynı kontrol yapılır: kapalıysa o saate konmaz, saati değiştirilir; değiştirilemediyse durakta ve sohbette "O saatte kapalı" yazar. "Belirtilmemiş" yalnızca çalışma saati gerçekten bulunamadığında yazar.</li>
         <li><b>Yürüme ve mola:</b> Duraklar arasında yürüme süresi yazar: örnek: "↓ 8 dk yürüme"; araçla gidiliyorsa "↓ Araçla 15 dk". Üst üste 2 duraktan fazla yürüme varsa araya kafe / mola durağı konur. Çocuk varsa yürüme daha kısa tutulur.</li>
         <li><b>Paylaş:</b> Planın altında <span class="dugme">Paylaş</span> düğmesi var. Plan, tarif paylaşımı gibi tek HTML dosyası olarak gönderilir: günler, saatler, duraklar, notlar, yürüme süreleri ve Açık / Kapalı bilgisi içindedir. Karşı taraf uygulama olmadan tarayıcıda açar.</li>
         <li><b>Plan kartı:</b> Plan sohbetin içinde kaybolmaz; sohbet kutusunun altında ayrı kart olarak durur. Üstünde <span class="dugme">1. Gün</span>, <span class="dugme">2. Gün</span> sekmeleri. Her durakta saat, yer, tür, kısa açıklama ve iki düğme: <span class="dugme">Kalsın</span> ve <span class="dugme">Çıkar</span>.</li>
         <li><b>Kalsın ve Çıkar:</b> Kalsın denen durak yeşil çerçeveli olur ve sohbetle yapılan değişiklikler ona dokunmaz. Çıkar durağı plandan çıkarır; yapay zeka harcamaz.</li>
         <li><b>Şunu değiştir:</b> Plan çıktıktan sonra sohbete yazılan istek (örnek: "öğle yemeğini köfteciyle değiştir") yalnızca o durağı değiştirir; diğer duraklar aynı kalır. Kaç durağın değiştiği sohbette yazar.</li>
-        <li><b>Ekonomik kullanım:</b> Plan 1 kez oluşturulur ve telefonda saklanır; ekran yeniden açılınca yeniden oluşturulmaz. Her mesajda plan yeniden yazılmaz: değişiklikte yapay zekaya yalnızca durakların kısa listesi gider, yalnızca değişen duraklar döner, Google araması yapılmaz. Google araması yalnızca plan oluşturulurken 1 kez kullanılır.</li>
+        <li><b>Ekonomik kullanım:</b> Plan 1 kez oluşturulur ve telefonda saklanır; ekran yeniden açılınca yeniden oluşturulmaz. Her mesajda plan yeniden yazılmaz: değişiklikte yapay zekaya yalnızca durakların kısa listesi gider, yalnızca değişen duraklar döner. Google araması plan oluşturulurken 1 kez, her değişiklikte de değişen durakların Açık / Kapalı kontrolü için 1 kez kullanılır.</li>
         <li><b>Yeni plan:</b> Kartın altındaki <span class="dugme">Yeni plan</span> onay sorar, sonra planı ve sohbeti siler.</li>
       </ul></div>
     <div class="kart"><h3>Yemek gezisi</h3><p>Gitmek istediğin ya da favori mekanlardan seç, <span class="dugme">Yakından uzağa sırala</span> ile rotayı kur, durakları yukarı aşağı taşı. Google Haritalar'da 4'er duraklık bölümler halinde yol tarifi açılır, ilki bulunduğun yerden başlar.</p></div>
@@ -629,7 +629,7 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
   <h3>Para harcamayanlar</h3>
   <p>Beğeni puanı, arama, Google Haritalar linkinden mekan bulma, Şu an buradayım, tarif sitelerindeki hazır tarifler, kopya kontrolü, porsiyon ölçekleme, Thermomix ve pişirici kural denetimleri, alışveriş listesi, yedekleme, siteye gönderme.</p>
   <h3>Google araması kullananlar</h3>
-  <p>Thermomix uyarlaması (Cookidoo örneği), mekan çıkarma ve puan yenileme, kampanyalar, menü fiyatları, ünlüler, Hype tarifler ve hype mekanlar, Çevremdeki Hype, Sakarya'da Bu Hafta etkinlik araması, Gezimi Planla (yalnızca plan oluşturulurken, 1 kez), Bana mekan öner, influencer aramaları, Sınırsız. Arama yalnızca Gemini'de çalışır. Arama başına yaklaşık 0,035 dolar, yani 1,5 TL civarı.</p>
+  <p>Thermomix uyarlaması (Cookidoo örneği), mekan çıkarma ve puan yenileme, kampanyalar, menü fiyatları, ünlüler, Hype tarifler ve hype mekanlar, Çevremdeki Hype, Sakarya'da Bu Hafta etkinlik araması, Gezimi Planla (plan oluşturulurken ve her değişiklikte 1 kez), Bana mekan öner, influencer aramaları, Sınırsız. Arama yalnızca Gemini'de çalışır. Arama başına yaklaşık 0,035 dolar, yani 1,5 TL civarı.</p>
   <h3>Hatalarda</h3>
   <ul>
     <li>Bağlantı koparsa 1,5 saniye sonra bir kez daha dener.</li>
@@ -655,6 +655,6 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
   </main>
 </div>
 
-<footer>My Life · Sürüm 1.0.236 · Kasım 2026</footer>
+<footer>My Life · Sürüm 1.0.237 · Kasım 2026</footer>
 
 </body></html>

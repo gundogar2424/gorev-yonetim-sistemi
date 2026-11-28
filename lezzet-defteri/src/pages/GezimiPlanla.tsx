@@ -83,9 +83,9 @@ export default function GezimiPlanla() {
     }
     setMesgul('Yalnızca istediğin kısım değiştiriliyor…')
     try {
-      const r = await aiGeziDegistir(planOzeti(y), metin, `${y.anlatim} · ${y.gun ?? 1} gün · ${y.kimlerle ?? ''}`)
-      const { durum, sayi } = degisiklikUygula({ ...y, aiCagri: y.aiCagri + 1 }, r.degisiklikler)
-      kaydet({ ...durum, sohbet: [...durum.sohbet, { kim: 'ai', metin: sayi ? `${r.cevap || 'Değiştirdim.'} (${sayi} durak değişti, diğerleri aynı kaldı.)` : r.cevap || 'Değiştirilecek bir şey bulamadım; hangi durağı kastettiğini yazar mısın?' }] })
+      const r = await aiGeziDegistir(planOzeti(y), metin, `${y.anlatim} · ${y.gun ?? 1} gün · ${y.kimlerle ?? ''} · İlk gün: ${baslangicYazi(y.baslangic) || 'belirtilmedi (yalnızca saate göre kontrol et)'}`)
+      const { durum, sayi, kapali } = degisiklikUygula({ ...y, aiCagri: y.aiCagri + 1 }, r.degisiklikler)
+      kaydet({ ...durum, sohbet: [...durum.sohbet, { kim: 'ai', metin: sayi ? `${r.cevap || 'Değiştirdim.'} (${sayi} durak değişti, diğerleri aynı kaldı.)` : r.cevap || 'Değiştirilecek bir şey bulamadım; hangi durağı kastettiğini yazar mısın?' }, ...kapali.map((metin) => ({ kim: 'ai' as const, metin }))] })
     } catch (e) {
       setHata((e as Error).message)
     }
