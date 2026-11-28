@@ -1899,30 +1899,34 @@ export async function aiPilavPisirici(r: {
   return ppDenetle(pp, { title: r.title, tags: r.tags, steps: r.steps }, temiz.map((a) => a.hamMod))
 }
 
-// SAKARYA'DA BU HAFTA: onumuzdeki 7 gun Sakarya ve cevresindeki sinema, tiyatro, konser, festival.
+// Etkinlik aramasinda tek gunluk aramada bakilan bilet platformlari (her biri icin ayri arama yapilmaz)
+export const BILET_PLATFORMLARI = ['Biletix', 'Bubilet', 'Passo', 'Biletinial', 'Mobilet', 'Etkinlik.io', 'Tiyatrolar.com.tr', 'Tiyatro.co', 'Sanatcepte', 'Biletiva', 'Biletwise', 'Biletall']
+// [SECILI SEHIR]'DE BU HAFTA: secili sehir ve cevresinin 30 gunluk etkinlikleri (Tiyatro, Stand-up, Konser, Festival, Sergi).
 // Google aramasi gerektirir (yalnizca Gemini). Bulamazsa bos liste (uydurmaz).
 export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[]> {
   if (saglayici() !== 'gemini') throw new Error('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
   // İstanbul iki yaka olarak aranir: yalnizca secilen yakadaki ilceler
   const il = sehir.startsWith('İstanbul') ? 'İstanbul' : sehir
   const yaka = sehir.includes('Avrupa') ? 'Avrupa Yakası' : sehir.includes('Anadolu') ? 'Anadolu Yakası' : ''
+  // Belediye sayfalari: yalnizca Kocaeli ve Sakarya Büyükşehir (İBB ve digerleri bakilmaz)
+  const belediyeli = il === 'Sakarya' || il === 'Kocaeli'
   const nerede = yaka ? `İstanbul’un ${yaka}’ndaki ilçelerinde (YALNIZCA bu yaka; diğer yakadaki etkinlikleri YAZMA)` : `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde`
   const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[] }>(
     'Sen bir etkinlik takipçisisin. Google’da güncel bilgilerle araştır: ' +
       `${nerede}, ` +
-      'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 6 tür: Sinema (vizyondaki ve gösterimi olan filmler), Tiyatro, Konser, Festival, Sergi (müze, galeri ve kültür merkezlerindeki sergiler), Stand-up (stand-up ve tek kişilik komedi gösterileri; bunları Tiyatro diye yazma). ' +
-      'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması; bilet satış platformları; sinema için sinemalar.com ve beyazperde.com; ' +
-      `${il} Büyükşehir Belediyesi ve ${yaka ? `${yaka}’ndaki ` : ''}ilçe belediyelerinin kültür / etkinlik sayfaları. ` +
-      'Sinema seansları için sinemalar.com ve beyazperde.com’daki salon, film, tarih ve saat bilgisini kullan (biri yoksa diğerini kullan; ikisi de varsa seansları birleştir, aynı saati iki kez yazma). ' +
-      'Sinemada her film + salon + gün için TEK kayıt yaz; seanslar: o günün seans saatleri (SS:DD listesi); saat: ilk seans. Seans saati bulamazsan seanslar boş, saat boş, UYDURMA. Sinema dışındakilerde seanslar boş liste. ' +
-      'adres: mekanın açık adresi; aciklama: etkinliği anlatan tek kısa cümle; sure: süre (ör. "120 dk"). Üçünü de bulamazsan boş bırak, UYDURMA. Tarihi bulamazsan tarih boş kalsın, UYDURMA. ' +
-      'Konser, tiyatro, stand-up ve festival için bilet satış platformlarındaki satış sayfasına bak. ' +
-      'Belediyelerin kültür / etkinlik sayfalarını özellikle ücretsiz konser, tiyatro ve festival için kontrol et. ' +
-      'belediye: etkinlik bir belediyenin kültür / etkinlik sayfasında duyurulmuşsa true, değilse false. En fazla 60 etkinlik; yakın tarihlilere öncelik ver. ' +
-      'tur: tam olarak "Sinema", "Tiyatro", "Konser", "Festival", "Sergi" ya da "Stand-up". tarih: YYYY-AA-GG; aralığın DIŞINDAKİ etkinliği yazma (film için aralıktaki ilk gösterim günü). ' +
+      'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 5 tür: Tiyatro, Stand-up (stand-up ve tek kişilik komedi gösterileri; bunları Tiyatro diye yazma), Konser, Festival, Sergi (müze, galeri ve kültür merkezlerindeki sergiler). Sinema ve film seansı YAZMA. ' +
+      'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması ve şu bilet satış platformlarının hepsi: ' +
+      `${BILET_PLATFORMLARI.join(', ')}. ` +
+      (belediyeli
+        ? 'Ayrıca yalnızca şu iki belediyenin kültür / etkinlik sayfaları: Kocaeli Büyükşehir Belediyesi ve Sakarya Büyükşehir Belediyesi; özellikle ücretsiz konser, tiyatro, stand-up ve festival için kontrol et. Başka belediye sayfasına bakma. '
+        : 'Belediye sayfalarına bakma. ') +
+      'Konser, tiyatro, stand-up ve festival için bu platformlardaki satış sayfasına bak. ' +
+      'adres: mekanın açık adresi; aciklama: etkinliği anlatan tek kısa cümle; sure: süre (ör. "120 dk"). Üçünü de bulamazsan boş bırak, UYDURMA. Tarihi bulamazsan tarih boş kalsın, UYDURMA. seanslar: boş liste. ' +
+      'belediye: etkinlik Kocaeli ya da Sakarya Büyükşehir Belediyesi’nin kültür / etkinlik sayfasında duyurulmuşsa true, değilse false. En fazla 60 etkinlik; yakın tarihlilere öncelik ver. ' +
+      'tur: tam olarak "Tiyatro", "Stand-up", "Konser", "Festival" ya da "Sergi". tarih: YYYY-AA-GG; aralığın DIŞINDAKİ etkinliği yazma. ' +
       'saat: SS:DD; bilinmiyorsa boş bırak, UYDURMA. yer: salon / mekan adı ve ilçe. fiyat: bilet fiyatı (ör. "250 TL"); ücretsizse tam olarak "Ücretsiz"; bulamazsan boş bırak, UYDURMA. ' +
       'link: etkinliğin gerçek sayfası; bulamazsan boş bırak, UYDURMA. ' +
-      'satis_yeri: biletin satıldığı yerin adı (ör. Biletix, Passo, Bubilet, gişe); bulamazsan boş. bilet_link: biletin satın alındığı GERÇEK sayfanın linki (aramada bulduğun); bulamazsan boş bırak, UYDURMA. ' +
+      'satis_yeri: biletin satıldığı platformun adı (yukarıdaki listeden; gişe ise "Gişe"); bulamazsan boş. bilet_link: biletin satın alındığı GERÇEK sayfanın linki (aramada bulduğun); bulamazsan boş bırak, UYDURMA. ' +
       'Etkinlik bulamazsan BOŞ liste döndür. Türkçe yaz.',
     `Tarih aralığı: ${bas} ile ${son} arası (ikisi de dahil)\nYer: ${sehir} ve çevresi`,
     {
@@ -1987,14 +1991,16 @@ export interface GeziDurakAi {
   acikNot?: string // calisma saati / kapali gun (biliniyorsa)
   yurumeDk?: number // bir onceki duraktan yuruyerek (0 = yurunmez / ilk durak)
   aracDk?: number // bir onceki duraktan aracla (0 = arac yok)
+  etkinlik?: string // durak, verilen etkinlik listesinden biriyse o etkinligin adi
   semt?: string // duragin semti / ilcesi (haritada gruplama ve yol tarifi icin)
 }
 const GEZI_DURAK_SEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk', 'semt'],
+  required: ['saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk', 'semt', 'etkinlik'],
   properties: {
     semt: { type: 'string' },
+    etkinlik: { type: 'string' },
     saat: { type: 'string' },
     ad: { type: 'string' },
     tur: { type: 'string' },
@@ -2014,13 +2020,18 @@ export async function aiGeziPlan(b: {
   cocukYas?: string // yazildigi gibi; bos = yas belirtilmedi
   baslangic?: string // "2026-12-05 Cumartesi" ya da bos (bilinmiyor)
   kultur?: { saat: number; yer: string; kayitli: string[] } // Kültürel yerler: yalnizca kulturel mekanlar, tek gun
+  etkinlikler?: string[] // plan gunlerinde o sehirdeki etkinlikler: "ad | tarih saat | yer" (etkinlik aramasindan; uydurulmaz)
 }): Promise<{ baslik: string; gunler: GeziDurakAi[][] }> {
   const kulturKural = b.kultur
-    ? 'YALNIZCA KÜLTÜREL MEKANLAR: müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri, tiyatro binası gibi yerler. Restoran, kafe, alışveriş, eğlence yeri KOYMA; ' +
-      'yeme-içme yalnızca mola olarak girebilir (tur: "Mola"). ' +
+    ? 'KÜLTÜREL PLAN: ağırlık müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri, tiyatro binası gibi kültürel mekanlarda olsun. Alışveriş, eğlence yeri KOYMA. ' +
+      'Kullanıcı açıkça kahvaltı / yemek mekanı istediyse onu da plana koy (tur: "Kahvaltı" ya da öğün adı); istemediyse yeme-içme yalnızca mola olarak girsin (tur: "Mola"). ' +
       `Plan TEK GÜN ve toplam ${b.kultur.saat} saat sürsün; bu süreye rahat sığacak kadar durak koy ("her günde 4-7 durak" kuralı burada geçerli değil). ` +
       'Kullanıcının anlattığı yerde uygun kültürel mekan bulamazsan gunler listesini BOŞ döndür, UYDURMA. '
     : ''
+  const etkinlikKural = b.etkinlikler?.length
+    ? 'ETKİNLİKLER: kullanıcı mesajının sonunda "O günkü etkinlikler" listesi var (gerçek etkinlik aramasından). Kullanıcı etkinlik istediyse ya da saatler uyuyorsa bu listeden uygun olanı plana durak olarak koy: saatini etkinliğin saatine göre yaz, tur: "Etkinlik". ' +
+      'Listede OLMAYAN etkinlik UYDURMA. etkinlik: durak bu listeden biriyse o etkinliğin adını AYNEN yaz; değilse boş bırak. '
+    : 'etkinlik: boş bırak. '
   const cocukKural = b.cocuk
     ? 'ÇOCUK VAR: yürüme kısa olsun (duraklar arası en fazla 10 dk yürüme), merdivensiz ve bebek arabasına uygun yerler seç, yemekleri erken saate koy (öğle en geç 12:30, akşam en geç 18:30), ' +
       'geç saate (19:00 sonrası) konser, tiyatro, gösteri KOYMA, her günün ortasına bir oyun molası (park, oyun alanı) koy. ' +
@@ -2033,6 +2044,7 @@ export async function aiGeziPlan(b: {
       'saat: SS:DD. ad: yerin adı. tur: tek-iki kelime (ör. Kahvaltı, Müze, Manzara, Yürüyüş, Mola, Oyun molası, Akşam yemeği). aciklama: tek kısa cümle, neden / ne yapılır. ' +
       cocukKural +
       kulturKural +
+      etkinlikKural +
       'AÇIK / KAPALI: her durağın o GÜN ve o SAATTE açık olup olmadığını Google’da çalışma saatlerine bakarak kontrol et. Kapalıysa o saate KOYMA: saatini açık olduğu bir saate çek. ' +
       'acik: "acik" (o saatte açık olduğunu doğruladın), "kapali" (o saatte kapalı ama saatini değiştiremedin), "bilinmiyor" (çalışma saatini bulamadın; UYDURMA). ' +
       'Park, sahil, meydan gibi her zaman açık yerler "acik". acikNot: bulduğun çalışma saati ya da kapalı günü (ör. "09:00-17:00, Pazartesi kapalı"); bulamadıysan boş. ' +
@@ -2049,7 +2061,8 @@ export async function aiGeziPlan(b: {
       (b.kultur
         ? `\nSüre: ${b.kultur.saat} saat${b.kultur.yer ? `\nSeçili şehir (anlattıklarımda başka şehir / yer yoksa burası; başka şehir yazdıysam o şehri kullan): ${b.kultur.yer}` : ''}` +
           (b.kultur.kayitli.length ? `\nSeçili şehirdeki kayıtlı kültürel mekanlarım (yakınsa ve uygunsa kullan): ${b.kultur.kayitli.slice(0, 30).join(', ')}` : '')
-        : ''),
+        : '') +
+      (b.etkinlikler?.length ? `\nO günkü etkinlikler:\n${b.etkinlikler.slice(0, 25).join('\n')}` : ''),
     {
       type: 'object',
       additionalProperties: false,

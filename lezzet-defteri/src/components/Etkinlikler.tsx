@@ -412,7 +412,7 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
                 <b>Süre:</b> {detay.sure || YOK}
               </div>
               {/* Sinema: seans secilince form o seansin tarih ve saatiyle acilir; seans yoksa kullanici elle yazar */}
-              {detay.tur === 'Sinema' && (
+              {(detay.tur as string) === 'Sinema' && (
                 <div data-seanslar>
                   <b>Seanslar:</b> {detay.seanslar?.length ? '' : YOK}
                   {!!detay.seanslar?.length && (

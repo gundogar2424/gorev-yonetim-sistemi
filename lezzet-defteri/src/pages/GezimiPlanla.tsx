@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aiGeziDegistir, aiGeziPlan, apiAnahtari } from '../lib/ai'
+import { aiGeziDegistir, aiGeziPlan, aiSakaryaBuHafta, apiAnahtari, saglayici } from '../lib/ai'
 import {
   BOS_GEZI,
   GEZI_ACILIS,
@@ -26,8 +26,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
-import { ILLER, etkinlikSehri, etkinlikSehriYaz, sehrinIli } from '../lib/etkinlik'
-import { EtkinlikListesi } from '../components/Etkinlikler'
+import { ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikYukle, gunYaz, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
+import { BiletFormu, EtkinlikListesi, etkinliktenForm, type BiletForm } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../components/ui'
@@ -51,6 +51,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
   const [gun, setGun] = useState(0)
   const [yeniSor, setYeniSor] = useState(false)
   const [toast, goster] = useToast()
+  const [biletForm, setBiletForm] = useState<BiletForm | null>(null)
   const son = useRef<HTMLDivElement>(null)
   const kaydet = (y: GeziDurum) => {
     setD(y)
@@ -65,17 +66,46 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
       setHata('Plan için Ayarlar’dan yapay zeka anahtarı gir.')
       return
     }
-    setMesgul('Plan hazırlanıyor…')
     setHata('')
+    // SOHBETTEN PROGRAM VE ETKINLIK: cumledeki sehir ve gun icin etkinlik listesi (ayni gunluk arama; onbellekteyse yeniden aranmaz)
+    const etkSehri = metindeSehir(y.anlatim, seciliSehir) ?? (kultur ? seciliSehir : undefined)
+    let gunEtk: Etkinlik[] = []
+    let etkArandi = false
+    if (etkSehri && y.baslangic && apiAnahtari() && saglayici() === 'gemini') {
+      setMesgul(`${etkSehri}: o günün etkinliklerine bakılıyor…`)
+      try {
+        const r = await etkinlikYukle(etkSehri, async (bas, son, il) => (await aiSakaryaBuHafta(bas, son, il)) as Etkinlik[])
+        gunEtk = gunlerinEtkinlikleri(r.liste, y.baslangic, y.gun ?? 1)
+        etkArandi = true
+      } catch {
+        /* etkinlik listesi alinamadi: plan etkinliksiz yapilir */
+      }
+    }
+    setMesgul('Plan hazırlanıyor…')
     try {
       const p = await aiGeziPlan({ anlatim: y.anlatim, gun: y.gun ?? 1, kimlerle: y.kimlerle ?? '', cikis: y.cikis ?? '', cocuk: y.cocuk, cocukYas: y.cocukYas, baslangic: baslangicYazi(y.baslangic),
+        etkinlikler: gunEtk.map((e) => `${e.ad} | ${e.tarih} ${e.saat || 'saat belirtilmemiş'} | ${e.yer || 'yer belirtilmemiş'}`),
         ...(kultur ? { kultur: { saat: y.sure ?? 3, yer: seciliSehir, kayitli: kulturelKayitli.filter((m) => sehirAyni(m.sehir ?? '')).map((m) => [m.ad, m.ilce, m.sehir].filter(Boolean).join(', ')) } } : {})
       })
       if (!p.gunler.some((g) => g.length)) throw new Error(kultur ? 'Kültürel mekan yok' : 'Plan çıkarılamadı. Nereye gideceğini biraz daha açık yaz.')
-      const k = planKur({ ...y, aiCagri: y.aiCagri + 1 }, p)
+      const k = planKur({ ...y, aiCagri: y.aiCagri + 1, etkinlikler: gunEtk }, p)
       // O saatte kapali kalan durak varsa sohbette yazilir
       const kapali = kapaliDuraklar(k).map((metin) => ({ kim: 'ai' as const, metin }))
-      kaydet({ ...k, sohbet: [...k.sohbet, { kim: 'ai', metin: 'Planın hazır, aşağıda. Değiştirmek istediğin yeri yaz; yalnızca orası değişir.' }, ...kapali] })
+      // Sohbette once kahvalti mekani, sonra muze / kulturel mekan listesi, sonra o gunun etkinlik listesi; hepsi asagidaki tek planda
+      const duraklar = (k.plan?.gunler ?? []).flat()
+      const listeler: { kim: 'ai'; metin: string }[] = []
+      const kahvalti = duraklar.filter((x) => /kahvaltı/i.test(x.tur))
+      if (kahvalti.length) listeler.push({ kim: 'ai', metin: `Kahvaltı: ${kahvalti.map((x) => x.ad).join(', ')}` })
+      const kulturelDuraklar = duraklar.filter((x) => !x.etkinlik && kulturelMi({ ad: x.ad, tur: x.tur }))
+      if (kulturelDuraklar.length) listeler.push({ kim: 'ai', metin: `Müze / kültürel mekanlar: ${kulturelDuraklar.map((x) => x.ad).join(', ')}` })
+      if (etkArandi && etkSehri && y.baslangic)
+        listeler.push({
+          kim: 'ai',
+          metin: gunEtk.length
+            ? `${etkSehri} · ${tarihYaz(y.baslangic)} etkinlikleri: ${gunEtk.slice(0, 12).map((e) => `${e.ad}${e.saat ? ` (${e.saat})` : ''}`).join('; ')}`
+            : `${etkSehri} · ${tarihYaz(y.baslangic)} için etkinlik bulunamadı.`
+        })
+      kaydet({ ...k, sohbet: [...k.sohbet, ...listeler, { kim: 'ai', metin: 'Planın hazır, aşağıda. Değiştirmek istediğin yeri yaz; yalnızca orası değişir.' }, ...kapali] })
       setGun(0)
     } catch (e) {
       setHata((e as Error).message)
@@ -114,6 +144,15 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
   }
 
   const gunler = d.plan?.gunler ?? []
+  // Etkinlik duragindan bilet formu: etkinlik listesindeki kayittan; yoksa planin gunu + duragin saati. Eksik bilgi varsa dugme cikmaz
+  const etkinlikFormu = (x: { etkinlik?: string; saat: string; ad: string; semt?: string }, gunNo: number): BiletForm | null => {
+    if (!x.etkinlik?.trim()) return null
+    const ev = (d.etkinlikler ?? []).find((e) => etkinlikAdAyni(e.ad, x.etkinlik!))
+    if (ev) return ev.tarih && (x.saat || ev.saat) ? etkinliktenForm(ev, x.saat || ev.saat) : null
+    if (!d.baslangic || !x.saat) return null
+    const [y, a, g] = d.baslangic.split('-').map(Number)
+    return { ad: x.etkinlik.trim(), tur: 'Etkinlik', tarih: gunYaz(new Date(y, a - 1, g + gunNo)), saat: x.saat, yer: [x.ad, x.semt].filter(Boolean).join(', '), link: '', fiyat: '', koltuk: '', not: '', foto: '' }
+  }
   const seciliGun = Math.min(gun, Math.max(0, gunler.length - 1))
 
   return (
@@ -237,6 +276,15 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
                     </div>
                   </div>
                 </div>
+                {/* Etkinlik duragi: tarih + saat + yer + etkinlik adi belliyse Bilet aldım, gideceğim (kullanici basmadan Biletlerim'e eklenmez) */}
+                {(() => {
+                  const f = etkinlikFormu(x, seciliGun)
+                  return f ? (
+                    <button className="lz-btn-primary w-full !min-h-[48px] text-[13.5px]" onClick={() => setBiletForm(f)} data-durak-bilet>
+                      Bilet aldım, gideceğim
+                    </button>
+                  ) : null
+                })()}
                 <div className="grid grid-cols-2 gap-2">
                   <button className={`lz-chip !min-h-[48px] justify-center text-[13.5px] ${x.kalsin ? 'lz-chip-on' : ''}`} onClick={() => kaydet(durakKalsin(d, x.id))} data-kalsin>
                     {x.kalsin ? '✓ Kalsın' : 'Kalsın'}
@@ -306,6 +354,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
           </div>
         )}
       </div>
+      <BiletFormu form={biletForm} setForm={setBiletForm} bildir={goster} />
       <Toast text={toast} />
     </div>
   )

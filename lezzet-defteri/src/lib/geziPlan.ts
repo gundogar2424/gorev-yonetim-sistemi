@@ -23,6 +23,7 @@ export interface GeziDurum {
   cocukYas?: string // yazildigi gibi (ör. "4, 7"); bos = yas yazilmadi (uydurulmaz)
   cocukSoruldu?: boolean
   baslangic?: string // ilk gun: YYYY-AA-GG (anlatimdan anlasildiysa)
+  etkinlikler?: import('./etkinlik').Etkinlik[] // plan gunlerinde o sehirdeki etkinlikler (bilet formu icin saklanir)
   bekleyen?: GeziSoru // cevabi beklenen soru
   soruSayisi: number
   plan?: { baslik: string; gunler: GeziDurak[][]; zaman: number }
@@ -104,13 +105,14 @@ const gunStr = (d: Date) => `${d.getFullYear()}-${ikiHane(d.getMonth() + 1)}-${i
 export function baslangicOku(m: string, simdi = new Date()): string | undefined {
   const k = m.toLocaleLowerCase('tr')
   const ileri = (n: number) => gunStr(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + n))
-  if (/\bbugün\b/.test(k)) return ileri(0)
   if (/\byarın\b/.test(k)) return ileri(1)
   const hedef = /hafta ?sonu/.test(k) ? 6 : HAFTA.findIndex((g) => new RegExp(`(^|[^a-zçğıöşü])${g}(?![a-zçğıöşü]*tesi)`).test(k))
   // "pazar" kelimesi "pazartesi"nin icinde gecer: once uzun adlar
   const tam = /pazartesi/.test(k) && hedef === 0 ? 1 : hedef
-  if (tam < 0) return undefined
-  return ileri((tam - simdi.getDay() + 7) % 7)
+  // Gun adi yazildiysa o gun gecerlidir ("Pazar … bugün etkinlik var mı" cumlesinde "bugün" o gunu anlatir)
+  if (tam >= 0) return ileri((tam - simdi.getDay() + 7) % 7)
+  if (/\bbugün\b/.test(k)) return ileri(0)
+  return undefined
 }
 export function baslangicYazi(t: string | undefined): string {
   if (!t) return ''
@@ -151,6 +153,8 @@ export function geziMesajIsle(d: GeziDurum, metin: string, mod: GeziMod = 'gezi'
   y.kimlerle ??= kimlerleOku(metin)
   y.cikis ??= cikisOku(metin)
   y.baslangic ??= baslangicOku(metin)
+  // Cumlede belli bir gun yazildiysa (bugün, yarın, pazar…) ve gun sayisi yazilmadiysa tek gunluk sayilir; "Kaç gün?" sorulmaz
+  if (mod === 'gezi' && !y.gun && !d.bekleyen && baslangicOku(metin)) y.gun = 1
   if (cocukVarMi(metin)) y.cocuk = true
   if (y.cocuk) y.cocukYas ??= cocukYasOku(metin)
   // Cocuk varsa ve yas yazilmadiysa: kimlerle sorusunun hemen ardindan yas sorulur (bir kez; 3 soru sinirina dahil degil)

@@ -5,7 +5,7 @@ import { lzDb } from '../db'
 import type { LzBilet } from '../types'
 import { tutarOku } from './harcama'
 
-export const ETKINLIK_TURLERI = ['Sinema', 'Tiyatro', 'Konser', 'Festival', 'Sergi', 'Stand-up'] as const
+export const ETKINLIK_TURLERI = ['Tiyatro', 'Stand-up', 'Konser', 'Festival', 'Sergi'] as const // Sinema kaldirildi
 export type EtkinlikTur = (typeof ETKINLIK_TURLERI)[number]
 
 export interface Etkinlik {
@@ -115,7 +115,7 @@ export function haftaSuz(liste: Etkinlik[], simdi = new Date(), gun = 7): Etkinl
     const e: Etkinlik = { ...ham, tarih: tarihli(ham) ? ham.tarih : '', saat: saatTemiz(ham.saat) }
     if (e.tarih && (e.tarih < bas || e.tarih > son)) continue
     const seanslar = [...new Set([...(Array.isArray(ham.seanslar) ? ham.seanslar : []).map(saatTemiz), e.saat].filter(Boolean))].sort()
-    if (e.tur === 'Sinema') {
+    if ((e.tur as string) === 'Sinema') {
       e.seanslar = seanslar
       e.saat = seanslar[0] ?? ''
       const k = `${sade(e.ad)}|${sade(e.yer ?? '')}|${e.tarih}`
@@ -275,3 +275,22 @@ export function etkinlikYukle(sehir: string, ara: (bas: string, son: string, seh
   suren.set(sehir, is)
   return is
 }
+
+// Sohbette gecen sehir (ör. "İstanbul'a gideceğim"): etkinlik listesi o sehirden gelir. Bulunamazsa undefined.
+// İstanbul'da yaka yazilmadiysa: secili sehir bir İstanbul yakasiysa o, degilse Avrupa Yakası.
+export function metindeSehir(metin: string, secili = ''): string | undefined {
+  const k = metin.toLocaleLowerCase('tr')
+  if (k.includes('istanbul')) {
+    if (k.includes('anadolu')) return 'İstanbul Anadolu Yakası'
+    if (k.includes('avrupa')) return 'İstanbul Avrupa Yakası'
+    return secili.startsWith('İstanbul') ? secili : 'İstanbul Avrupa Yakası'
+  }
+  return ILLER.find((il) => !il.startsWith('İstanbul') && new RegExp(`(^|[^\\p{L}])${il.toLocaleLowerCase('tr')}`, 'u').test(k))
+}
+// Plan gunlerine dusen etkinlikler (bas: YYYY-AA-GG, gun: kac gun)
+export function gunlerinEtkinlikleri(liste: Etkinlik[], bas: string, gun: number): Etkinlik[] {
+  const [y, a, g] = bas.split('-').map(Number)
+  const son = gunYaz(new Date(y, a - 1, g + Math.max(1, gun) - 1))
+  return liste.filter((e) => e.tarih && e.tarih >= bas && e.tarih <= son)
+}
+export const etkinlikAdAyni = (x: string, y: string) => sade(x) === sade(y)
