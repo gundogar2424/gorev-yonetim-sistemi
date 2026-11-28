@@ -1960,12 +1960,14 @@ export interface GeziDurakAi {
   acikNot?: string // calisma saati / kapali gun (biliniyorsa)
   yurumeDk?: number // bir onceki duraktan yuruyerek (0 = yurunmez / ilk durak)
   aracDk?: number // bir onceki duraktan aracla (0 = arac yok)
+  semt?: string // duragin semti / ilcesi (haritada gruplama ve yol tarifi icin)
 }
 const GEZI_DURAK_SEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk'],
+  required: ['saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk', 'semt'],
   properties: {
+    semt: { type: 'string' },
     saat: { type: 'string' },
     ad: { type: 'string' },
     tur: { type: 'string' },
@@ -1999,6 +2001,10 @@ export async function aiGeziPlan(b: {
       'AÇIK / KAPALI: her durağın o GÜN ve o SAATTE açık olup olmadığını Google’da çalışma saatlerine bakarak kontrol et. Kapalıysa o saate KOYMA: saatini açık olduğu bir saate çek. ' +
       'acik: "acik" (o saatte açık olduğunu doğruladın), "kapali" (o saatte kapalı ama saatini değiştiremedin), "bilinmiyor" (çalışma saatini bulamadın; UYDURMA). ' +
       'Park, sahil, meydan gibi her zaman açık yerler "acik". acikNot: bulduğun çalışma saati ya da kapalı günü (ör. "09:00-17:00, Pazartesi kapalı"); bulamadıysan boş. ' +
+      'ROTA: durakları HARİTADAKİ KONUMUNA göre sırala. Birbirine yakın durakları aynı güne ve aynı saat dilimine koy; aynı semte iki kere gidip gelme. ' +
+      'Günü semtlere göre grupla (ör. sabah bir semt, öğleden sonra başka semt) ve bu düzeni koru; grup içinde duraklar arası yürüme / araç süresi en kısa olacak şekilde sırala. ' +
+      'Kullanıcı bir durağın ne zaman olacağını söylediyse (ör. "şurası sabah olsun") o durağı o saatte SABİT tut, diğerlerini ona göre sırala. ' +
+      'semt: durağın bulunduğu semt / mahalle / ilçe (ör. "Kırkpınar, Sapanca"); bilmiyorsan boş bırak, UYDURMA. ' +
       'YÜRÜME: yurumeDk = bir önceki duraktan yürüyerek kaç dakika (yürünmüyorsa ya da günün ilk durağıysa 0); aracDk = araçla gidiliyorsa kaç dakika (yoksa 0). ' +
       'Üst üste 2 duraktan fazla yürüme olmasın: araya bir kafe / mola durağı (tur: "Mola") koy. ' +
       'baslik: planın kısa adı (ör. "2 gün Sapanca"). Türkçe yaz.',
@@ -2033,6 +2039,8 @@ export interface GeziDegisiklik {
   acikNot?: string
   yurumeDk?: number
   aracDk?: number
+  semt?: string
+  sabit?: boolean // kullanici bu duragin zamanini sabitledi (ör. "sabah olsun")
 }
 export async function aiGeziDegistir(
   ozet: string,
@@ -2041,7 +2049,10 @@ export async function aiGeziDegistir(
 ): Promise<{ cevap: string; degisiklikler: GeziDegisiklik[] }> {
   const v = await jsonCagri<{ cevap: string; degisiklikler: GeziDegisiklik[] }>(
     'Bir gezi planında kullanıcının istediği KÜÇÜK değişikliği yap. Planı yeniden yazma: YALNIZCA değişen durakları döndür. ' +
-      'Her satır: #no | gün | saat | ad | tür. Başında [KALSIN] olan duraklara DOKUNMA. ' +
+      'Her satır: #no | gün | saat | ad | tür | semt. Başında [KALSIN] olan duraklara DOKUNMA: ne saati ne yeri değişir. ' +
+      'ROTA: değişiklikten sonra da duraklar haritada mantıklı sırada kalsın: birbirine yakın duraklar art arda, aynı semte iki kere gidip gelinmesin, semt grupları korunsun. ' +
+      'Kullanıcı bir durağın zamanını söylediyse (ör. "şu durak sabah olsun") o durağı o saate al ve sabit = true yaz; gerekiyorsa [KALSIN] OLMAYAN diğer durakların yalnızca saatini değiştirerek sırayı ona göre düzelt (onlar için de "degistir" döndür, sabit = false). ' +
+      'semt: değişen / eklenen durağın semti; bilmiyorsan boş. ' +
       'islem: "degistir" (id = o durağın no’su; yeni saat/ad/tur/aciklama), "ekle" (id = 0; gun, saat, ad, tur, aciklama), "cikar" (id = no). ' +
       'AÇIK / KAPALI: değiştirdiğin ya da eklediğin her durağın o GÜN ve o SAATTE açık olup olmadığını Google’da çalışma saatlerine bakarak kontrol et. Kapalıysa o saate KOYMA: saatini açık olduğu bir saate çek. ' +
       'acik: "acik" (doğruladın), "kapali" (o saatte kapalı ama saatini değiştiremedin), "bilinmiyor" (çalışma saatini gerçekten bulamadın; UYDURMA). Park, sahil, meydan gibi her zaman açık yerler "acik". ' +
@@ -2059,7 +2070,7 @@ export async function aiGeziDegistir(
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['islem', 'id', 'gun', 'saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk'],
+            required: ['islem', 'id', 'gun', 'saat', 'ad', 'tur', 'aciklama', 'acik', 'acikNot', 'yurumeDk', 'aracDk', 'semt', 'sabit'],
             properties: {
               islem: { type: 'string', enum: ['degistir', 'ekle', 'cikar'] },
               id: { type: 'integer' },
@@ -2071,13 +2082,15 @@ export async function aiGeziDegistir(
               acik: { type: 'string', enum: ['acik', 'kapali', 'bilinmiyor'] },
               acikNot: { type: 'string' },
               yurumeDk: { type: 'integer' },
-              aracDk: { type: 'integer' }
+              aracDk: { type: 'integer' },
+              semt: { type: 'string' },
+              sabit: { type: 'boolean' }
             }
           }
         }
       }
     },
-    1500,
+    1800,
     true // degisen / eklenen duragin calisma saati Google'da kontrol edilir
   )
   return { cevap: String(v.cevap ?? '').trim(), degisiklikler: Array.isArray(v.degisiklikler) ? v.degisiklikler : [] }

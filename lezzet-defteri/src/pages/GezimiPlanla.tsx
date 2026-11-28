@@ -6,6 +6,7 @@ import {
   acikYazi,
   baslangicYazi,
   cocukYazi,
+  gunHaritaLinkleri,
   kapaliDuraklar,
   yolYazi,
   degisiklikUygula,
@@ -19,6 +20,7 @@ import {
   type GeziDurum
 } from '../lib/geziPlan'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
+import { disariAc } from '../lib/disariAc'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Toast, useToast } from '../components/ui'
 
 // GEZIMI PLANLA: ustte sohbet kutusu, altinda plan karti (gun sekmeleri; her durakta Kalsin ve Cikar).
@@ -170,7 +172,7 @@ export default function GezimiPlanla() {
                   <span className="text-[14px] font-bold tabular-nums text-lz-600 w-12 flex-shrink-0 pt-0.5">{x.saat || '—'}</span>
                   <div className="flex-1 min-w-0">
                     <div className={`font-semibold text-[15px] leading-snug ${T_BASLIK}`}>{x.ad}</div>
-                    <div className={`text-[12.5px] ${T_SOLUK}`}>{x.tur}</div>
+                    <div className={`text-[12.5px] ${T_SOLUK}`}>{[x.tur, x.semt].filter(Boolean).join(' · ')}</div>
                     {x.aciklama && <div className={`text-[13.5px] mt-0.5 ${T_GOVDE}`}>{x.aciklama}</div>}
                     <div className={`text-[12.5px] mt-0.5 font-semibold ${x.acik === 'acik' ? 'text-emerald-700 dark:text-emerald-400' : x.acik === 'kapali' ? 'text-amber-800 dark:text-amber-300' : T_SOLUK}`} data-acik={x.acik ?? 'bilinmiyor'}>
                       {acikYazi(x)}
@@ -189,6 +191,15 @@ export default function GezimiPlanla() {
               </div>
             ))}
             {!(gunler[seciliGun] ?? []).length && <p className={`text-[13.5px] ${T_SOLUK}`}>Bu günde durak kalmadı. Sohbetten “{seciliGun + 1}. güne … ekle” yazabilirsin.</p>}
+            {/* HARITADA AC: o gunun duraklari Google Haritalar'da sirayla */}
+            {(() => {
+              const linkler = gunHaritaLinkleri(gunler[seciliGun] ?? [])
+              return linkler.map((u, i) => (
+                <button key={u} className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => void disariAc(u)} data-gezi-harita={u}>
+                  Haritada aç{linkler.length > 1 ? ` · ${i + 1}. bölüm` : ''}
+                </button>
+              ))
+            })()}
             <p className={`text-[12px] ${T_SOLUK}`} data-gezi-not>
               Plan 1 kez oluşturuldu ve telefonda saklanıyor. Kalsın dediğin durak sohbetle değişmez. Çıkar yapay zeka harcamaz.
             </p>

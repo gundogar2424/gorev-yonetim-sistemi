@@ -504,7 +504,7 @@ export function geziHtml(d: import('./geziPlan').GeziDurum): string {
           .map(
             (x, j) =>
               (j > 0 && yol(x) ? `<p class="yol">↓ ${yol(x)}</p>` : '') +
-              `<div class="durak"><div class="saat">${k(x.saat || '—')}</div><div><div class="ad">${k(x.ad)}</div><div class="tur">${k(x.tur)}</div>` +
+              `<div class="durak"><div class="saat">${k(x.saat || '—')}</div><div><div class="ad">${k(x.ad)}</div><div class="tur">${k([x.tur, x.semt].filter(Boolean).join(' · '))}</div>` +
               (x.aciklama ? `<div class="not">${k(x.aciklama)}</div>` : '') +
               `<div class="acik">${acik(x)}</div></div></div>`
           )

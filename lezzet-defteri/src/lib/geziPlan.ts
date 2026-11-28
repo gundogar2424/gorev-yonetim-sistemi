@@ -198,7 +198,7 @@ export function cocukYazi(d: Pick<GeziDurum, 'cocuk' | 'cocukYas'>): string {
 }
 // Yapay zekaya giden kisa ozet (yalnizca no, gun, saat, ad, tur)
 export function planOzeti(d: GeziDurum): string {
-  return (d.plan?.gunler ?? []).flatMap((g, i) => g.map((x) => `${x.kalsin ? '[KALSIN] ' : ''}#${x.id} | ${i + 1}. gün | ${x.saat} | ${x.ad} | ${x.tur}`)).join('\n')
+  return (d.plan?.gunler ?? []).flatMap((g, i) => g.map((x) => `${x.kalsin ? '[KALSIN] ' : ''}#${x.id} | ${i + 1}. gün | ${x.saat} | ${x.ad} | ${x.tur} | ${x.semt || '-'}`)).join('\n')
 }
 const saatSirala = (g: GeziDurak[]) => [...g].sort((a, b) => (a.saat || '99').localeCompare(b.saat || '99'))
 // Degisiklikleri uygular: yalnizca adi gecen duraklar degisir; Kalsin denenlere dokunulmaz
@@ -217,7 +217,7 @@ export function degisiklikUygula(d: GeziDurum, l: GeziDegisiklik[]): { durum: Ge
     if (x.islem === 'ekle') {
       if (!x.ad?.trim()) continue
       const gi = Math.max(0, Math.min(gunler.length - 1, (x.gun || 1) - 1))
-      gunler[gi] = saatSirala([...gunler[gi], { id: ++no, saat: x.saat, ad: x.ad.trim(), tur: x.tur, aciklama: x.aciklama, acik: acikDeger(x.acik), acikNot: x.acikNot ?? '', yurumeDk: x.yurumeDk || 0, aracDk: x.aracDk || 0 }])
+      gunler[gi] = saatSirala([...gunler[gi], { id: ++no, saat: x.saat, ad: x.ad.trim(), tur: x.tur, aciklama: x.aciklama, acik: acikDeger(x.acik), acikNot: x.acikNot ?? '', yurumeDk: x.yurumeDk || 0, aracDk: x.aracDk || 0, semt: x.semt?.trim() || '', ...(x.sabit ? { kalsin: true } : {}) }])
       kapaliYaz(x, x.ad.trim(), x.saat)
       sayi++
     } else if (!kilitli.has(x.id) && gunler.some((g) => g.some((y) => y.id === x.id))) {
@@ -225,7 +225,7 @@ export function degisiklikUygula(d: GeziDurum, l: GeziDegisiklik[]): { durum: Ge
       else {
         const eski = gunler.flat().find((y) => y.id === x.id)!
         kapaliYaz(x, x.ad?.trim() || eski.ad, x.saat || eski.saat)
-        gunler = gunler.map((g) => (g.some((y) => y.id === x.id) ? saatSirala(g.map((y) => (y.id === x.id ? { ...y, saat: x.saat || y.saat, ad: x.ad?.trim() || y.ad, tur: x.tur || y.tur, aciklama: x.aciklama || y.aciklama, acik: acikDeger(x.acik), acikNot: x.acikNot ?? '', yurumeDk: x.yurumeDk || 0, aracDk: x.aracDk || 0 } : y))) : g))
+        gunler = gunler.map((g) => (g.some((y) => y.id === x.id) ? saatSirala(g.map((y) => (y.id === x.id ? { ...y, saat: x.saat || y.saat, ad: x.ad?.trim() || y.ad, tur: x.tur || y.tur, aciklama: x.aciklama || y.aciklama, acik: acikDeger(x.acik), acikNot: x.acikNot ?? '', yurumeDk: x.yurumeDk || 0, aracDk: x.aracDk || 0, semt: x.semt?.trim() || (x.ad?.trim() && x.ad.trim() !== y.ad ? '' : y.semt), ...(x.sabit ? { kalsin: true } : {}) } : y))) : g))
       }
       sayi++
     }
@@ -237,4 +237,24 @@ export function durakCikar(d: GeziDurum, id: number): GeziDurum {
 }
 export function durakKalsin(d: GeziDurum, id: number): GeziDurum {
   return d.plan ? { ...d, plan: { ...d.plan, gunler: d.plan.gunler.map((g) => g.map((x) => (x.id === id ? { ...x, kalsin: !x.kalsin } : x))) } } : d
+}
+
+// HARITADA AC: o gunun duraklarini Google Haritalar'da sirayla gosteren yol tarifi.
+// Telefonda tek linkte en fazla 3 ara durak + varis oldugu icin uzun gun bolumlere ayrilir.
+// Yer adi olmayan genel mola ("Mola (kafe)") rotaya girmez.
+const HARITA_PARCA = 5 // baslangic + 3 ara durak + varis
+export function gunHaritaLinkleri(g: GeziDurak[], bolge = ''): string[] {
+  const yer = (x: GeziDurak) => [x.ad, x.semt || bolge].filter(Boolean).join(', ')
+  const l = g.filter((x) => x.ad !== 'Mola (kafe)')
+  if (!l.length) return []
+  if (l.length === 1) return [`https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query: yer(l[0]) }).toString()}`]
+  const linkler: string[] = []
+  for (let i = 0; i < l.length - 1; i += HARITA_PARCA - 1) {
+    const parca = l.slice(i, i + HARITA_PARCA)
+    const q = new URLSearchParams({ api: '1', origin: yer(parca[0]), destination: yer(parca[parca.length - 1]) })
+    const ara = parca.slice(1, -1)
+    if (ara.length) q.set('waypoints', ara.map(yer).join('|'))
+    linkler.push(`https://www.google.com/maps/dir/?${q.toString()}`)
+  }
+  return linkler
 }
