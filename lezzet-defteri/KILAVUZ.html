@@ -537,7 +537,7 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
         <li><b>Yürüme ve mola:</b> Duraklar arasında yürüme süresi yazar: örnek: "↓ 8 dk yürüme"; araçla gidiliyorsa "↓ Araçla 15 dk". Üst üste 2 duraktan fazla yürüme varsa araya kafe / mola durağı konur. Çocuk varsa yürüme daha kısa tutulur.</li>
         <li><b>Haritada mantıklı rota:</b> Plan oluşturulurken duraklar haritadaki konumuna göre sıralanır: birbirine yakın duraklar aynı güne ve aynı saat dilimine konur, aynı semte iki kere gidip gelinmez. Gün semtlere göre gruplanırsa (sabah bir semt, öğleden sonra başka semt) o düzen korunur; duraklar arası yürüme / araç süresi en kısa olacak şekilde sıralanır. Her durakta türün yanında semti yazar; semt bilinmiyorsa uydurulmaz, yazılmaz.</li>
         <li><b>Sabit durak:</b> Sohbette "şu durak sabah olsun" denirse o durak o saate alınır, kendiliğinden Kalsın olur ve sabit kalır; diğer durakların yalnızca saati ona göre yeniden sıralanır. Kalsın denen durakların ne saati ne yeri değişir.</li>
-        <li><b>Haritada aç:</b> Plan kartında seçili günün duraklarının altında <span class="dugme">Haritada aç</span> düğmesi var: o günün duraklarını Google Haritalar'da sırayla gösteren yol tarifini açar. Telefonda tek yol tarifine en fazla 5 durak sığdığı için uzun günlerde "1. bölüm", "2. bölüm" diye birden fazla düğme çıkar; sonraki bölüm öncekinin son durağından başlar. Adı olmayan genel mola rotaya girmez.</li>
+        <li><b>Haritada aç:</b> Plan kartında seçili günün duraklarının altında <span class="dugme">Haritada aç</span> düğmesi var: o günün duraklarını Google Haritalar'da sırayla gösteren yol tarifini açar. Bölümleme Yemek gezisi ile aynıdır: telefonda tek yol tarifine en fazla 5 nokta sığdığı için (başlangıç + 3 ara durak + varış) uzun günlerde "1. bölüm", "2. bölüm" diye birden fazla düğme çıkar; sonraki bölüm öncekinin son durağından başlar. Burada ilk bölümün başlangıcı günün ilk durağıdır. Adı olmayan genel mola rotaya girmez.</li>
         <li><b>Paylaş:</b> Planın altında <span class="dugme">Paylaş</span> düğmesi var. Plan, tarif paylaşımı gibi tek HTML dosyası olarak gönderilir: günler, saatler, duraklar, notlar, yürüme süreleri ve Açık / Kapalı bilgisi içindedir. Karşı taraf uygulama olmadan tarayıcıda açar.</li>
         <li><b>Plan kartı:</b> Plan sohbetin içinde kaybolmaz; sohbet kutusunun altında ayrı kart olarak durur. Üstünde <span class="dugme">1. Gün</span>, <span class="dugme">2. Gün</span> sekmeleri. Her durakta saat, yer, tür, kısa açıklama ve iki düğme: <span class="dugme">Kalsın</span> ve <span class="dugme">Çıkar</span>.</li>
         <li><b>Kalsın ve Çıkar:</b> Kalsın denen durak yeşil çerçeveli olur ve sohbetle yapılan değişiklikler ona dokunmaz. Çıkar durağı plandan çıkarır; yapay zeka harcamaz.</li>
@@ -545,7 +545,7 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
         <li><b>Ekonomik kullanım:</b> Plan 1 kez oluşturulur ve telefonda saklanır; ekran yeniden açılınca yeniden oluşturulmaz. Her mesajda plan yeniden yazılmaz: değişiklikte yapay zekaya yalnızca durakların kısa listesi gider, yalnızca değişen duraklar döner. Google araması plan oluşturulurken 1 kez, her değişiklikte de değişen durakların Açık / Kapalı kontrolü için 1 kez kullanılır.</li>
         <li><b>Yeni plan:</b> Kartın altındaki <span class="dugme">Yeni plan</span> onay sorar, sonra planı ve sohbeti siler.</li>
       </ul></div>
-    <div class="kart"><h3>Yemek gezisi</h3><p>Gitmek istediğin ya da favori mekanlardan seç, <span class="dugme">Yakından uzağa sırala</span> ile rotayı kur, durakları yukarı aşağı taşı. Google Haritalar'da 4'er duraklık bölümler halinde yol tarifi açılır, ilki bulunduğun yerden başlar.</p></div>
+    <div class="kart"><h3>Yemek gezisi</h3><p>Gitmek istediğin ya da favori mekanlardan seç, <span class="dugme">Yakından uzağa sırala</span> ile rotayı kur, durakları yukarı aşağı taşı. Google Haritalar'da 5'er noktalık bölümler halinde yol tarifi açılır (başlangıç + 3 ara durak + varış); sonraki bölüm öncekinin son durağından başlar. İlk bölümün başlangıcı bulunduğun yerdir, yani ilk bölümde bulunduğun yer + 4 durak olur. Bölümleme Gezimi Planla ile aynıdır. Rotaya yalnızca kayıtlı mekanlar girer; adı olmayan genel mola girmez.</p></div>
   </div>
 </section>
 
@@ -658,6 +658,6 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
   </main>
 </div>
 
-<footer>My Life · Sürüm 1.0.238 · Kasım 2026</footer>
+<footer>My Life · Sürüm 1.0.239 · Kasım 2026</footer>
 
 </body></html>

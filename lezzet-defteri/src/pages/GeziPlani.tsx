@@ -7,7 +7,9 @@ import { Header, Icon, T_BASLIK, T_GOVDE, T_SOLUK } from '../components/ui'
 import { mesafeKm, mesafeYaz, telefonKonumu, type Konum } from '../lib/mekan'
 
 const KEY = 'lz-gezi'
-const PARCA = 4 // telefonda Google Haritalar tek linkte en fazla 3 ara durak + 1 varis kabul eder
+// Gezimi Planla ile ayni bolumleme: her bolum 5 nokta (baslangic + 3 ara durak + varis); sonraki bolum oncekinin son duragindan baslar.
+// Ilk bolumun baslangici bulundugun yerdir (telefonda Google Haritalar tek linkte en fazla 3 ara durak + 1 varis kabul eder).
+const PARCA = 4
 
 type Kayit = { sehir: string; ids: number[] }
 function oku(): Kayit {
@@ -212,12 +214,12 @@ export default function GeziPlani() {
             <div className={`font-semibold ${T_BASLIK}`}>3. Yola çık</div>
             {linkler.map((l, i) => (
               <a key={i} href={l} target="_blank" rel="noreferrer" className="lz-btn-primary w-full text-[15px]">
-                {linkler.length > 1 ? `Bölüm ${i + 1}: ${i * PARCA + 1}–${Math.min((i + 1) * PARCA, secili.length)}. duraklar` : 'Google Haritalar’da rotayı aç'}
+                {linkler.length > 1 ? (i === 0 ? `1. bölüm: bulunduğun yer → ${Math.min(PARCA, secili.length)}. durak` : `${i + 1}. bölüm: ${i * PARCA}. durak → ${Math.min((i + 1) * PARCA, secili.length)}. durak`) : 'Google Haritalar’da rotayı aç'}
               </a>
             ))}
             <p className={`text-[12px] ${T_SOLUK}`}>
               {linkler.length > 1
-                ? `Telefonda Google Haritalar tek seferde en fazla ${PARCA} durak açabildiği için rota bölümlere ayrıldı; bir bölüm bitince sıradakini aç.`
+                ? `Telefonda Google Haritalar tek yol tarifinde en fazla 5 nokta (başlangıç + 3 ara durak + varış) açabildiği için rota bölümlere ayrıldı. İlk bölüm bulunduğun yerden, sonraki bölüm öncekinin son durağından başlar; bir bölüm bitince sıradakini aç.`
                 : 'Rota bulunduğun yerden başlar; duraklar bu sırayla eklenir.'}
             </p>
           </div>
