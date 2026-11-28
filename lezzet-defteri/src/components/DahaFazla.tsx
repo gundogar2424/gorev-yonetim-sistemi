@@ -14,3 +14,21 @@ export function MesafeCipleri({ km, sec, kapali = false }: { km: number; sec: (k
     </div>
   )
 }
+
+// SECILI YAKININDA MESAFESI: durum seridi ile Mekanlarım'daki Yakınında ayni mesafeyi kullanir.
+// Uygulama acilinca 1 km; Yakınında kapatilinca yine 1 km. Telefona yazilmaz (baslangic her zaman 1 km).
+let seciliYakinKm = MESAFE_KM[0]
+const dinleyiciler = new Set<() => void>()
+export function yakinKmAl(): number {
+  return seciliYakinKm
+}
+export function yakinKmYaz(km: number): void {
+  const yeni = MESAFE_KM.includes(km) ? km : MESAFE_KM[0]
+  if (yeni === seciliYakinKm) return
+  seciliYakinKm = yeni
+  dinleyiciler.forEach((f) => f())
+}
+export function yakinKmDinle(f: () => void): () => void {
+  dinleyiciler.add(f)
+  return () => dinleyiciler.delete(f)
+}

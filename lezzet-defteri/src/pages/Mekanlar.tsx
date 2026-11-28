@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, useRef, useSyncExternalStore } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
@@ -9,7 +9,7 @@ import { bugunAyYil, odemeler, tlYaz } from '../lib/harcama'
 import type { LzMekan } from '../types'
 import { Header, Icon, IskeletKartlar, T_BASLIK, T_GOVDE, T_SOLUK, Thumb } from '../components/ui'
 import { SonAramalar } from '../components/SonAramalar'
-import { MESAFE_KM, MesafeCipleri } from '../components/DahaFazla'
+import { MESAFE_KM, MesafeCipleri, yakinKmAl, yakinKmDinle, yakinKmYaz } from '../components/DahaFazla'
 import { aiMekanHype, apiAnahtari } from '../lib/ai'
 import { bildirimIzniIste, kampanyaKontrolEt, sonKontrol, useKampanyaDurumu } from '../lib/kampanya'
 import { etiketAdi, fiyatSeviyesi, kulturelMi } from '../lib/mekanGoster'
@@ -72,12 +72,19 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const [sadeceIstek, setSadeceIstek] = useState(false)
   const [sadeceHype, setSadeceHype] = useState(false)
   const [hypeDurum, setHypeDurum] = useState('')
-  const [yaricap, setYaricap] = useState(yakinIstek ? MESAFE_KM[0] : 0) // 0 = hepsi
-  // "Yakininda"ya her dokunusta 1 km suzgeci ve listeye kaydirma
+  const [yaricap, setYaricap] = useState(yakinIstek ? yakinKmAl() : 0) // 0 = hepsi
+  // Secili Yakınında mesafesi durum seridiyle paylasilir: secilince o mesafe, kapatilinca yeniden 1 km
+  const oncekiYaricap = useRef(0)
+  useEffect(() => {
+    if (yaricap > 0) yakinKmYaz(yaricap)
+    else if (oncekiYaricap.current > 0) yakinKmYaz(MESAFE_KM[0])
+    oncekiYaricap.current = yaricap
+  }, [yaricap])
+  // Durum seridindeki yazıya dokununca Yakınında, seritteki mesafeyle acilir (sayilar uyussun) ve listeye kaydirilir
   useEffect(() => {
     if (!yakinIstek) return
     digerleriniKapat('yakin')
-    setYaricap(MESAFE_KM[0])
+    setYaricap(yakinKmAl())
     setTimeout(() => document.getElementById('mekan-listesi')?.scrollIntoView({ behavior: 'smooth' }), 150)
   }, [yakinIstek])
   const [kampanyaAcik, setKampanyaAcik] = useState(false)
@@ -664,10 +671,11 @@ function MekanKarti({ m, km, cerceve = true }: { m: LzMekan; km?: number; cercev
   )
 }
 
-// Durum seridi: gercek konuma (GPS > yazilan semt > son GPS) gore 1 km icindeki kayitli mekan sayisi.
+// Durum seridi: gercek konuma (GPS > yazilan semt > son GPS) gore secili Yakınında mesafesindeki (varsayilan 1 km) kayitli mekan sayisi.
 // Konum yoksa sayi uydurulmaz: durum 'kapali'.
 export const YAKIN_SERIT_KM = MESAFE_KM[0]
-export function useYakinMekanSayisi(): { durum: Merkez['durum']; sayi: number } {
+export function useYakinMekanSayisi(): { durum: Merkez['durum']; sayi: number; km: number } {
+  const km = useSyncExternalStore(yakinKmDinle, yakinKmAl)
   const hepsi = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const mz = useMerkez()
   useEffect(() => {
@@ -677,7 +685,7 @@ export function useYakinMekanSayisi(): { durum: Merkez['durum']; sayi: number } 
     document.addEventListener('visibilitychange', bak)
     return () => document.removeEventListener('visibilitychange', bak)
   }, [])
-  return { durum: mz.durum, sayi: yaricapIcinde(hepsi, mz.konum, YAKIN_SERIT_KM).length }
+  return { durum: mz.durum, sayi: yaricapIcinde(hepsi, mz.konum, km).length, km }
 }
 
 export function YakinMekanSeridi() {

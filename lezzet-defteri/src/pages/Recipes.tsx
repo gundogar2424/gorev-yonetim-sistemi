@@ -8,7 +8,7 @@ import { adaylar } from '../lib/hesaplar'
 import { addTable, deleteTable, listRecipes, lzDb, toggleFavorite } from '../db'
 import { apiAnahtari } from '../lib/ai'
 import { SiraRozeti, useSiraOzeti } from './Sira'
-import Mekanlar, { YAKIN_SERIT_KM, useYakinMekanSayisi } from './Mekanlar'
+import Mekanlar, { useYakinMekanSayisi } from './Mekanlar'
 import GezimiPlanla from './GezimiPlanla'
 import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
@@ -520,7 +520,7 @@ function DurumSeridi({ yakindakiler }: { yakindakiler: () => void }) {
           </button>
         ) : yakin.durum === 'tamam' ? (
           <button onClick={yakindakiler} className={`${parca} text-lz-700 dark:text-[#ff9f88]`} data-yakin={yakin.sayi}>
-            {yakin.sayi ? `Yakınında ${yakin.sayi} mekan var` : `${YAKIN_SERIT_KM} km içinde mekan yok`}
+            {yakin.sayi ? `${yakin.km} km içinde ${yakin.sayi} mekan var` : `${yakin.km} km içinde mekan yok`}
           </button>
         ) : (
           <span className={`${parca} font-semibold ${T_SOLUK}`} data-yakin="aliniyor">
