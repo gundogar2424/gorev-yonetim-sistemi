@@ -21,6 +21,7 @@ import {
   gunYaz,
   haftaSuz,
   hatirlatSenkron,
+  biletDurumu,
   kalanYazi,
   kumOrani,
   tarihYaz,
@@ -159,7 +160,7 @@ export default function SakaryaBuHafta() {
     if (form.id) await lzDb.biletler.update(form.id, alanlar)
     else await lzDb.biletler.add({ ...alanlar, createdAt: Date.now() })
     setForm(null)
-    goster(form.id ? '✓ Bilet güncellendi' : '✓ Biletlerim’e eklendi')
+    goster(form.id ? '✓ Bilet güncellendi' : '✓ Biletlerim’e “Gideceğim” olarak eklendi')
     void bildirimIzniIste()
     void hatirlatSenkron()
   }
@@ -254,27 +255,52 @@ export default function SakaryaBuHafta() {
                     <div>
                       <b>Fiyat:</b> {e.fiyat || 'Belirtilmemiş'}
                     </div>
-                    {b && <div className="font-semibold text-lz-600">{kalanYazi(b)}</div>}
+                    <div>
+                      <b>Link:</b>{' '}
+                      {e.link ? (
+                        <button className="text-lz-600 font-semibold underline min-h-[48px]" onClick={() => void disariAc(e.link)} data-etk-link>
+                          Linki aç ↗
+                        </button>
+                      ) : (
+                        'Link yok'
+                      )}
+                    </div>
+                    {/* Bilet nereden alinir: satis yeri + gercek bilet linki (etkinlik aramasindan; ayri arama yok, uydurulmaz) */}
+                    <div data-bilet-kaynak>
+                      <b>Bilet nereden alınır:</b>{' '}
+                      {e.biletLink ? (
+                        <button className="text-lz-600 font-semibold underline min-h-[48px] text-left" onClick={() => void disariAc(e.biletLink!)}>
+                          Bilet al: {e.satisYeri || 'Satış yeri'} - link ↗
+                        </button>
+                      ) : (
+                        'Bilet linki belirtilmemiş'
+                      )}
+                    </div>
+                    {b ? (
+                      <div className="font-semibold text-lz-600" data-etk-durum>
+                        {biletDurumu(b) === 'Gideceğim' ? `Gideceğim · ${kalanYazi(b)}` : biletDurumu(b)}
+                      </div>
+                    ) : (
+                      <div className={T_SOLUK} data-etk-durum>
+                        Henüz bilet almadın
+                      </div>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {e.link ? (
-                      <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => void disariAc(e.link)} data-etk-link>
-                        Linki aç ↗
-                      </button>
-                    ) : (
-                      <span className={`flex items-center justify-center text-[12.5px] ${T_SOLUK}`}>Link yok</span>
-                    )}
+                    <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" disabled={!e.biletLink} onClick={() => e.biletLink && void disariAc(e.biletLink)} data-bilet-al>
+                      Bilet al
+                    </button>
                     {b ? (
-                      <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => sekmeSec('bilet')}>
-                        ✓ Biletim var
+                      <button className="lz-btn-soft !min-h-[48px] text-[13.5px] !whitespace-normal leading-tight" onClick={() => sekmeSec('bilet')}>
+                        ✓ Gideceğim
                       </button>
                     ) : (
                       <button
-                        className="lz-btn-primary !min-h-[48px] text-[13.5px]"
+                        className="lz-btn-primary !min-h-[48px] text-[13.5px] !whitespace-normal leading-tight"
                         onClick={() => setForm({ ad: e.ad, tur: e.tur, tarih: e.tarih, saat: e.saat, yer: e.yer, link: e.link, fiyat: e.fiyat === 'Ücretsiz' ? '' : e.fiyat, koltuk: '', not: '', foto: '' })}
                         data-biletim-var
                       >
-                        Biletim var
+                        Bilet aldım, gideceğim
                       </button>
                     )}
                   </div>
@@ -288,7 +314,7 @@ export default function SakaryaBuHafta() {
           <>
             {!sirali.length && (
               <div className={`lz-card p-6 text-center text-sm ${T_GOVDE}`} data-bilet-bos>
-                Henüz biletin yok. Etkinlikler’de bir etkinlikte <b>Biletim var</b>’a dokun; burada toplanır.
+                Henüz biletin yok. Etkinlikler’de bir etkinlikte <b>Bilet aldım, gideceğim</b>’e dokun; burada toplanır.
               </div>
             )}
             {sirali.map((b) => (
@@ -406,7 +432,7 @@ function BiletKarti({ b, fotoAc, duzenle, bildir }: { b: LzBilet; fotoAc: () => 
         </div>
         <div className="flex-1 min-w-0">
           <div className="text-[15px] font-bold text-lz-600" data-kalan>
-            {kalanYazi(b)}
+            {biletDurumu(b) === 'Gideceğim' ? `Gideceğim · ${kalanYazi(b)}` : biletDurumu(b)}
           </div>
           <div className={`lz-baslik font-semibold text-[16px] leading-snug ${T_BASLIK}`}>{b.ad}</div>
           <div className={`text-[12.5px] ${T_SOLUK}`}>

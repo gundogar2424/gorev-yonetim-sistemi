@@ -510,7 +510,9 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
         <li><b>Şehir seç:</b> Ekranın en üstünde; 81 il var, varsayılan Sakarya. Şehir değişince başlık ve kısayol kartının adı da değişir: örnek: "İstanbul'da Bu Hafta", "İzmir'de Bu Hafta". Seçim telefonda hatırlanır. Yalnızca seçilen şehir ve çevresi aranır, uzaklar boşuna aranmaz.</li>
         <li><b>Liste:</b> Üstte çipler: Hepsi, Sinema, Tiyatro, Konser, Festival. Her kartta tarih, yer, fiyat ya da "Ücretsiz" ve <span class="dugme">Linki aç</span> var. Bulunamayan bilgi uydurulmaz: "Belirtilmemiş" ya da "Link yok" yazar.</li>
         <li><b>Arama:</b> Her şehir için liste günde 1 kez aranır ve 24 saat ayrı ayrı saklanır; aynı şehir tekrar açılınca yeniden arama yapılmaz. Google araması gerektirir, yalnızca Gemini anahtarıyla çalışır.</li>
-        <li><b>Biletim var:</b> Her etkinlikte <span class="dugme">Biletim var</span> düğmesi. Basınca fiyat, koltuk, not yazılır, bilet fotoğrafı yüklenir; tarih ve saat düzeltilebilir. Fotoğraf etkinlikte durur, dokununca tam ekran açılır. Biletli etkinlikler <span class="dugme">Biletlerim</span> listesinde durur; <span class="dugme">Düzenle</span> ve <span class="dugme">Sil</span> ile değiştirilir.</li>
+        <li>Her etkinlik kartında 'Bilet nereden alınır' satırı vardır. Satış yeri adı ve gerçek bilet linki yazar, örnek: 'Bilet al: Biletix - link'. Link yalnızca aramadan gelen gerçek linktir, uydurulmaz. Link bulunamadıysa 'Bilet linki belirtilmemiş' yazar. Bilet linkine dokununca dışarıda tarayıcıda açılır, uygulama içinde açılmaz. Bilet linki için ayrı arama yapılmaz, etkinlik aramasından gelen bilgi kullanılır.</li>
+        <li><b>Biletim var:</b> Etkinlik kartında iki düğme vardır: 'Bilet al' ve 'Bilet aldım, gideceğim'. 'Bilet aldım, gideceğim'e basınca Biletim var formu açılır: fiyat, koltuk, not, bilet fotoğrafı yazılır, tarih ve saat düzeltilebilir. Kaydedince etkinlik Biletlerim listesine 'Gideceğim' olarak eklenir, kum saati ve hatırlatmalar başlar. Fotoğraf etkinlikte durur, dokununca tam ekran açılır. Biletli etkinlikler <span class="dugme">Biletlerim</span> listesinde durur; <span class="dugme">Düzenle</span> ve <span class="dugme">Sil</span> ile değiştirilir.</li>
+        <li>Biletlerim'de biletli etkinlik 'Gideceğim' olarak görünür. Etkinlik günü 'Bugün', geçince 'Geçti' yazar ve 'Nasıl geçti?' ile 'Kimlerle gittim' açılır. Henüz bilet alınmamış etkinlikte 'Henüz bilet almadın' yazar.</li>
         <li><b>Biletlerim'e giriş:</b> Sakarya'da Bu Hafta ekranında Şehir seç'in altında iki düğme var: <span class="dugme">Etkinlikler</span> ve <span class="dugme">Biletlerim</span> (yanında bilet sayısı). Etkinlikler düğmesi "Bu Hafta" yazmaz; alt menüdeki Bu Hafta yemek planıdır. Biletlerim'e buradan girilir; biletli etkinliğin kartındaki <span class="dugme">✓ Biletim var</span> ve hatırlatma bildirimi de aynı listeyi açar. Biletlerim tarihe göre sıralıdır: en yakın etkinlik en üstte; geçmiş etkinlikler altta, en son geçen önce.</li>
         <li><b>Kum saati:</b> Biletli etkinlikte kum saati görünür; gün azaldıkça üstteki kum azalır. Yanında "12 gün kaldı", etkinlik günü "Bugün", geçince "Geçti" yazar.</li>
         <li><b>Hatırlatmalar:</b> 7 gün kala, 3 gün kala, 1 gün kala (10:00), etkinlik günü sabah (09:00) ve etkinlikten 2 saat önce "Yola çık". Saat yazılmamışsa "Yola çık" gelmez. Uygulama kapalıyken de gelir; bildirim izni gerekir.</li>
@@ -671,6 +673,6 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
   </main>
 </div>
 
-<footer>My Life · Sürüm 1.0.256 · Kasım 2026</footer>
+<footer>My Life · Sürüm 1.0.259 · Kasım 2026</footer>
 
 </body></html>

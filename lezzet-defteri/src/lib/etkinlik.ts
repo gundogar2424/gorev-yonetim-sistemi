@@ -15,6 +15,8 @@ export interface Etkinlik {
   yer: string
   fiyat: string // "250 TL", "Ücretsiz" ya da '' (bilinmiyor)
   link: string
+  satisYeri?: string // bilet satis yeri adi (aramadan geldiyse)
+  biletLink?: string // gercek bilet linki (aramadan geldiyse; uydurulmaz)
 }
 
 const KEY = 'lz-etkinlik-hafta' // { [sehir]: { zaman, liste } } : her sehir ayri, 24 saat
@@ -119,6 +121,12 @@ export function gunKaldi(tarih: string, simdi = new Date()): number {
   const [y, a, g] = tarih.split('-').map(Number)
   const bugun = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate()).getTime()
   return Math.round((new Date(y, a - 1, g).getTime() - bugun) / 864e5)
+}
+// Biletlerim durum yazisi: Gideceğim / Bugün / Geçti
+export function biletDurumu(b: Pick<LzBilet, 'tarih' | 'saat'>, simdi = new Date()): 'Gideceğim' | 'Bugün' | 'Geçti' {
+  const g = gunKaldi(b.tarih, simdi)
+  if (g < 0 || gectiMi(b, simdi.getTime())) return 'Geçti'
+  return g === 0 ? 'Bugün' : 'Gideceğim'
 }
 export function kalanYazi(b: Pick<LzBilet, 'tarih' | 'saat'>, simdi = new Date()): string {
   const g = gunKaldi(b.tarih, simdi)
