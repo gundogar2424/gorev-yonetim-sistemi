@@ -17,6 +17,7 @@ export interface Etkinlik {
   link: string
   satisYeri?: string // bilet satis yeri adi (aramadan geldiyse)
   biletLink?: string // gercek bilet linki (aramadan geldiyse; uydurulmaz)
+  belediye?: boolean // belediyenin kultur / etkinlik sayfasinda duyurulmus
 }
 
 const KEY = 'lz-etkinlik-hafta' // { [sehir]: { zaman, liste } } : her sehir ayri, 24 saat
@@ -77,6 +78,10 @@ function tumOnbellek(): Record<string, Kayit> {
 export function etkinlikOnbellek(sehir: string): Kayit | undefined {
   return tumOnbellek()[sehir]
 }
+// Ayni gunluk aramanin 30 gunluk sonucu (ör. Kültürel yerler de bunu kullanir; ikinci arama yapilmaz)
+export function etkinlikler30(sehir: string): Etkinlik[] {
+  return haftaSuz(etkinlikOnbellek(sehir)?.liste ?? [], new Date(), ARAMA_GUN)
+}
 export function etkinlikOnbellegeYaz(sehir: string, liste: Etkinlik[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...tumOnbellek(), [sehir]: { zaman: Date.now(), liste } }))
@@ -86,9 +91,11 @@ export function etkinlikOnbellegeYaz(sehir: string, liste: Etkinlik[]): void {
 }
 
 // Yalnizca onumuzdeki 7 gun (bugun dahil), bilinen 4 turden, tarihe gore sirali
-export function haftaSuz(liste: Etkinlik[], simdi = new Date()): Etkinlik[] {
+// Her sehir icin 30 gunluk liste aranip saklanir; Bu Hafta bunun onumuzdeki 7 gununu gosterir (ikinci arama yapilmaz)
+export const ARAMA_GUN = 30
+export function haftaSuz(liste: Etkinlik[], simdi = new Date(), gun = 7): Etkinlik[] {
   const bas = gunYaz(simdi)
-  const son = gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + 7))
+  const son = gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + gun))
   return liste
     .filter((e) => e?.ad && /^\d{4}-\d{2}-\d{2}$/.test(e.tarih) && e.tarih >= bas && e.tarih <= son && (ETKINLIK_TURLERI as readonly string[]).includes(e.tur))
     .map((e) => ({ ...e, saat: /^\d{1,2}:\d{2}$/.test(e.saat ?? '') ? e.saat.padStart(5, '0') : '' }))

@@ -1901,13 +1901,17 @@ export async function aiPilavPisirici(r: {
 
 // SAKARYA'DA BU HAFTA: onumuzdeki 7 gun Sakarya ve cevresindeki sinema, tiyatro, konser, festival.
 // Google aramasi gerektirir (yalnizca Gemini). Bulamazsa bos liste (uydurmaz).
-export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string }[]> {
+export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean }[]> {
   if (saglayici() !== 'gemini') throw new Error('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
-  const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string }[] }>(
+  const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean }[] }>(
     'Sen bir etkinlik takipçisisin. Google’da güncel bilgilerle araştır: ' +
       `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde, ` +
       'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 4 tür: Sinema (vizyondaki ve bu hafta gösterimi olan filmler), Tiyatro, Konser, Festival. ' +
-      'Kaynaklar: belediye ve kültür merkezi etkinlik takvimleri, bilet siteleri, sinema salonlarının seans sayfaları. En fazla 40 etkinlik. ' +
+      'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması; bilet satış platformları; sinema için sinemalar.com; ' +
+      `${sehir} Büyükşehir Belediyesi ve ilçe belediyelerinin kültür / etkinlik sayfaları. ` +
+      'Sinema seansları için sinemalar.com’daki salon, film, tarih ve saat bilgisini kullan. Konser, tiyatro ve festival için bilet satış platformlarındaki satış sayfasına bak. ' +
+      'Belediyelerin kültür / etkinlik sayfalarını özellikle ücretsiz konser, tiyatro ve festival için kontrol et. ' +
+      'belediye: etkinlik bir belediyenin kültür / etkinlik sayfasında duyurulmuşsa true, değilse false. En fazla 60 etkinlik; yakın tarihlilere öncelik ver. ' +
       'tur: tam olarak "Sinema", "Tiyatro", "Konser" ya da "Festival". tarih: YYYY-AA-GG; aralığın DIŞINDAKİ etkinliği yazma (film için aralıktaki ilk gösterim günü). ' +
       'saat: SS:DD; bilinmiyorsa boş bırak, UYDURMA. yer: salon / mekan adı ve ilçe. fiyat: bilet fiyatı (ör. "250 TL"); ücretsizse tam olarak "Ücretsiz"; bulamazsan boş bırak, UYDURMA. ' +
       'link: etkinliğin gerçek sayfası; bulamazsan boş bırak, UYDURMA. ' +
@@ -1924,7 +1928,7 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'tur', 'tarih', 'saat', 'yer', 'fiyat', 'link', 'satis_yeri', 'bilet_link'],
+            required: ['ad', 'tur', 'tarih', 'saat', 'yer', 'fiyat', 'link', 'satis_yeri', 'bilet_link', 'belediye'],
             properties: {
               ad: { type: 'string' },
               tur: { type: 'string' },
@@ -1934,13 +1938,14 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
               fiyat: { type: 'string' },
               link: { type: 'string' },
               satis_yeri: { type: 'string' },
-              bilet_link: { type: 'string' }
+              bilet_link: { type: 'string' },
+              belediye: { type: 'boolean' }
             }
           }
         }
       }
     },
-    7000,
+    10000,
     true
   )
   return (v.etkinlikler ?? []).filter((e) => e?.ad).map((e) => ({
@@ -1952,7 +1957,8 @@ export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakary
     fiyat: String(e.fiyat ?? '').trim(),
     link: /^https?:\/\//.test(String(e.link ?? '')) ? String(e.link).trim() : '',
     satisYeri: String(e.satis_yeri ?? '').trim(),
-    biletLink: /^https?:\/\//.test(String(e.bilet_link ?? '')) ? String(e.bilet_link).trim() : ''
+    biletLink: /^https?:\/\//.test(String(e.bilet_link ?? '')) ? String(e.bilet_link).trim() : '',
+    belediye: e.belediye === true
   }))
 }
 

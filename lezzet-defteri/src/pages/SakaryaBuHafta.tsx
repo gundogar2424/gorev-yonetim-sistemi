@@ -19,6 +19,7 @@ import {
   etkinlikOnbellek,
   gectiMi,
   gunYaz,
+  ARAMA_GUN,
   haftaSuz,
   hatirlatSenkron,
   biletDurumu,
@@ -109,14 +110,15 @@ export default function SakaryaBuHafta() {
       return
     }
     setListe(null)
-    setDurum(`${il}: önümüzdeki 7 günün etkinlikleri aranıyor…`)
+    setDurum(`${il}: etkinlikler aranıyor…`)
     try {
       const simdi = new Date()
-      const ham = (await aiSakaryaBuHafta(gunYaz(simdi), gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + 7)), il)) as Etkinlik[]
-      const temiz = haftaSuz(ham)
+      const ham = (await aiSakaryaBuHafta(gunYaz(simdi), gunYaz(new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + ARAMA_GUN)), il)) as Etkinlik[]
+      // 30 gunluk liste saklanir; ekranda onumuzdeki 7 gun gosterilir
+      const temiz = haftaSuz(ham, simdi, ARAMA_GUN)
       etkinlikOnbellegeYaz(il, temiz)
       if (no !== sira.current) return
-      setListe(temiz)
+      setListe(haftaSuz(temiz))
       setZaman(Date.now())
     } catch (e) {
       if (no !== sira.current) return
@@ -273,7 +275,7 @@ export default function SakaryaBuHafta() {
                           Bilet al: {e.satisYeri || 'Satış yeri'} - link ↗
                         </button>
                       ) : (
-                        'Bilet linki belirtilmemiş'
+                        e.belediye ? 'Belediye sayfasında duyurulmuş, bilet linki belirtilmemiş' : 'Bilet linki belirtilmemiş'
                       )}
                     </div>
                     {b ? (
