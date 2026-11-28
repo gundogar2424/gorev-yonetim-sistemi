@@ -435,7 +435,7 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
     <li>Üstte fotoğraf; yoksa aynı boyda varsayılan kapak, beyaz boşluk yok. Aynı satırdaki iki kart aynı yükseklikte olur, uzun ad 2 satırda kesilir.</li>
     <li>Sağ üstte 32 px favori yıldızı, sol üstte "gitmek istiyorum" işareti. Son 7 günde eklenen mekanda sol üstte, fotoğrafın üstünde küçük kırmızı <b>YENİ</b> rozeti: "gitmek istiyorum" işareti köşede kalır, rozet onun sağında 4 px boşlukla durur, favori yıldızı sağ üstte; üçü üst üste binmez. Fotoğrafın altında GİTTİM mührü ile "Hype", "Reklam" rozetleri.</li>
     <li>Mekan adı en fazla 2 satır. Altında örnek: "★ 4,6 (1.234) · Tür · İlçe". En altta örnek: "1,2 km · Uygun fiyat".</li>
-    <li>3 km içindeki mekanlar ince kırmızı çerçeveli. İnce kırmızı çerçeve yalnızca normal listede 3 km içindekilerde görünür. Yakınında süzgeci açıkken çerçeve kullanılmaz, çünkü listedeki herkes zaten 1 km içindedir.</li>
+    <li>3 km içindeki mekanlar ince kırmızı çerçeveli. İnce kırmızı çerçeve yalnızca normal listede 3 km içindekilerde görünür. Yakınında süzgeci açıkken çerçeve kullanılmaz, çünkü liste zaten seçili mesafeye göre süzülmüştür.</li>
   </ul>
   <h3>Fiyat</h3>
   <p>Lira simgeleri bazı telefonlarda bozuk göründüğü için ekranda düz yazıyla gösterilir: <b>Uygun</b>, <b>Orta</b>, <b>Pahalı</b>. Rakamın yanındaki işaret "TL" olur. Kayıtlı veri değişmez, eski yedekler aynen çalışır.</p>
@@ -494,12 +494,12 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
     <div class="kart"><h3>Harita</h3>
       <p><b>Önce kayıtlı mekanlar anında, çevre arka planda, 1 km ile başlar, 24 saat önbellek, Google takılırsa OpenStreetMap.</b></p>
       <ul>
-        <li><b>İki katman:</b> Kayıtlı mekanlar telefondan anında gelir, ağ beklenmez. Çevre servisi arka planda çalışır, haritayı kilitlemez. <b>Yakınımdakiler seçiliyken listede ve haritada yalnızca kayıtlı mekanlar görünür</b>; çevredeki kayıtsız yerler araya karışmaz, servis yalnızca kayıtlıların Açık/Kapalı bilgisini tamamlar. Harita açılırken boş ekran yerine iskelet pinler görünür.</li>
+        <li><b>İki katman:</b> Kayıtlı mekanlar telefondan anında gelir, ağ beklenmez. Çevre servisi arka planda çalışır, haritayı kilitlemez. <b>Yakınında seçiliyken listede ve haritada yalnızca kayıtlı mekanlar görünür</b> (Mekanlarım'daki Yakınında süzgeciyle aynı şeydir); çevredeki kayıtsız yerler araya karışmaz, servis yalnızca kayıtlıların Açık/Kapalı bilgisini tamamlar. Harita açılırken boş ekran yerine iskelet pinler görünür.</li>
         <li><b>Önbellek:</b> Son konumdan 100 metreden az hareket ettiysen aynı konum kullanılır. Çevre listesi 24 saat saklanır, aynı yerde ikinci açılışta yeniden arama yapılmaz. Üstte "Son güncelleme 2 saat önce · Yenile"; <span class="dugme">Yenile</span> sıfırdan çeker.</li>
-        <li><b>Önce yakın:</b> Başlangıç 1 km. Üstteki mesafe çiplerinden 1, 3, 10, 30 km seçilir (çipler listenin üstünde, Yakınımdakiler seçiliyken görünür); 10 km ve 30 km birden taranmaz; çipe basınca yalnızca o mesafe gelir.</li>
+        <li><b>Önce yakın:</b> Başlangıç 1 km. Üstteki mesafe çiplerinden 1, 3, 10, 30 km seçilir (çipler listenin üstünde, Yakınında seçiliyken görünür); 10 km ve 30 km birden taranmaz; çipe basınca yalnızca o mesafe gelir.</li>
         <li><b>Zaman aşımı:</b> 3 saniyede sarı "Çevre yavaş geliyor" notu ve <span class="dugme">↻ Tekrar dene</span> çıkar, 4 saniyede cevap gelmezse OpenStreetMap'e geçilir. İkisi de olmazsa sarı uyarı: "Harita servisine ulaşılamadı." ve <span class="dugme">↻ Tekrar dene</span>; kayıtlı mekanlar ekranda kalır.</li>
         <li><b>Düzen:</b> Harita üstte tam genişlik, liste altta sürüklenen panelde (tutma çubuğuyla küçült, büyüt). Tutma çubuğundan yukarı çekilince panel <b>tam ekran</b> olur, liste aşağı doğru kayar; kartlar yarım kalmaz, son kart + düğmesinin ve alt menünün üstünde biter, sayfa kaymaz. Pine dokununca o mekanın kartı panelde en üste gelir. Harita kaydırılınca <span class="dugme">Bu bölgede ara</span> çıkar: listenin hemen üstünde, ortada, ayrı durur; üstteki yazıların ve uyarıların üstüne binmez. Otomatik arama yapılmaz. Yoğun yerde pinler kümelenir, üstünde sayı yazar, kümeye dokununca yakınlaşır. <b>Pin sayısı = liste sayısı:</b> liste "3 mekan" diyorsa haritada da 3 pin ya da küme toplamı 3 olur. Liste değişince harita tüm pinleri gösterecek şekilde ayarlanır; pin panelin ya da sarı uyarının altında kalmaz.</li>
-        <li><b>Pin ve kart:</b> Biliniyorsa pinde "Açık" ya da "Kapalı" rozeti. Kartta mesafe ve yürüme süresi: örnek: "850 m · 10 dk yürüme". Haritada 1 km çemberi ince kesik çizgiyle. Kayıtlı olmayan yer eklemek için <span class="dugme">Çevremdeki Hype</span> kullanılır.</li>
+        <li><b>Pin ve kart:</b> Biliniyorsa pinde "Açık" ya da "Kapalı" rozeti. Kartta mesafe ve yürüme süresi: örnek: "850 m · 10 dk yürüme". Haritada seçili mesafe çemberi (1, 3, 10 ya da 30 km) ince kesik çizgiyle. Kayıtlı olmayan yer eklemek için <span class="dugme">Çevremdeki Hype</span> kullanılır.</li>
         <li><b>Renkler:</b> mavi sen, kırmızı gitmek istediğin ya da favori, yeşil gittiğin, mor kampanyalı, gri diğer kayıtlılar. Süzgeçler: Hepsi, Gitmek istediklerim, Favoriler, Gittiklerim, Kampanyalı. Şehir seçilirse o şehrin kayıtlı mekanları gösterilir.</li>
         <li><b>Karo önbelleği:</b> Açtığın bölgelerin ve son konumunun ~1,2 km çevresinin harita karoları telefonda saklanır, haftada bir tazelenir. İnternet yokken ya da çok zayıfken harita gri boşluk kalmaz; sokak çizgileri ve kayıtlı pinler çevre listesiyle aynı mantıkla önce telefondan gelir.</li>
       </ul></div>
@@ -670,6 +670,6 @@ footer{max-width:1080px;margin:56px auto 0;color:var(--soluk);font-size:13px;bor
   </main>
 </div>
 
-<footer>My Life · Sürüm 1.0.244 · Kasım 2026</footer>
+<footer>My Life · Sürüm 1.0.245 · Kasım 2026</footer>
 
 </body></html>

@@ -229,7 +229,7 @@ export default function Harita() {
       if (m0 && !sehir && km * 1000 > yaricap) continue
       l.push({ anahtar: `k${m.id}`, ad: m.ad, tur: m.tur, km, lat: m.lat!, lon: m.lon!, kayitli: m })
     }
-    // Yakinimdakiler: listede ve haritada YALNIZCA kayitli mekanlar. Cevredeki yerler eklenmez
+    // Yakininda: listede ve haritada YALNIZCA kayitli mekanlar. Cevredeki yerler eklenmez
     // (servis takilinca alakasiz yerler karismasin); yalnizca kayitlilarin acik/kapali bilgisi tamamlanir.
     if (!sehir) {
       for (const y of cevre) {
@@ -262,10 +262,10 @@ export default function Harita() {
       L.circleMarker([konum.lat, konum.lon], { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).bindTooltip('Buradasın').addTo(u)
     }
     if (m0) {
-      // 1 km cemberi ince cizgiyle
-      L.circle([m0.lat, m0.lon], { radius: 1000, color: '#2563eb', weight: 1, opacity: 0.6, fill: false, dashArray: '4 4', interactive: false }).addTo(u)
+      // Secili mesafe cemberi (1, 3, 10 ya da 30 km) ince kesik cizgiyle
+      L.circle([m0.lat, m0.lon], { radius: yaricap, color: '#2563eb', weight: 1, opacity: 0.6, fill: false, dashArray: '4 4', interactive: false }).addTo(u)
     }
-  }, [satirlar, secili, konum?.lat, sehir])
+  }, [satirlar, secili, konum?.lat, sehir, yaricap])
 
   // Liste degisince (arama, suzgec, sehir, mesafe) listedeki tum pinler ekrana sigar; panelin altinda kalmaz
   const pinAnahtari = satirlar.map((x) => x.anahtar).join('|')
@@ -436,7 +436,7 @@ export default function Harita() {
                 {satirlar.length} mekan · {yaricap / 1000} km içinde
               </span>
               <select className="lz-input !py-1.5 !min-h-[48px] text-[13px] w-auto max-w-[45%]" value={sehir} onChange={(e) => setSehir(e.target.value)}>
-                <option value="">Yakınımdakiler</option>
+                <option value="">Yakınında</option>
                 {sehirler.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -444,7 +444,7 @@ export default function Harita() {
                 ))}
               </select>
             </div>
-            {/* Mesafe cipleri: 1, 3, 10, 30 km (yalnizca Yakınımdakiler'de; sehir secilince o sehrin tamami) */}
+            {/* Mesafe cipleri: 1, 3, 10, 30 km (yalnizca Yakınında'da; sehir secilince o sehrin tamami) */}
             {!sehir && <MesafeCipleri km={yaricap / 1000} sec={adimSec} />}
             <div className="flex flex-wrap gap-1.5">
               {SUZGEC.map(([k, ad]) => (
