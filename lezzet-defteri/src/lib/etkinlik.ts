@@ -36,13 +36,14 @@ export const VARSAYILAN_SEHIR = 'Sakarya'
 export const ILLER = [
   'Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin', 'Aydın', 'Balıkesir', 'Bartın', 'Batman', 'Bayburt', 'Bilecik',
   'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale', 'Çankırı', 'Çorum', 'Denizli', 'Diyarbakır', 'Düzce', 'Edirne', 'Elazığ', 'Erzincan', 'Erzurum', 'Eskişehir',
-  'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkari', 'Hatay', 'Iğdır', 'Isparta', 'İstanbul', 'İzmir', 'Kahramanmaraş', 'Karabük', 'Karaman', 'Kars', 'Kastamonu', 'Kayseri',
+  'Gaziantep', 'Giresun', 'Gümüşhane', 'Hakkari', 'Hatay', 'Iğdır', 'Isparta', 'İstanbul Avrupa Yakası', 'İstanbul Anadolu Yakası', 'İzmir', 'Kahramanmaraş', 'Karabük', 'Karaman', 'Kars', 'Kastamonu', 'Kayseri',
   'Kilis', 'Kırıkkale', 'Kırklareli', 'Kırşehir', 'Kocaeli', 'Konya', 'Kütahya', 'Malatya', 'Manisa', 'Mardin', 'Mersin', 'Muğla', 'Muş', 'Nevşehir', 'Niğde', 'Ordu', 'Osmaniye',
   'Rize', 'Sakarya', 'Samsun', 'Şanlıurfa', 'Siirt', 'Sinop', 'Şırnak', 'Sivas', 'Tekirdağ', 'Tokat', 'Trabzon', 'Tunceli', 'Uşak', 'Van', 'Yalova', 'Yozgat', 'Zonguldak'
 ]
 export function etkinlikSehri(): string {
   try {
     const v = localStorage.getItem(KEY_SEHIR) ?? ''
+    if (v === 'İstanbul') return 'İstanbul Avrupa Yakası' // onceki surumde tek İstanbul vardi
     return ILLER.includes(v) ? v : VARSAYILAN_SEHIR
   } catch {
     return VARSAYILAN_SEHIR
@@ -56,7 +57,10 @@ export function etkinlikSehriYaz(sehir: string): void {
   }
 }
 // "Sakarya’da", "İstanbul’da", "İzmir’de", "Sinop’ta", "Gaziantep’te"
+// Secilen yerin ili: "İstanbul Avrupa Yakası" -> "İstanbul" (kayitli mekanlarin sehriyle karsilastirmak icin)
+export const sehrinIli = (sehir: string) => (sehir.startsWith('İstanbul') ? 'İstanbul' : sehir)
 export function bulunmaEki(sehir: string): string {
+  if (/Yakası$/.test(sehir)) return `${sehir}’nda` // İstanbul Avrupa Yakası’nda
   const k = sehir.toLocaleLowerCase('tr')
   const unlu = [...k].reverse().find((h) => 'aıoueiöü'.includes(h)) ?? 'a'
   const sert = 'fstkçşhp'.includes(k.slice(-1))

@@ -26,7 +26,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
-import { etkinlikSehri } from '../lib/etkinlik'
+import { ILLER, etkinlikSehri, etkinlikSehriYaz, sehrinIli } from '../lib/etkinlik'
 import { EtkinlikListesi } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
@@ -39,10 +39,11 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
   const kultur = mod === 'kultur'
   const navigate = useNavigate()
   // Kültürel yerler: yer yazilmadiysa Etkinlikler icin Şehir seç'te secili sehir esas alinir (GPS kullanilmaz)
-  const seciliSehir = etkinlikSehri()
-  const sehirAyni = (x: string) => x.trim().toLocaleLowerCase('tr') === seciliSehir.toLocaleLowerCase('tr')
+  const [seciliSehir, setSeciliSehir] = useState(etkinlikSehri)
+  const sehirAyni = (x: string) => x.trim().toLocaleLowerCase('tr') === sehrinIli(seciliSehir).toLocaleLowerCase('tr')
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const kulturelKayitli = kultur ? mekanlar.filter((m) => kulturelMi(m)) : []
+  const sehirdeKulturel = kulturelKayitli.filter((m) => sehirAyni(m.sehir ?? '')).length
   const [d, setD] = useState<GeziDurum>(() => geziOku(mod))
   const [yazi, setYazi] = useState('')
   const [mesgul, setMesgul] = useState('')
@@ -119,11 +120,25 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
     <div>
       {!gomulu && <Header title={kultur ? 'Kültürel yerler' : 'Gezimi Planla'} subtitle={d.plan ? d.plan.baslik || 'Planın hazır' : kultur ? 'Anlat, kültür gezisi planı çıksın' : 'Anlat, gün gün plan çıksın'} back />}
       <div className={gomulu ? 'space-y-3' : 'px-4 pt-3 space-y-3'}>
-        {/* Kültürel yerler: ayri Şehir seç ve Biletlerim dugmesi yok; yalnizca secili sehir yazar */}
+        {/* Kültürel yerler: Şehir seç (Etkinlikler ekranindaki ile ayni secim). Plan, etkinlik listesi ve kayitli kulturel mekanlar bu sehre gore */}
         {kultur && (
-          <div className={`text-[14px] font-semibold ${T_BASLIK}`} data-kultur-sehir>
-            Şehir: {seciliSehir}
-          </div>
+          <label className={`flex items-center gap-2 text-[13.5px] font-semibold ${T_BASLIK}`} data-kultur-sehir>
+            <span className="flex-shrink-0">Şehir seç</span>
+            <select
+              className="lz-input !min-h-[48px] flex-1 min-w-0"
+              value={seciliSehir}
+              onChange={(e) => {
+                etkinlikSehriYaz(e.target.value)
+                setSeciliSehir(e.target.value)
+              }}
+            >
+              {ILLER.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {/* SOHBET KUTUSU */}
         <div className="lz-card p-3 space-y-2" data-gezi-sohbet>
@@ -174,6 +189,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
               // Mekanlarım yalnizca kulturel mekanlarla acilsin (bir kez)
               try {
                 sessionStorage.setItem('lz-kulturel-ac', '1')
+                sessionStorage.setItem('lz-kulturel-sehir', sehrinIli(seciliSehir)) // liste secili sehrin mekanlariyla acilsin
               } catch {
                 /* yok */
               }
@@ -181,7 +197,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
             className="lz-btn-soft w-full !min-h-[48px] text-[14px]"
             data-kulturel-liste
           >
-            {kulturelKayitli.length ? `Kayıtlı kültürel mekanlarım · ${kulturelKayitli.length}` : 'Kayıtlı kültürel mekanlarım'}
+            {`Kayıtlı kültürel mekanlarım · ${sehrinIli(seciliSehir)}${sehirdeKulturel ? ` · ${sehirdeKulturel}` : ''}`}
           </Link>
         )}
         {/* PLAN KARTI: sohbetin disinda, kaybolmaz */}

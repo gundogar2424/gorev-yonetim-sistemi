@@ -47,7 +47,14 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const [aramaOdak, setAramaOdak] = useState(false)
   const [sadeceGidilmedi, setSadeceGidilmedi] = useState(false)
   const [sadeceYeni, setSadeceYeni] = useState(false)
-  const [sehirSec, setSehirSec] = useState('') // Sehir sec: '' = Tümü
+  const [sehirSec, setSehirSec] = useState(() => {
+    // Kültürel yerler'deki "Kayıtlı kültürel mekanlarım"dan gelindiyse orada secili sehir (bir kez); yoksa Tümü
+    try {
+      return sessionStorage.getItem('lz-kulturel-ac') === '1' ? sessionStorage.getItem('lz-kulturel-sehir') ?? '' : ''
+    } catch {
+      return ''
+    }
+  }) // Sehir sec: '' = Tümü
   const [, setYakinMod] = useState(false) // "Yakınımda ne var?" ile acildi: 1/3/10/30 km cipleri // son 7 gunde eklenenler, en yeni ustte
   // Mekan sayfasindaki etikete / yemege dokununca buraya ?etiket= / ?yemek= ile gelinir
   const [params] = useSearchParams()
@@ -62,6 +69,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   useEffect(() => {
     try {
       sessionStorage.removeItem('lz-kulturel-ac')
+      sessionStorage.removeItem('lz-kulturel-sehir')
     } catch {
       /* yok */
     }
@@ -249,6 +257,8 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             }}
           >
             <option value="">Tümü</option>
+            {/* Kültürel yerler'den gelen sehirde kayitli mekan yoksa da secim gorunsun */}
+            {sehirSec && !sehirler.some((x) => sehirAd(x) === sehirAd(sehirSec)) && <option value={sehirSec}>{sehirSec}</option>}
             {sehirler.map((x) => (
               <option key={x} value={x}>
                 {x}

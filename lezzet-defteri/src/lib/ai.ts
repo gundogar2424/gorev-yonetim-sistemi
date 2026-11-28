@@ -1903,12 +1903,16 @@ export async function aiPilavPisirici(r: {
 // Google aramasi gerektirir (yalnizca Gemini). Bulamazsa bos liste (uydurmaz).
 export async function aiSakaryaBuHafta(bas: string, son: string, sehir = 'Sakarya'): Promise<{ ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[]> {
   if (saglayici() !== 'gemini') throw new Error('Etkinlik araması Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
+  // İstanbul iki yaka olarak aranir: yalnizca secilen yakadaki ilceler
+  const il = sehir.startsWith('İstanbul') ? 'İstanbul' : sehir
+  const yaka = sehir.includes('Avrupa') ? 'Avrupa Yakası' : sehir.includes('Anadolu') ? 'Anadolu Yakası' : ''
+  const nerede = yaka ? `İstanbul’un ${yaka}’ndaki ilçelerinde (YALNIZCA bu yaka; diğer yakadaki etkinlikleri YAZMA)` : `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde`
   const v = await jsonCagri<{ etkinlikler: { ad: string; tur: string; tarih: string; saat: string; yer: string; fiyat: string; link: string; satis_yeri?: string; bilet_link?: string; satisYeri?: string; biletLink?: string; belediye?: boolean; adres?: string; aciklama?: string; sure?: string; seanslar?: string[] }[] }>(
     'Sen bir etkinlik takipçisisin. Google’da güncel bilgilerle araştır: ' +
-      `${sehir} ilinde (merkez ve ilçeleri) ve yakın çevresinde, ` +
+      `${nerede}, ` +
       'verilen tarih aralığında yapılacak etkinlikleri bul. Yalnızca şu 6 tür: Sinema (vizyondaki ve gösterimi olan filmler), Tiyatro, Konser, Festival, Sergi (müze, galeri ve kültür merkezlerindeki sergiler), Stand-up (stand-up ve tek kişilik komedi gösterileri; bunları Tiyatro diye yazma). ' +
       'KAYNAKLAR (hepsine BU TEK arama içinde bak): Google araması; bilet satış platformları; sinema için sinemalar.com ve beyazperde.com; ' +
-      `${sehir} Büyükşehir Belediyesi ve ilçe belediyelerinin kültür / etkinlik sayfaları. ` +
+      `${il} Büyükşehir Belediyesi ve ${yaka ? `${yaka}’ndaki ` : ''}ilçe belediyelerinin kültür / etkinlik sayfaları. ` +
       'Sinema seansları için sinemalar.com ve beyazperde.com’daki salon, film, tarih ve saat bilgisini kullan (biri yoksa diğerini kullan; ikisi de varsa seansları birleştir, aynı saati iki kez yazma). ' +
       'Sinemada her film + salon + gün için TEK kayıt yaz; seanslar: o günün seans saatleri (SS:DD listesi); saat: ilk seans. Seans saati bulamazsan seanslar boş, saat boş, UYDURMA. Sinema dışındakilerde seanslar boş liste. ' +
       'adres: mekanın açık adresi; aciklama: etkinliği anlatan tek kısa cümle; sure: süre (ör. "120 dk"). Üçünü de bulamazsan boş bırak, UYDURMA. Tarihi bulamazsan tarih boş kalsın, UYDURMA. ' +
