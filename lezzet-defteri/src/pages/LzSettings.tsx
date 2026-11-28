@@ -266,12 +266,12 @@ export default function LzSettings() {
           <button
             className="lz-btn-danger w-full text-sm"
             onClick={async () => {
-              if (!confirm('Tüm tarifler, sofralar, plan ve alışveriş listesi silinsin mi? Geri alınamaz.')) return
+              if (!confirm('Tarifler, sofralar, haftalık plan, alışveriş listesi ve diyet silinsin mi? Mekanların ve tarif sıran silinmeyecek. Geri alınamaz.')) return
               await Promise.all([lzDb.recipes.clear(), lzDb.sofralar.clear(), lzDb.plans.clear(), lzDb.shopping.clear(), lzDb.diyet.clear()])
-              setMesaj('Tüm veriler silindi.')
+              setMesaj('Tarif verileri silindi. Mekanların ve tarif sıran duruyor.')
             }}
           >
-            Tüm verileri sil
+            Tarif verilerini sil
           </button>
         </section>
 
