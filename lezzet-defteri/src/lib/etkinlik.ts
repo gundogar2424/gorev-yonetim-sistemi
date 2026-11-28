@@ -5,7 +5,7 @@ import { lzDb } from '../db'
 import type { LzBilet } from '../types'
 import { tutarOku } from './harcama'
 
-export const ETKINLIK_TURLERI = ['Sinema', 'Tiyatro', 'Konser', 'Festival', 'Sergi'] as const
+export const ETKINLIK_TURLERI = ['Sinema', 'Tiyatro', 'Konser', 'Festival', 'Sergi', 'Stand-up'] as const
 export type EtkinlikTur = (typeof ETKINLIK_TURLERI)[number]
 
 export interface Etkinlik {
