@@ -3,6 +3,7 @@ import { lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
 import { aiDikkatBul, type DikkatBilgi } from './ai'
 import { uzaktanFotoIndir } from './image'
+import { linktenTarif } from './importer'
 
 export const DIKKAT_CIPLER: ['' | 'kulturel' | 'urun' | 'fikir', string][] = [
   ['', 'Tümü'],
@@ -54,7 +55,8 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   durum('Araştırılıyor…')
   const b = (await aiDikkatBul(kaynak, neIcin.trim())) ?? ({} as DikkatBilgi)
   // Firma / yer bulunamazsa hata verilmez, kayit atilmaz: Fikir olarak kaydedilir (ad bulunamadiysa yer tutucu ad)
-  if (!b.ad?.trim()) b.ad = neIcin.trim() ? `Fikir: ${neIcin.trim()}` : 'İsimsiz fikir'
+  // Ad bulunamazsa bos kalir ("İsimsiz fikir" diye kilitlenmez); hesap adi ipucu olarak gosterilir, sen duzenlersin
+  b.ad = String(b.ad ?? '').trim()
   // Firma bulunamazsa ya da Türkiye adresi yoksa: Fikir (adres, semt, telefon, site aranmaz, uydurulmaz)
   const turkiyeAdresi = turkiyeMi(b.ulke) && !!(String(b.adres ?? '').trim() || String(b.sehir ?? '').trim())
   if (b.kategori !== 'fikir' && !turkiyeAdresi) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
@@ -66,20 +68,41 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
   const kategori: LzDikkat['kategori'] = secilenTur === 'fikir' ? 'fikir' : secilenTur === 'kulturel' ? 'kulturel' : 'urun'
   const fikir = kategori === 'fikir'
   // Ayni ad + sehir (baska linkten) de yeniden eklenmez
-  const ayni = (await lzDb.dikkat.toArray()).find(
+  const ayni = !b.ad.trim() ? undefined : (await lzDb.dikkat.toArray()).find(
     // Fikirde sehir yok: ayni ad yeterli
-    (x) => fikir ? x.kategori === 'fikir' && x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') : false
+    (x) => (fikir && !!b.ad.trim() ? x.kategori === 'fikir' && x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') : false)
   ) ?? (await lzDb.dikkat.toArray()).find((x) => x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') && x.sehir.toLocaleLowerCase('tr') === String(b.sehir ?? '').trim().toLocaleLowerCase('tr'))
   if (ayni) return { id: ayni.id!, yeni: false }
+  // KAPAK: diger kartlardaki gibi linkin kendi kapagi (oEmbed / og:image / Instagram), yoksa yapay zekanin buldugu gorsel
   let foto = ''
-  if (/^https:\/\//i.test(b.foto_url ?? '')) {
-    durum('Fotoğraf alınıyor…')
+  let hesapIpucu = ''
+  const link = kaynak.match(/https?:\/\/\S+/)?.[0]
+  if (link) {
+    durum('Kapak alınıyor…')
+    try {
+      const l = await linktenTarif(link)
+      hesapIpucu = (l.draft.author ?? '').trim()
+      let kapakUrl = l.draft.photo ?? ''
+      const kod = link.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([\w-]+)/)?.[1]
+      if (kod && (!kapakUrl || !hesapIpucu)) {
+        const { instagramVeri } = await import('./video')
+        const v = await instagramVeri(kod)
+        kapakUrl ||= v.kapak
+        hesapIpucu ||= v.yazar
+      }
+      if (/^https:\/\//i.test(kapakUrl)) foto = await uzaktanFotoIndir(kapakUrl)
+    } catch {
+      /* kapak alinamazsa yapay zekanin gorseli denenir */
+    }
+  }
+  if (!foto && /^https:\/\//i.test(b.foto_url ?? '')) {
     try {
       foto = await uzaktanFotoIndir(b.foto_url)
     } catch {
       foto = ''
     }
   }
+  if (!hesapIpucu) hesapIpucu = String(b.instagram || b.tiktok || b.youtube || '').replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '').replace(/^@/, '').trim()
   const tur = (['Üretici', 'Atölye', 'İthalatçı', 'Satıcı'] as const).find((x) => x === String(b.firma_turu ?? '').trim()) ?? ''
   const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, n)
   const kayit: LzDikkat = {
@@ -94,6 +117,7 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
         }
       : {}),
     neIcin: neIcin.trim().slice(0, 200),
+    ...(hesapIpucu ? { hesapIpucu } : {}),
     foto,
     kaynak,
     sehir: String(b.sehir ?? '').trim(),
@@ -147,3 +171,8 @@ export const GUVEN: [NonNullable<LzDikkat['guven']>, string][] = [
 ]
 export const alakaYazi = (x: Pick<LzDikkat, 'alaka'>) => ALAKA.find(([k]) => k === x.alaka)?.[1] ?? ''
 export const guvenYazi = (x: Pick<LzDikkat, 'guven'>) => GUVEN.find(([k]) => k === x.guven)?.[1] ?? ''
+
+// Kayit linki (video): kapaga dokununca disarida acilir
+export const dikkatLinki = (x: Pick<LzDikkat, 'kaynak'>) => x.kaynak.match(/https?:\/\/\S+/)?.[0] ?? ''
+// Gosterilen ad: bossa hesap ipucu (sen duzenleyene kadar)
+export const dikkatAdi = (x: Pick<LzDikkat, 'ad' | 'hesapIpucu'>) => x.ad || (x.hesapIpucu ? `Ad yok · @${x.hesapIpucu}` : 'Ad yok')

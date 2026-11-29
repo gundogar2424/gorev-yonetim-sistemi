@@ -252,6 +252,8 @@ export interface LzDikkat {
   alaka?: 'is' | 'alisveris' | 'kisisel' // İşimizle alakalı mı? Yalnizca kullanicinin dokunusuyla (undefined = belirtilmemiş)
   guven?: 'bilinmiyor' | 'guvenilir' | 'supheli' // Güven? Yalnizca kullanicinin dokunusuyla
   guvenNot?: string // Şüpheli - Kötü ise "Neden?"
+  hesapIpucu?: string // videoyu paylasan hesap (ad bulunamazsa ipucu olarak gosterilir)
+  elle?: boolean // kullanici duzenledi: tur, ad, ulke, kategori yapay zekaca tekrar uzerine yazilmaz
   neIcin: string // "Ne için dikkatini çekti?" (zorunlu degil)
   foto: string // data URL ya da ''
   kaynak: string // kaydedilen link ya da yazilan "ad + semt"

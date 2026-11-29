@@ -4,12 +4,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
 import { apiAnahtari, saglayici } from '../lib/ai'
-import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi } from '../lib/dikkat'
+import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi, dikkatAdi, dikkatLinki } from '../lib/dikkat'
 import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { merkezAl, useMerkez } from '../lib/merkez'
-import { Header, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
+import { Header, Icon, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
 
 // DIKKATIMI CEKEN YERLER: Mekanlarım'dan ayri liste; yeme-icme mekanlarina karismaz.
 // Ustte 3 cip: Tümü, Kültürel, Ürün / Mağaza. Liste yakindan uzaga siralanir ve etiketle suzulur.
@@ -48,11 +48,36 @@ function SecimEtiketi({ x }: { x: LzDikkat }) {
   )
 }
 // Detayda Genel bolumu satirlari + Düzenle (iki satir ve "Neden?")
+// KAPAK: diger kartlardaki gibi kapak fotografi, ortada 48 px yari saydam siyah oynat isareti.
+// Dokununca video disarida acilir. Kapak yoksa ayni boyda varsayilan kapak (bosluk kalmaz).
+function KapakOynat({ x, className }: { x: LzDikkat; className: string }) {
+  const link = dikkatLinki(x)
+  return (
+    <button
+      type="button"
+      className={`relative block w-full overflow-hidden ${className}`}
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (link) void disariAc(link)
+      }}
+      aria-label="Videoyu aç"
+      data-kapak-oynat
+    >
+      <Thumb src={x.foto} className="w-full h-full" />
+      {link && (
+        <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <span className="w-12 h-12 rounded-full bg-black/45 flex items-center justify-center text-white">
+            <Icon name="play" className="w-6 h-6" />
+          </span>
+        </span>
+      )}
+    </button>
+  )
+}
+
+// Genel bolumundeki iki satir + DUZENLE: her sey duzenlenir (sen kategorize edersin). Senin duzenlemen yapay zekaca uzerine yazilmaz.
 function SecimDetay({ x }: { x: LzDikkat }) {
-  const [ac, setAc] = useState(false)
-  const [alaka, setAlaka] = useState(x.alaka)
-  const [guven, setGuven] = useState(x.guven)
-  const [neden, setNeden] = useState(x.guvenNot ?? '')
   const satir = (ad: string, deger: string, kirmizi = false) => (
     <div className="flex items-start gap-2 text-[14px]">
       <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
@@ -64,20 +89,155 @@ function SecimDetay({ x }: { x: LzDikkat }) {
       {satir('İşimizle alakalı mı?', alakaYazi(x))}
       {satir('Güven?', x.guven ? guvenYazi(x) : '', x.guven === 'supheli')}
       {x.guven === 'supheli' && satir('Neden?', x.guvenNot ?? '')}
-      <button
-        className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]"
-        onClick={() => {
-          setAlaka(x.alaka)
-          setGuven(x.guven)
-          setNeden(x.guvenNot ?? '')
-          setAc(true)
-        }}
-        data-secim-duzenle
-      >
+      <TamDuzenle x={x} />
+    </>
+  )
+}
+
+const satirlar = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
+const virgul = (t: string) => [...new Set(t.split(',').map((x) => x.trim()).filter(Boolean))]
+const hesapYaz = (h?: LzHesap) => h?.link ?? ''
+function hesapOku(t: string, taban: string): LzHesap | undefined {
+  const v = t.trim()
+  if (!v) return undefined
+  if (/^https?:\/\//i.test(v)) return { ad: v.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop()!.replace(/^@/, ''), link: v }
+  const ad = v.replace(/^@/, '')
+  return { ad, link: taban + ad }
+}
+function TamDuzenle({ x }: { x: LzDikkat }) {
+  const [ac, setAc] = useState(false)
+  const [f, setF] = useState<Record<string, string>>({})
+  const [kategori, setKategori] = useState<LzDikkat['kategori']>(x.kategori)
+  const [isYerinde, setIsYerinde] = useState<'' | 'evet' | 'hayir'>('')
+  const [alaka, setAlaka] = useState(x.alaka)
+  const [guven, setGuven] = useState(x.guven)
+  const fikir = kategori === 'fikir'
+  const baslat = () => {
+    setF({
+      ad: x.ad,
+      ulke: x.ulke ?? '',
+      neIcin: x.neIcin,
+      adimlar: (x.adimlar ?? []).join('\n'),
+      malzemeler: (x.malzemeler ?? []).join('\n'),
+      urunler: x.urunler.join('\n'),
+      etiketler: x.etiketler.join(', '),
+      neden: x.guvenNot ?? '',
+      sehir: x.sehir,
+      ilce: x.ilce,
+      adres: x.adres,
+      instagram: hesapYaz(x.instagram),
+      tiktok: hesapYaz(x.tiktok),
+      youtube: hesapYaz(x.youtube),
+      facebook: hesapYaz(x.facebook),
+      web: x.web,
+      mail: x.mail,
+      telefon: x.telefon
+    })
+    setKategori(x.kategori)
+    setIsYerinde(x.isYerinde === undefined ? '' : x.isYerinde ? 'evet' : 'hayir')
+    setAlaka(x.alaka)
+    setGuven(x.guven)
+    setAc(true)
+  }
+  const kutu = (ad: string, k: string, cok = false, ipucu = '') => (
+    <label className={`block text-[13px] font-semibold ${T_BASLIK}`}>
+      {ad}
+      {cok ? (
+        <textarea className="lz-input mt-1 font-normal" rows={3} placeholder={ipucu} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-duzenle={k} />
+      ) : (
+        <input className="lz-input mt-1 font-normal" placeholder={ipucu} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} data-duzenle={k} />
+      )}
+    </label>
+  )
+  const kaydet = async () => {
+    const ortak: Partial<LzDikkat> = {
+      ad: (f.ad ?? '').trim(),
+      kategori,
+      ulke: (f.ulke ?? '').trim(),
+      neIcin: (f.neIcin ?? '').trim().slice(0, 200),
+      etiketler: virgul(f.etiketler ?? '').slice(0, 10),
+      alaka,
+      guven,
+      guvenNot: guven === 'supheli' ? (f.neden ?? '').trim().slice(0, 300) : '',
+      elle: true // senin secimin gecerli kalir; yapay zeka tekrar uzerine yazmaz
+    }
+    const ozel: Partial<LzDikkat> = fikir
+      ? { adimlar: satirlar(f.adimlar ?? ''), malzemeler: satirlar(f.malzemeler ?? ''), isYerinde: isYerinde === '' ? undefined : isYerinde === 'evet' }
+      : {
+          urunler: satirlar(f.urunler ?? ''),
+          sehir: (f.sehir ?? '').trim(),
+          ilce: (f.ilce ?? '').trim(),
+          adres: (f.adres ?? '').trim(),
+          instagram: hesapOku(f.instagram ?? '', 'https://www.instagram.com/'),
+          tiktok: hesapOku(f.tiktok ?? '', 'https://www.tiktok.com/@'),
+          youtube: hesapOku(f.youtube ?? '', 'https://www.youtube.com/@'),
+          facebook: hesapOku(f.facebook ?? '', 'https://www.facebook.com/'),
+          web: (f.web ?? '').trim() && !/^https?:\/\//i.test(f.web.trim()) ? `https://${f.web.trim()}` : (f.web ?? '').trim(),
+          mail: (f.mail ?? '').trim(),
+          telefon: (f.telefon ?? '').trim()
+        }
+    await lzDb.dikkat.update(x.id!, { ...ortak, ...ozel })
+    setAc(false)
+  }
+  const turCip = (k: LzDikkat['kategori'], ad: string) => (
+    <button key={k} className={`lz-chip !min-h-[48px] justify-center !px-1 text-[12.5px] !whitespace-normal leading-tight ${kategori === k ? 'lz-chip-on' : ''}`} onClick={() => setKategori(k)}>
+      {ad}
+    </button>
+  )
+  return (
+    <>
+      <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" onClick={baslat} data-secim-duzenle>
         Düzenle
       </button>
       <Sheet open={ac} onClose={() => setAc(false)} title="Düzenle">
-        <div className="space-y-3">
+        <div className="space-y-3" data-tam-duzenle>
+          {kutu(fikir ? 'Fikir adı' : 'Firma adı', 'ad', false, x.hesapIpucu ? `İpucu: @${x.hesapIpucu}` : 'Adını yaz')}
+          <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Tür</div>
+          <div className="grid grid-cols-3 gap-1.5" data-duzenle-tur>
+            {turCip('kulturel', 'Kültürel')}
+            {turCip('urun', 'Ürün / Mağaza')}
+            {turCip('fikir', 'Fikir')}
+          </div>
+          {kutu('Ülke', 'ulke', false, 'örnek: Türkiye, Hindistan')}
+          {fikir && (
+            <>
+              <div className={`text-[13px] font-semibold ${T_BASLIK}`}>İş yerinde yapılabilir</div>
+              <div className="grid grid-cols-3 gap-1.5" data-duzenle-isyeri>
+                {(
+                  [
+                    ['evet', 'Evet'],
+                    ['hayir', 'Hayır'],
+                    ['', 'Belirtilmemiş']
+                  ] as const
+                ).map(([k, ad]) => (
+                  <button key={ad} className={`lz-chip !min-h-[48px] justify-center !px-1 text-[12.5px] !whitespace-normal leading-tight ${isYerinde === k ? 'lz-chip-on' : ''}`} onClick={() => setIsYerinde(k)}>
+                    {ad}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {kutu('Ne için', 'neIcin')}
+          {fikir ? (
+            <>
+              {kutu('Nasıl yapılıyor (her satıra bir adım)', 'adimlar', true)}
+              {kutu('Malzeme (her satıra bir malzeme)', 'malzemeler', true)}
+            </>
+          ) : (
+            <>
+              {kutu('Şehir', 'sehir')}
+              {kutu('İlçe', 'ilce')}
+              {kutu('Adres', 'adres')}
+              {kutu('Instagram', 'instagram', false, 'hesap adı ya da link')}
+              {kutu('TikTok', 'tiktok', false, 'hesap adı ya da link')}
+              {kutu('YouTube', 'youtube', false, 'hesap adı ya da link')}
+              {kutu('Facebook', 'facebook', false, 'hesap adı ya da link')}
+              {kutu('Web sitesi', 'web')}
+              {kutu('Mail adresi', 'mail')}
+              {kutu('Telefon / WhatsApp', 'telefon')}
+              {kutu('Ürünler (her satıra bir ürün)', 'urunler', true)}
+            </>
+          )}
           <SecimSatirlari
             alaka={alaka}
             guven={guven}
@@ -86,24 +246,13 @@ function SecimDetay({ x }: { x: LzDikkat }) {
               setGuven(g)
             }}
           />
-          {guven === 'supheli' && (
-            <label className={`block text-[13px] font-semibold ${T_BASLIK}`}>
-              Neden?
-              <textarea className="lz-input mt-1 font-normal" rows={2} value={neden} onChange={(e) => setNeden(e.target.value)} data-secim-neden />
-            </label>
-          )}
+          {guven === 'supheli' && kutu('Neden?', 'neden', true)}
+          {kutu('Etiketler (virgülle ayır, en fazla 10)', 'etiketler')}
           <div className="grid grid-cols-2 gap-2">
             <button className="lz-btn-soft !min-h-[48px]" onClick={() => setAc(false)}>
               Vazgeç
             </button>
-            <button
-              className="lz-btn-primary !min-h-[48px]"
-              onClick={async () => {
-                await lzDb.dikkat.update(x.id!, { alaka, guven, guvenNot: guven === 'supheli' ? neden.trim().slice(0, 300) : '' })
-                setAc(false)
-              }}
-              data-secim-kaydet
-            >
+            <button className="lz-btn-primary !min-h-[48px]" onClick={() => void kaydet()} data-secim-kaydet>
               Kaydet
             </button>
           </div>
@@ -248,8 +397,8 @@ export default function Dikkat() {
         <div className="grid grid-cols-2 gap-3">
           {gorunen.map((x) => (
             <Link key={x.id} to={`/dikkat/${x.id}`} className="lz-card p-2.5 flex flex-col gap-1.5 min-w-0" data-dikkat-kart>
-              <Thumb src={x.foto} className="w-full aspect-[4/3] rounded-[10px]" />
-              <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{x.ad}</div>
+              <KapakOynat x={x} className="aspect-[4/3] rounded-[10px]" />
+              <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${x.ad ? T_BASLIK : T_SOLUK}`}>{dikkatAdi(x)}</div>
               {x.kategori === 'fikir' ? (
                 <div className={`text-[12px] ${T_SOLUK}`}>
                   Fikir · {x.ulke || YOK}
@@ -343,9 +492,9 @@ export function DikkatDetay() {
       <div className="px-4 pt-3 space-y-3">
         {/* 1) GENEL */}
         <section className="lz-card p-4 space-y-2.5" data-bolum="genel">
+          <KapakOynat x={x} className="aspect-[16/10] rounded-[10px]" />
           <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Genel</h2>
-          <div className={`lz-baslik font-semibold text-[19px] leading-snug ${T_BASLIK}`}>{x.ad}</div>
-          {x.foto && <img src={x.foto} alt={x.ad} className="w-full max-h-56 object-cover rounded-[10px]" />}
+          <div className={`lz-baslik font-semibold text-[19px] leading-snug ${x.ad ? T_BASLIK : T_SOLUK}`}>{dikkatAdi(x)}</div>
           <Satir ad="Şehir" deger={[x.ilce, x.sehir].filter(Boolean).join(', ')} />
           <Satir ad="Mesafe" deger={uzak === YOK ? '' : uzak} />
           <div className="flex items-start gap-2 text-[14px]">
@@ -441,7 +590,6 @@ export function DikkatDetay() {
 function FikirDetay({ x }: { x: LzDikkat }) {
   const navigate = useNavigate()
   const [silSor, setSilSor] = useState(false)
-  const link = x.kaynak.match(/https?:\/\/\S+/)?.[0]
   const Satir = ({ ad, deger }: { ad: string; deger: string }) => (
     <div className="flex items-start gap-2 text-[14px]">
       <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
@@ -453,19 +601,9 @@ function FikirDetay({ x }: { x: LzDikkat }) {
       <Header title="Fikir Detayı" subtitle="Fikir" back />
       <div className="px-4 pt-3 space-y-3">
         <section className="lz-card p-4 space-y-2.5" data-bolum="genel">
+          <KapakOynat x={x} className="aspect-[16/10] rounded-[10px]" />
           <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Genel</h2>
-          <div className={`lz-baslik font-semibold text-[19px] leading-snug ${T_BASLIK}`}>{x.ad}</div>
-          {x.foto && <img src={x.foto} alt={x.ad} className="w-full max-h-56 object-cover rounded-[10px]" />}
-          <div className="flex items-start gap-2 text-[14px]">
-            <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>Video / foto</b>
-            {link ? (
-              <button className="flex-1 min-w-0 text-left text-lz-600 font-semibold underline min-h-[48px] -my-3" onClick={() => void disariAc(link)}>
-                Linki aç ↗
-              </button>
-            ) : (
-              <span className={`flex-1 ${T_SOLUK}`}>{YOK}</span>
-            )}
-          </div>
+          <div className={`lz-baslik font-semibold text-[19px] leading-snug ${x.ad ? T_BASLIK : T_SOLUK}`}>{dikkatAdi(x)}</div>
           <Satir ad="Ülke" deger={x.ulke ?? ''} />
           {yurtDisi(x) && <div className="text-[13.5px] font-semibold text-lz-600" data-yurtdisi>Yurt dışı fikir</div>}
           <Satir ad="İş yerinde yapılabilir" deger={x.isYerinde === undefined ? '' : x.isYerinde ? 'Evet' : 'Hayır'} />
