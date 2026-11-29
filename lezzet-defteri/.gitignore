@@ -2,3 +2,4 @@ node_modules
 dist
 android
 tsconfig.tsbuildinfo
+public/sabit-yerler.json

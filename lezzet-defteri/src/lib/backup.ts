@@ -1,7 +1,7 @@
 // Lezzet Defteri yedegi: tarifler, sofralar, haftalik plan ve alisveris listesi
 // tek JSON dosyasina indirilir; istenince geri yuklenir. API anahtari YAZILMAZ.
 import { lzDb } from '../db'
-import type { LzBilet, LzDikkat, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
+import type { LzBilet, LzDikkat, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
 
 interface LzBackup {
   app: 'lezzet-defteri'
@@ -14,6 +14,7 @@ interface LzBackup {
   diyet?: LzDiyet[]
   mekanlar?: LzMekan[]
   biletler?: LzBilet[]
+  sabitIsaret?: LzSabitIsaret[] // sabit kulturel yer isaretleri (veritabaninin kendisi girmez)
   dikkat?: LzDikkat[] // Dikkatimi Çeken Yerler: Firma Detayı bilgileri, iletisim ve etiketlerle
   ayarlar?: Record<string, string> // takip edilen influencer'lar, fotograflari, kendi etiketlerim, profil… (API anahtari YOK)
 }
@@ -67,6 +68,7 @@ export async function downloadBackup(): Promise<void> {
     mekanlar: await lzDb.mekanlar.toArray(),
     biletler: await lzDb.biletler.toArray(),
     dikkat: await lzDb.dikkat.toArray(),
+    sabitIsaret: await lzDb.sabitIsaret.toArray(),
     ayarlar: ayarlariOku()
   }
   const metin = JSON.stringify(data)
@@ -109,7 +111,11 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   let eklendi = 0
   let atlandi = 0
   let mekan = 0
-  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat], async () => {
+  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret], async () => {
+    // Sabit yer isaretleri: telefonda olan kalir, olmayan eklenir
+    for (const x of data.sabitIsaret ?? []) {
+      if (x?.id && !(await lzDb.sabitIsaret.get(x.id))) await lzDb.sabitIsaret.put(x)
+    }
     // Dikkatimi Çeken Yerler: ayni kaynak (link) ya da ayni ad + sehir atlanir
     const mevcutDikkat = await lzDb.dikkat.toArray()
     for (const x of data.dikkat ?? []) {
@@ -238,6 +244,7 @@ export async function otomatikYedek(zorla = false): Promise<string> {
     mekanlar,
     biletler: await lzDb.biletler.toArray(),
     dikkat: await lzDb.dikkat.toArray(),
+    sabitIsaret: await lzDb.sabitIsaret.toArray(),
     ayarlar: ayarlariOku()
   }
   const d = new Date()

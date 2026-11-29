@@ -40,6 +40,10 @@ jobs:
           npm ci --ignore-scripts
           npm rebuild sharp
 
+      - name: Sabit kültürel yerler verisi (Wikidata, bir kez gömülür)
+        # Ag ya da sorgu sorunu derlemeyi durdurmaz: veri alinamazsa bos liste gomulur
+        run: python3 scripts/sabit_yerler.py public/sabit-yerler.json || echo '{"yerler":[]}' > public/sabit-yerler.json
+
       - name: Web derlemesi
         run: npm run build
         env:

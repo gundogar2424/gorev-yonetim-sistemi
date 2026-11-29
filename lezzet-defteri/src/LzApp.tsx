@@ -32,6 +32,7 @@ import CevreHype from './pages/CevreHype'
 import SakaryaBuHafta from './pages/SakaryaBuHafta'
 import GezimiPlanla from './pages/GezimiPlanla'
 import Dikkat, { DikkatDetay } from './pages/Dikkat'
+import SabitDetay from './pages/SabitDetay'
 import { hatirlatSenkron } from './lib/etkinlik'
 import HypeTarifler from './pages/HypeTarifler'
 import Takip from './pages/Takip'
@@ -156,6 +157,7 @@ export default function LzApp() {
           <Route path="/gezimi-planla" element={<GezimiPlanla />} />
           <Route path="/dikkat" element={<Dikkat />} />
           <Route path="/dikkat/:id" element={<DikkatDetay />} />
+          <Route path="/sabit/:id" element={<SabitDetay />} />
           <Route path="/kulturel-yerler" element={<Navigate to="/?sekme=kultur" replace />} />
           <Route path="/hype" element={<HypeTarifler />} />
           <Route path="/takip" element={<Takip />} />

@@ -278,3 +278,12 @@ export interface LzDikkat {
   etiketler: string[] // en fazla 10; firmanin kendi urunlerinden
   createdAt: number
 }
+
+// Sabit kulturel yer isaretleri (sabit veritabani yedege girmez; yalnizca bunlar)
+export interface LzSabitIsaret {
+  id: string // sabit yerin kimligi
+  istek?: boolean // Gitmek istiyorum
+  gittim?: boolean
+  gittimTarih?: string // YYYY-AA-GG
+  not?: string
+}

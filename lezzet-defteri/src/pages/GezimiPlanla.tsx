@@ -32,6 +32,7 @@ import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
 import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, isimAra, metindeIsim, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
+import { SabitYerListesi } from '../components/SabitYerler'
 import { BiletFormu, EtkinlikListesi, etkinliktenForm, type BiletForm } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
@@ -45,6 +46,22 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
   const navigate = useNavigate()
   // Kültürel yerler: yer yazilmadiysa Etkinlikler icin Şehir seç'te secili sehir esas alinir (GPS kullanilmaz)
   const [seciliSehir, setSeciliSehir] = useState(etkinlikSehri)
+  // Etkinlikler | Sabit Yerler alt sekmesi: varsayilan Etkinlikler; detaydan geri donulunce secim korunur (oturum boyunca)
+  const [altSekme, setAltSekme] = useState<'etkinlik' | 'sabit'>(() => {
+    try {
+      return sessionStorage.getItem('lz-kultur-alt') === 'sabit' ? 'sabit' : 'etkinlik'
+    } catch {
+      return 'etkinlik'
+    }
+  })
+  const altSekmeSec = (t: 'etkinlik' | 'sabit') => {
+    setAltSekme(t)
+    try {
+      sessionStorage.setItem('lz-kultur-alt', t)
+    } catch {
+      /* yok */
+    }
+  }
   const sehirAyni = (x: string) => x.trim().toLocaleLowerCase('tr') === sehrinIli(seciliSehir).toLocaleLowerCase('tr')
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const kulturelKayitli = kultur ? mekanlar.filter((m) => kulturelMi(m)) : []
@@ -437,8 +454,31 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
         {/* Planin altinda: secili sehrin tarih sirasina gore etkinlik listesi (Bu Hafta ile ayni 30 gunluk arama, ayni kartlar) */}
         {kultur && (
           <div className="space-y-3 pt-1" data-kultur-etkinlikler>
-            <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{seciliSehir} etkinlikleri</div>
-            <EtkinlikListesi sehir={seciliSehir} gun={30} biletlerimAc={() => navigate('/sakarya-bu-hafta?sekme=bilet')} />
+            {/* Iki sekme: Etkinlikler | Sabit Yerler (varsayilan Etkinlikler). Ikisi de ustteki Şehir seç'i kullanir */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#EFE7D8] dark:bg-[#2C261F]" role="tablist" data-kultur-sekme>
+              {(['etkinlik', 'sabit'] as const).map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={altSekme === t}
+                  className={`min-h-[44px] rounded-xl text-[14px] font-semibold ${altSekme === t ? 'bg-white dark:bg-[#16130F] shadow-sm ' + T_BASLIK : T_SOLUK}`}
+                  onClick={() => altSekmeSec(t)}
+                >
+                  {t === 'etkinlik' ? 'Etkinlikler' : 'Sabit Yerler'}
+                </button>
+              ))}
+            </div>
+            {altSekme === 'etkinlik' ? (
+              <>
+                <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{seciliSehir} etkinlikleri</div>
+                <EtkinlikListesi sehir={seciliSehir} gun={30} biletlerimAc={() => navigate('/sakarya-bu-hafta?sekme=bilet')} />
+              </>
+            ) : (
+              <>
+                <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{seciliSehir} sabit yerleri</div>
+                <SabitYerListesi sehir={seciliSehir} />
+              </>
+            )}
           </div>
         )}
       </div>
