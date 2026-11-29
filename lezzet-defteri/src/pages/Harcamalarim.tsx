@@ -6,6 +6,7 @@ import type { LzBilet, LzMekan } from '../types'
 import { etkinlikOdemeleri } from '../lib/etkinlik'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK } from '../components/ui'
 import { bugunAyYil, odemeler, tlYaz } from '../lib/harcama'
+import { useSabitYerler } from '../lib/sabit'
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 
@@ -15,18 +16,26 @@ export default function Harcamalarim() {
   const liste = odemeler(mekanlar)
   // Etkinlik harcamalari (Biletlerim: bilet + yol + yemek) toplamlara eklenir
   const biletler = useLiveQuery(() => lzDb.biletler.toArray(), [], [] as LzBilet[]) ?? []
+  // Sabit kulturel yerler: Gittim formunda harcama yazildiysa (yazilmazsa harcama yok)
+  const sabitIsaret = useLiveQuery(() => lzDb.sabitIsaret.toArray(), [], []) ?? []
+  const sabitAd = useSabitYerler() ?? []
+  const sab = sabitIsaret
+    .flatMap((x) => (x.ziyaretler ?? []).filter((z) => z.tutar).map((z) => ({ tarih: z.tarih, tutar: z.tutar!, ad: sabitAd.find((y) => y.id === x.id)?.ad ?? 'Sabit yer', id: x.id })))
+    .sort((a, b) => b.tarih.localeCompare(a.tarih))
   const etk = etkinlikOdemeleri(biletler)
+  const tumEk = [...etk, ...sab]
   const { ay, yil } = bugunAyYil()
-  const yillar = Array.from(new Set([yil, ...liste.map((o) => o.tarih.slice(0, 4)), ...etk.map((o) => o.tarih.slice(0, 4))])).sort().reverse()
+  const yillar = Array.from(new Set([yil, ...liste.map((o) => o.tarih.slice(0, 4)), ...tumEk.map((o) => o.tarih.slice(0, 4))])).sort().reverse()
   const [secYil, setSecYil] = useState(yil)
-  const top = (f: (t: string) => boolean) => [...liste, ...etk].filter((o) => f(o.tarih)).reduce((t, o) => t + o.tutar, 0)
+  const top = (f: (t: string) => boolean) => [...liste, ...tumEk].filter((o) => f(o.tarih)).reduce((t, o) => t + o.tutar, 0)
   const buAy = top((t) => t.startsWith(ay))
   const buYil = top((t) => t.startsWith(yil))
   const yilListe = liste.filter((o) => o.tarih.startsWith(secYil))
   const yilEtk = etk.filter((o) => o.tarih.startsWith(secYil))
+  const yilSab = sab.filter((o) => o.tarih.startsWith(secYil))
   const aylik = AYLAR.map((ad, i) => {
     const k = `${secYil}-${String(i + 1).padStart(2, '0')}`
-    const l = [...yilListe, ...yilEtk].filter((o) => o.tarih.startsWith(k))
+    const l = [...yilListe, ...yilEtk, ...yilSab].filter((o) => o.tarih.startsWith(k))
     return { ad, toplam: l.reduce((t, o) => t + o.tutar, 0), adet: l.length }
   })
   const enCok = Math.max(1, ...aylik.map((a) => a.toplam))
@@ -56,13 +65,13 @@ export default function Harcamalarim() {
             </div>
           ))}
         </div>
-        {!liste.length && !etk.length && (
+        {!liste.length && !tumEk.length && (
           <div className={`lz-card p-5 text-[13.5px] ${T_GOVDE}`}>
             Henüz tutar yok. Bir mekana gidince mekan sayfasında <b>Buraya gittim</b> formuna “Hesabı ben ödediysem” tutarını yaz; burada aylık ve
             yıllık toplanır.
           </div>
         )}
-        {(liste.length > 0 || etk.length > 0) && (
+        {(liste.length > 0 || tumEk.length > 0) && (
           <>
             <div className="lz-card p-4 space-y-2.5">
               <div className="flex items-center gap-2">
@@ -76,8 +85,9 @@ export default function Harcamalarim() {
                 </div>
               </div>
               <div className={`text-[13px] ${T_SOLUK}`}>
-                {secYil} toplamı: <b className={T_BASLIK}>{tlYaz([...yilListe, ...yilEtk].reduce((t, o) => t + o.tutar, 0))}</b> · {yilListe.length} ziyaret
+                {secYil} toplamı: <b className={T_BASLIK}>{tlYaz([...yilListe, ...yilEtk, ...yilSab].reduce((t, o) => t + o.tutar, 0))}</b> · {yilListe.length} ziyaret
                 {yilEtk.length > 0 ? ` · ${yilEtk.length} etkinlik` : ''}
+                {yilSab.length > 0 ? ` · ${yilSab.length} sabit yer` : ''}
               </div>
               <div className="space-y-1.5">
                 {aylik.map((a) => (
@@ -107,6 +117,18 @@ export default function Harcamalarim() {
                 <div className={`font-semibold mb-1 ${T_BASLIK}`}>{secYil} · etkinlikler (bilet + yol + yemek)</div>
                 {yilEtk.map((o, i) => (
                   <Link key={i} to="/sakarya-bu-hafta?sekme=bilet" className="flex items-center gap-2 py-1.5 text-[14px]">
+                    <span className={`w-20 flex-shrink-0 text-[12.5px] ${T_SOLUK}`}>{o.tarih.split('-').reverse().join('.')}</span>
+                    <span className={`flex-1 min-w-0 truncate ${T_GOVDE}`}>{o.ad}</span>
+                    <span className={`font-semibold tabular-nums ${T_BASLIK}`}>{tlYaz(o.tutar)}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {yilSab.length > 0 && (
+              <div className="lz-card p-4 space-y-1" data-sabit-harcama>
+                <div className={`font-semibold mb-1 ${T_BASLIK}`}>{secYil} · sabit kültürel yerler</div>
+                {yilSab.map((o, i) => (
+                  <Link key={i} to={`/sabit/${o.id}`} className="flex items-center gap-2 py-1.5 text-[14px]">
                     <span className={`w-20 flex-shrink-0 text-[12.5px] ${T_SOLUK}`}>{o.tarih.split('-').reverse().join('.')}</span>
                     <span className={`flex-1 min-w-0 truncate ${T_GOVDE}`}>{o.ad}</span>
                     <span className={`font-semibold tabular-nums ${T_BASLIK}`}>{tlYaz(o.tutar)}</span>

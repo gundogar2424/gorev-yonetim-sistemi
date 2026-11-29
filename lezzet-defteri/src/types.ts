@@ -284,6 +284,8 @@ export interface LzSabitIsaret {
   id: string // sabit yerin kimligi
   istek?: boolean // Gitmek istiyorum
   gittim?: boolean
-  gittimTarih?: string // YYYY-AA-GG
-  not?: string
+  gittimTarih?: string // YYYY-AA-GG (son ziyaret)
+  not?: string // Bu yer hakkında notum
+  favori?: boolean
+  ziyaretler?: { tarih: string; not?: string; foto?: string; tutar?: number }[] // Gittim: tarih + not + fotograf (+ yazilirsa harcama)
 }

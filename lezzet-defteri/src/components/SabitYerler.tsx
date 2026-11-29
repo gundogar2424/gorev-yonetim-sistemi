@@ -3,17 +3,38 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
+import type { LzSabitIsaret } from '../types'
+import { esles } from '../lib/arama'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { useMerkez } from '../lib/merkez'
-import { SABIT_CIPLER, YOK, acikMi, durumYazi, useKapak, useSabitYerler, type SabitCip, type SabitYer } from '../lib/sabit'
-import { T_BASLIK, T_GOVDE, T_SOLUK, Thumb } from './ui'
+import { SABIT_CIPLER, YOK, acikMi, durumYazi, ucretTuru, useKapak, useSabitYerler, type SabitCip, type SabitYer } from '../lib/sabit'
+import { T_BASLIK, T_GOVDE, T_SOLUK } from './ui'
 
-const kucuk = (s: string) => s.toLocaleLowerCase('tr')
+// Varsayilan kulturel kapak: fotograf yoksa ya da yuklenemezse ayni boyda, bosluk kalmaz
+export function KulturelKapak({ className }: { className: string }) {
+  return (
+    <div
+      className={`${className} bg-gradient-to-br from-[#F3EADB] to-[#E4D6BD] dark:from-[#2C261F] dark:to-[#3A3228] flex items-center justify-center flex-shrink-0 text-[#8A7654] dark:text-[#B3A998]`}
+      data-kulturel-kapak
+    >
+      <svg viewBox="0 0 48 48" className="w-1/4 h-1/2 max-w-[56px] max-h-[56px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M6 18 24 8l18 10H6Z" />
+        <path d="M10 22v14M19 22v14M29 22v14M38 22v14" />
+        <path d="M6 40h36" />
+      </svg>
+    </div>
+  )
+}
 
+export function SabitFoto({ url, className }: { url?: string; className: string }) {
+  // Ilk acilista indirilir ve onbellege alinir; internet yoksa onbellekten, o da yoksa varsayilan kulturel kapak
+  const src = useKapak(url)
+  const [hata, setHata] = useState('')
+  if (!src || hata === src) return <KulturelKapak className={className} />
+  return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setHata(src)} className={`${className} object-cover flex-shrink-0`} />
+}
 export function SabitKapak({ y, className }: { y: SabitYer; className: string }) {
-  // Ilk acilista indirilir ve onbellege alinir; internet yoksa onbellekten, o da yoksa ayni boyutta varsayilan kapak
-  const src = useKapak(y.foto)
-  return <Thumb src={src} className={className} />
+  return <SabitFoto url={y.foto} className={className} />
 }
 
 export const DURUM_RENK = {
@@ -22,6 +43,41 @@ export const DURUM_RENK = {
   sari: 'text-amber-700 dark:text-amber-300',
   soluk: T_SOLUK
 }
+const ROZET_RENK = { yesil: 'bg-emerald-700 text-white', kirmizi: 'bg-red-700 text-white', sari: 'bg-amber-300 text-[#3A2A00]', soluk: '' }
+
+// Kapak ustundeki rozetler: tur, MüzeKart, Şu An Açık / Kapalı / Bugün Kapalı ya da sari Kapalı / Restorasyonda
+export function KapakRozetleri({ y, buyuk = false }: { y: SabitYer; buyuk?: boolean }) {
+  const d = durumYazi(y)
+  const r = `font-bold rounded-md ${buyuk ? 'text-[12px] px-2 py-0.5' : 'text-[11px] px-1.5 py-0.5'}`
+  return (
+    <>
+      <span className={`absolute left-1.5 top-1.5 bg-black/60 text-white ${r}`}>{y.tur}</span>
+      {y.mk && <span className={`absolute right-1.5 top-1.5 bg-lz-600 text-white ${r}`}>MüzeKart</span>}
+      {d.renk !== 'soluk' && (
+        <span className={`absolute left-1.5 bottom-1.5 ${ROZET_RENK[d.renk]} ${r}`} data-durum-rozet>
+          {d.yazi}
+        </span>
+      )}
+    </>
+  )
+}
+
+export function SabitKart({ y, km, isr }: { y: SabitYer; km?: number; isr?: LzSabitIsaret }) {
+  return (
+    <Link to={`/sabit/${y.id}`} className="lz-card p-2.5 flex flex-col gap-1.5 min-w-0" data-sabit-kart>
+      <div className="relative">
+        <SabitKapak y={y} className="w-full aspect-[16/9] rounded-[10px]" />
+        <KapakRozetleri y={y} />
+      </div>
+      <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{y.ad}</div>
+      <div className={`text-[12px] ${T_SOLUK}`}>{[y.tur, y.ilce || YOK].join(' · ')}</div>
+      <div className={`text-[12px] font-semibold ${T_GOVDE}`}>{[km !== undefined ? mesafeYaz(km) : 'Mesafe: Belirtilmemiş', ucretTuru(y)].join(' · ')}</div>
+      {(isr?.gittim || isr?.istek || isr?.favori) && (
+        <div className="text-[12px] font-semibold text-lz-600">{[isr.favori && '★ Favori', isr.gittim ? 'Gittim' : isr.istek && 'Gitmek istiyorum'].filter(Boolean).join(' · ')}</div>
+      )}
+    </Link>
+  )
+}
 
 export function SabitYerListesi({ sehir }: { sehir: string }) {
   const hepsi = useSabitYerler()
@@ -29,21 +85,25 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
   const isaretler = useLiveQuery(() => lzDb.sabitIsaret.toArray(), [], []) ?? []
   const [cip, setCip] = useState<SabitCip>('Tümü')
   const [ara, setAra] = useState('')
+  const [sira, setSira] = useState<'yakin' | 'ad'>('yakin')
   const km = (y: SabitYer) => (mz.konum ? mesafeKm(mz.konum, { lat: y.lat, lon: y.lon }) : undefined)
   const sehirdeki = useMemo(() => (hepsi ?? []).filter((y) => y.sehir === sehir || y.il === sehir), [hepsi, sehir])
+  const isr = (id: string) => isaretler.find((x) => x.id === id)
   const an = new Date()
-  const q = kucuk(ara.trim())
   const gorunen = sehirdeki
     .filter((y) => {
       if (cip === 'Tümü') return true
       if (cip === 'MüzeKart Geçerli') return y.mk === true
-      if (cip === 'Ücretsiz') return !!y.ucret && kucuk(y.ucret).includes('ücretsiz')
+      if (cip === 'Ücretsiz') return ucretTuru(y) === 'Ücretsiz'
       if (cip === 'Şu An Açık') return acikMi(y, an) === true
+      if (cip === 'Gitmek İstediklerim') return !!isr(y.id)?.istek
+      if (cip === 'Gittiklerim') return !!isr(y.id)?.gittim
       if (cip === 'Ören Yeri') return y.tur === 'Ören Yeri' || y.tur === 'Antik Kent'
       return y.tur === cip
     })
-    .filter((y) => !q || [y.ad, y.ilce ?? '', y.tur].some((x) => kucuk(x).includes(q)))
-    .sort((a, b) => (km(a) ?? 1e9) - (km(b) ?? 1e9) || a.ad.localeCompare(b.ad, 'tr'))
+    // Yazim hatasini affeden arama: ad, ilce, tur
+    .filter((y) => !ara.trim() || esles(ara, `${y.ad} ${y.ilce ?? ''} ${y.tur}`))
+    .sort((a, b) => (sira === 'yakin' ? (km(a) ?? 1e9) - (km(b) ?? 1e9) : 0) || a.ad.localeCompare(b.ad, 'tr'))
 
   return (
     <div className="space-y-3" data-sabit-liste>
@@ -55,37 +115,30 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
         ))}
       </div>
       <input className="lz-input w-full" placeholder="Ara: ad, ilçe, tür" value={ara} onChange={(e) => setAra(e.target.value)} data-sabit-ara />
+      <div className="grid grid-cols-2 gap-1.5" data-sabit-sira>
+        {(
+          [
+            ['yakin', 'Yakından Uzağa'],
+            ['ad', 'Ada Göre']
+          ] as const
+        ).map(([k, ad]) => (
+          <button key={k} className={`lz-chip !min-h-[48px] text-[13px] justify-center ${sira === k ? 'lz-chip-on' : ''}`} onClick={() => setSira(k)}>
+            {ad}
+          </button>
+        ))}
+      </div>
       {hepsi === null && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>Yükleniyor…</div>}
       {hepsi !== null && !sehirdeki.length && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>{sehir} için kayıtlı sabit yer yok.</div>}
       {sehirdeki.length > 0 && !gorunen.length && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>Bu seçime uyan yer yok.</div>}
       {gorunen.length > 0 && (
         <p className={`text-[12px] ${T_SOLUK}`}>
-          {gorunen.length} yer · {mz.konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}
+          {gorunen.length} yer · {sira === 'ad' ? 'Ada göre sıralı' : mz.konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">
-        {gorunen.slice(0, 200).map((y) => {
-          const d = durumYazi(y, an)
-          const k = km(y)
-          const isr = isaretler.find((x) => x.id === y.id)
-          return (
-            <Link key={y.id} to={`/sabit/${y.id}`} className="lz-card p-2.5 flex flex-col gap-1.5 min-w-0" data-sabit-kart>
-              <div className="relative">
-                <SabitKapak y={y} className="w-full aspect-[16/9] rounded-[10px]" />
-                <span className="absolute left-1.5 top-1.5 text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-black/60 text-white">{y.tur}</span>
-                {y.mk && <span className="absolute right-1.5 top-1.5 text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-lz-600 text-white">MüzeKart</span>}
-              </div>
-              <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{y.ad}</div>
-              <div className={`text-[12px] ${T_SOLUK}`}>{[y.tur, y.ilce || YOK, k !== undefined ? mesafeYaz(k) : ''].filter(Boolean).join(' · ')}</div>
-              {y.restorasyon ? (
-                <div className="text-[12px] font-bold px-1.5 py-0.5 rounded-md bg-amber-300 text-[#3A2A00] self-start">Kapalı / Restorasyonda</div>
-              ) : (
-                <div className={`text-[12px] font-semibold ${DURUM_RENK[d.renk]}`}>{d.yazi}</div>
-              )}
-              {(isr?.gittim || isr?.istek) && <div className="text-[12px] font-semibold text-lz-600">{isr.gittim ? 'Gittim' : 'Gitmek istiyorum'}</div>}
-            </Link>
-          )
-        })}
+        {gorunen.slice(0, 200).map((y) => (
+          <SabitKart key={y.id} y={y} km={km(y)} isr={isr(y.id)} />
+        ))}
       </div>
       {gorunen.length > 200 && <p className={`text-[12px] text-center ${T_SOLUK}`}>İlk 200 yer gösteriliyor; arama ya da süzgeçle daralt.</p>}
     </div>

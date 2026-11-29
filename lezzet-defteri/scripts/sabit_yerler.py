@@ -30,7 +30,22 @@ TURLER = [
     # Cami ve kilise: yalnizca hakkinda en az bir Vikipedi maddesi olanlar (Turkiye'de 90 binden fazla cami var)
     ('Cami', ['Q32815'], True),
     ('Kilise', ['Q16970'], True),
+    # Park ve korunan alanlar: turu adindan belirlenir (Milli Park / Tabiat Parkı / Mesire Alanı); adinda bunlar yoksa alinmaz
+    ('PARK', ['Q22698', 'Q473972'], False),
 ]
+import re
+PARK_TURU = [(re.compile(r'Milli Park', re.I), 'Milli Park'), (re.compile(r'Tabiat Park', re.I), 'Tabiat Parkı'), (re.compile(r'Mesire|Rekreasyon', re.I), 'Mesire Alanı')]
+
+
+def sahibi(metin):
+    # Wikidata'daki isleten / sahip adindan; bulunamazsa bos (uygulamada Belirtilmemiş)
+    if 'Vakıf' in metin:
+        return 'Vakıf'
+    if 'Belediye' in metin:
+        return 'Belediye'
+    if any(x in metin for x in ('Bakanlığı', 'Genel Müdürlüğü', 'Valiliği', 'Türkiye Cumhuriyeti', 'Diyanet')):
+        return 'Devlet'
+    return ''
 
 ILLER = ['Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 'Ankara', 'Antalya', 'Ardahan', 'Artvin', 'Aydın', 'Balıkesir', 'Bartın', 'Batman',
          'Bayburt', 'Bilecik', 'Bingöl', 'Bitlis', 'Bolu', 'Burdur', 'Bursa', 'Çanakkale', 'Çankırı', 'Çorum', 'Denizli', 'Diyarbakır', 'Düzce', 'Edirne', 'Elazığ',
@@ -41,22 +56,23 @@ ILLER = ['Adana', 'Adıyaman', 'Afyonkarahisar', 'Ağrı', 'Aksaray', 'Amasya', 
 ANADOLU = {'Adalar', 'Ataşehir', 'Beykoz', 'Çekmeköy', 'Kadıköy', 'Kartal', 'Maltepe', 'Pendik', 'Sancaktepe', 'Sultanbeyli', 'Şile', 'Tuzla', 'Ümraniye', 'Üsküdar'}
 
 
-def sorgu(siniflar, vikili):
+def sorgu(siniflar, vikili, hafif=False):
     deger = ' '.join(f'wd:{q}' for q in siniflar)
     filtre = '?item wikibase:sitelinks ?sl . FILTER(?sl > 0)' if vikili else ''
     return f"""
-SELECT ?item ?itemLabel ?itemDescription (SAMPLE(?c) AS ?coord) (SAMPLE(?img) AS ?image) (SAMPLE(?web) AS ?website) (SAMPLE(?tel) AS ?phone)
-  (SAMPLE(?dLabel) AS ?direkt) (GROUP_CONCAT(DISTINCT ?uLabel; separator="|") AS ?ustler) (GROUP_CONCAT(DISTINCT ?oLabel; separator="|") AS ?op)
+SELECT ?item ?itemLabel ?itemDescription (SAMPLE(?c) AS ?coord) (GROUP_CONCAT(DISTINCT ?img; separator="|") AS ?image) (SAMPLE(?web) AS ?website) (SAMPLE(?tel) AS ?phone)
+  (SAMPLE(?adr) AS ?adres) (SAMPLE(?dLabel) AS ?direkt) (GROUP_CONCAT(DISTINCT ?uLabel; separator="|") AS ?ustler) (GROUP_CONCAT(DISTINCT ?oLabel; separator="|") AS ?op)
 WHERE {{
   VALUES ?sinif {{ {deger} }}
-  ?item wdt:P31/wdt:P279* ?sinif ; wdt:P17 wd:Q43 ; wdt:P625 ?c .
+  ?item {'wdt:P31' if hafif else 'wdt:P31/wdt:P279*'} ?sinif ; wdt:P17 wd:Q43 ; wdt:P625 ?c .
   {filtre}
-  OPTIONAL {{ ?item wdt:P18 ?img }}
+  OPTIONAL {{ ?item wdt:P18|wdt:P5775|wdt:P8592 ?img }}
+  OPTIONAL {{ ?item wdt:P6375 ?adr . FILTER(LANG(?adr) = "tr") }}
   OPTIONAL {{ ?item wdt:P856 ?web }}
   OPTIONAL {{ ?item wdt:P1329 ?tel }}
   OPTIONAL {{ ?item wdt:P131 ?d . ?d rdfs:label ?dLabel . FILTER(LANG(?dLabel) = "tr") }}
   OPTIONAL {{ ?item wdt:P131+ ?u . ?u rdfs:label ?uLabel . FILTER(LANG(?uLabel) = "tr") }}
-  OPTIONAL {{ ?item wdt:P137 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "tr") }}
+  OPTIONAL {{ ?item wdt:P137|wdt:P127 ?o . ?o rdfs:label ?oLabel . FILTER(LANG(?oLabel) = "tr") }}
   SERVICE wikibase:label {{ bd:serviceParam wikibase:language "tr,en". }}
 }}
 GROUP BY ?item ?itemLabel ?itemDescription
@@ -88,6 +104,10 @@ def main():
         print(f'{tur} aranıyor…')
         sonuc = calistir(sorgu(siniflar, vikili))
         if sonuc is None:
+            # Zaman asimi: alt siniflar olmadan, yalnizca dogrudan o turdeki kayitlarla bir kez daha
+            print('  hafif sorgu deneniyor…')
+            sonuc = calistir(sorgu(siniflar, vikili, hafif=True))
+        if sonuc is None:
             ozet.append(f'{tur}: alınamadı')
             continue
         n = 0
@@ -96,6 +116,11 @@ def main():
             ad = deger(b, 'itemLabel')
             if not qid or qid in yerler or not ad or ad == qid:
                 continue
+            bu_tur = tur
+            if tur == 'PARK':
+                bu_tur = next((t for r, t in PARK_TURU if r.search(ad)), '')
+                if not bu_tur:
+                    continue
             nokta = deger(b, 'coord')  # Point(lon lat)
             try:
                 lon, lat = [float(x) for x in nokta.replace('Point(', '').replace(')', '').split()]
@@ -114,20 +139,23 @@ def main():
             sehir = il
             if il == 'İstanbul':
                 sehir = 'İstanbul Anadolu Yakası' if ilce in ANADOLU or any(x in ANADOLU for x in ustler) else 'İstanbul Avrupa Yakası'
-            gorsel = deger(b, 'image')
-            dosya = urllib.parse.unquote(gorsel.rsplit('/', 1)[-1]) if gorsel else ''
+            dosyalar = [urllib.parse.unquote(g.rsplit('/', 1)[-1]) for g in deger(b, 'image').split('|') if g][:3]
+            fotolar = [f'https://commons.wikimedia.org/wiki/Special:FilePath/{urllib.parse.quote(d)}?width=640' for d in dosyalar]
             op = deger(b, 'op')
             kayit = {
                 'id': qid,
                 'ad': ad,
-                'tur': tur,
+                'tur': bu_tur,
                 'il': il,
                 'sehir': sehir,
                 'ilce': ilce,
                 'lat': round(lat, 6),
                 'lon': round(lon, 6),
                 'acik': deger(b, 'itemDescription'),
-                'foto': f'https://commons.wikimedia.org/wiki/Special:FilePath/{urllib.parse.quote(dosya)}?width=640' if dosya else '',
+                'foto': fotolar[0] if fotolar else '',
+                'fotolar': fotolar if len(fotolar) > 1 else '',
+                'adres': deger(b, 'adres'),
+                'sahibi': sahibi(op),
                 'web': deger(b, 'website'),
                 'tel': deger(b, 'phone'),
             }
@@ -136,7 +164,7 @@ def main():
                 kayit['mk'] = True
             yerler[qid] = {k: v for k, v in kayit.items() if v not in ('', None)}
             n += 1
-        ozet.append(f'{tur}: {n}')
+        ozet.append(f'{"Park/korunan alan" if tur == "PARK" else tur}: {n}')
         time.sleep(3)
     liste = sorted(yerler.values(), key=lambda x: (x['sehir'], x['ad']))
     os.makedirs(os.path.dirname(os.path.abspath(cikti)), exist_ok=True)

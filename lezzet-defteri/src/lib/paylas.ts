@@ -4,7 +4,8 @@
 //  - Thermomix pisirme modu: adim adim, sayacli, etkilesimli HTML
 // Her HTML dosyasinin icine tarifin verisi (JSON) gomulur; karsi tarafta
 // Lezzet Defteri varsa "Tarif ekle → Dosyadan" ile deftere tek dokunusla alinir.
-import type { LzMekan, LzRecipe } from '../types'
+import type { LzMekan, LzRecipe, LzSabitIsaret } from '../types'
+import type { SabitYer } from './sabit'
 import { kartResmi, type KartBilgi } from './kart'
 import { haritadaAcLinki, yolTarifiLinki, yorumlarLinki } from './mekan'
 import { youtubeId } from './importer'
@@ -357,6 +358,23 @@ ${m.paylasan && py && (py.begendi || py.karar || py.yedi) ? `<div class="kart"><
 ${m.adres ? `<div class="kart"><h2>Adres</h2><div class="not">${k(m.adres)}</div></div>` : ''}
 <div class="alt">My Life ile paylaşıldı</div>`
   return sayfa(m.ad, govde, '{}')
+}
+
+// SABIT KULTUREL YER PAYLASIMI: mekan paylasimi gibi HTML sayfa (fotograf Commons linkiyle, gomulmez)
+export async function sabitHtml(y: SabitYer, isr?: LzSabitIsaret): Promise<string> {
+  const satir = (b: string, d?: string) => `<li><label><b>${k(b)}:</b> ${k(d || 'Belirtilmemiş')}</label></li>`
+  const nokta = `${y.lat},${y.lon}`
+  const govde = `${y.foto ? `<img class="foto" src="${k(y.foto)}" alt="">` : ''}
+<h1>${k(y.ad)}</h1><div class="meta">${k([y.tur, y.ilce, y.sehir].filter(Boolean).join(' · '))}</div>
+<div style="margin-top:8px">${y.mk ? '<span class="pill">MüzeKart geçerli</span>' : ''}${y.restorasyon ? '<span class="pill">Kapalı / Restorasyonda</span>' : ''}</div>
+<div class="kart" style="display:grid;gap:8px"><a class="btn" href="https://www.google.com/maps/dir/?api=1&amp;destination=${k(nokta)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Yol tarifi</a>
+<a class="btn y" href="https://www.google.com/maps/search/?api=1&amp;query=${k(nokta)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Haritada aç</a>
+${y.web ? `<a class="btn y" href="${k(y.web)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">Web sitesi</a>` : ''}</div>
+<div class="kart"><h2>Bilgiler</h2><ul class="m">${satir('Adres', y.adres)}${satir('Telefon', y.tel)}${satir('Giriş ücreti', y.ucretTam ?? y.ucret)}${satir('Sahibi', y.sahibi)}</ul></div>
+${y.acik ? `<div class="kart"><h2>Açıklama</h2><div class="not">${k(y.acik)}</div></div>` : ''}
+${isr?.not ? `<div class="kart"><h2>Notum</h2><div class="not">${k(isr.not)}</div></div>` : ''}
+<div class="alt">My Life ile paylaşıldı · Kaynak: Wikidata / Wikimedia Commons</div>`
+  return sayfa(y.ad, govde, '{}')
 }
 
 // MEKAN PAYLASIMI: arkadasa duz yazi (WhatsApp vb.); uygulama gerekmez.

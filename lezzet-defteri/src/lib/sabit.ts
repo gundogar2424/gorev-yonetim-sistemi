@@ -21,17 +21,28 @@ export interface SabitYer {
   lat: number
   lon: number
   saat?: SabitSaat
+  saatYaz?: SabitSaat // yaz / kis saati farki varsa ikisi de
+  saatKis?: SabitSaat
   saatYazi?: string
   ucret?: string // "Ücretsiz" ya da tutar
-  mk?: boolean // MüzeKart geçerli (yalnizca kaynakta yaziyorsa)
+  ucretTam?: string
+  ucretOgrenci?: string
+  mk?: boolean // MüzeKart geçerli: true Evet, false Hayır, yoksa Belirtilmemiş (yalnizca kaynakta yaziyorsa)
+  mkUcretsiz?: boolean // MüzeKart ile ücretsiz mi
+  ucretsizGunler?: string
+  sahibi?: 'Devlet' | 'Belediye' | 'Vakıf'
+  olanaklar?: Partial<Record<Olanak, boolean>>
   acik?: string // kisa aciklama
   foto?: string // kapak fotografi URL (APK icine gomulmez)
+  fotolar?: string[] // galeri: en fazla 3
   tel?: string
   web?: string
   restorasyon?: boolean // Kapalı / Restorasyonda
 }
+export const OLANAKLAR = ['Otopark', 'WC', 'Kafe', 'Hediyelik Dükkanı', 'Engelli Girişi', 'Bebek Arabası Uygun', 'Rehber', 'Çocuk Uygun'] as const
+export type Olanak = (typeof OLANAKLAR)[number]
 export const YOK = 'Belirtilmemiş'
-export const SABIT_CIPLER = ['Tümü', 'Müze', 'Ören Yeri', 'Tarihi Yer', 'Milli Park', 'MüzeKart Geçerli', 'Ücretsiz', 'Şu An Açık'] as const
+export const SABIT_CIPLER = ['Tümü', 'Müze', 'Ören Yeri', 'Tarihi Yer', 'Milli Park', 'Tabiat Parkı', 'Mesire Alanı', 'MüzeKart Geçerli', 'Ücretsiz', 'Şu An Açık', 'Gitmek İstediklerim', 'Gittiklerim'] as const
 export type SabitCip = (typeof SABIT_CIPLER)[number]
 
 let bellek: SabitYer[] | null = null
@@ -57,26 +68,52 @@ const dk = (s: string) => {
   const [h, m] = s.split(':').map(Number)
   return h * 60 + m
 }
-export function acikMi(y: Pick<SabitYer, 'saat' | 'restorasyon'>, an = new Date()): boolean | undefined {
-  if (y.restorasyon) return false
-  if (!y.saat) return undefined
-  if (y.saat.kapaliGunler.includes(an.getDay())) return false
-  const t = an.getHours() * 60 + an.getMinutes()
-  return t >= dk(y.saat.ac) && t < dk(y.saat.kapa)
+// Yaz (Nisan-Eylul) / kis saati farki varsa o gunun saati
+type SaatAlan = Pick<SabitYer, 'saat' | 'saatYaz' | 'saatKis'>
+export function aktifSaat(y: SaatAlan, an = new Date()): SabitSaat | undefined {
+  const yaz = an.getMonth() >= 3 && an.getMonth() <= 8
+  return (yaz ? y.saatYaz : y.saatKis) ?? y.saat ?? y.saatYaz ?? y.saatKis
 }
+export function acikMi(y: SaatAlan & Pick<SabitYer, 'restorasyon'>, an = new Date()): boolean | undefined {
+  if (y.restorasyon) return false
+  const s = aktifSaat(y, an)
+  if (!s) return undefined
+  if (s.kapaliGunler.includes(an.getDay())) return false
+  const t = an.getHours() * 60 + an.getMinutes()
+  return t >= dk(s.ac) && t < dk(s.kapa)
+}
+// "Kapanmaya 2 saat kaldı"
+export function kapanmayaKalan(y: SabitYer, an = new Date()): string {
+  const s = aktifSaat(y, an)
+  if (!s || acikMi(y, an) !== true) return ''
+  const k = dk(s.kapa) - (an.getHours() * 60 + an.getMinutes())
+  const sa = Math.floor(k / 60)
+  return `Kapanmaya ${sa ? `${sa} saat` : ''}${sa && k % 60 ? ' ' : ''}${k % 60 ? `${k % 60} dk` : ''} kaldı`
+}
+// Kartta: Ücretsiz / Ücretli / Belirtilmemiş
+export function ucretTuru(y: SabitYer): 'Ücretsiz' | 'Ücretli' | 'Belirtilmemiş' {
+  const u = (y.ucret ?? '').toLocaleLowerCase('tr')
+  if (u.includes('ücretsiz')) return 'Ücretsiz'
+  if (u || y.ucretTam || y.ucretOgrenci) return 'Ücretli'
+  return 'Belirtilmemiş'
+}
+export const evetHayir = (b: boolean | undefined) => (b === undefined ? 'Belirtilmemiş' : b ? 'Evet' : 'Hayır')
 const GUN_AD = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi']
-export function saatYazi(y: Pick<SabitYer, 'saat' | 'saatYazi'>): string {
+export function tekSaatYazi(s: SabitSaat): string {
+  const k = s.kapaliGunler.map((g) => GUN_AD[g]).join(', ')
+  return `${s.ac} - ${s.kapa}${k ? ` · ${k} Kapalı` : ''}`
+}
+export function saatYazi(y: SaatAlan & Pick<SabitYer, 'saatYazi'>, an = new Date()): string {
   if (y.saatYazi) return y.saatYazi
-  if (!y.saat) return ''
-  const k = y.saat.kapaliGunler.map((g) => GUN_AD[g]).join(', ')
-  return `${y.saat.ac} - ${y.saat.kapa}${k ? `, ${k} kapalı` : ''}`
+  const s = aktifSaat(y, an)
+  return s ? tekSaatYazi(s) : ''
 }
 export function durumYazi(y: SabitYer, an = new Date()): { yazi: string; renk: 'yesil' | 'kirmizi' | 'sari' | 'soluk' } {
   if (y.restorasyon) return { yazi: 'Kapalı / Restorasyonda', renk: 'sari' }
   const a = acikMi(y, an)
   if (a === undefined) return { yazi: 'Açık / Kapalı: Belirtilmemiş', renk: 'soluk' }
-  if (y.saat?.kapaliGunler.includes(an.getDay())) return { yazi: 'Bugün Kapalı', renk: 'kirmizi' }
-  return a ? { yazi: 'Şu an Açık', renk: 'yesil' } : { yazi: 'Şu an Kapalı', renk: 'kirmizi' }
+  if (aktifSaat(y, an)?.kapaliGunler.includes(an.getDay())) return { yazi: 'Bugün Kapalı', renk: 'kirmizi' }
+  return a ? { yazi: 'Şu An Açık', renk: 'yesil' } : { yazi: 'Kapalı', renk: 'kirmizi' }
 }
 
 // Kullanicinin isaretleri (telefonda; yedege girer). Sabit veritabani yedege girmez.
@@ -138,18 +175,20 @@ export function planaEkle(y: SabitYer, mod: GeziMod, gunNo = 0, saatIstek?: stri
     const [yy, aa, gg] = d.baslangic.split('-').map(Number)
     gunIndeks = new Date(yy, aa - 1, gg + gi).getDay()
   }
-  if (y.saat) {
-    if (gunIndeks !== undefined && y.saat.kapaliGunler.includes(gunIndeks)) {
+  const plDate = gunIndeks !== undefined && d.baslangic ? new Date(d.baslangic) : new Date()
+  const ys = aktifSaat(y, plDate)
+  if (ys) {
+    if (gunIndeks !== undefined && ys.kapaliGunler.includes(gunIndeks)) {
       durum = 'kapali'
       not = `${GUN_AD[gunIndeks]} kapalı`
-    } else if (dk(saat) < dk(y.saat.ac)) {
-      saat = y.saat.ac
+    } else if (dk(saat) < dk(ys.ac)) {
+      saat = ys.ac
       durum = 'acik'
-    } else if (dk(saat) >= dk(y.saat.kapa)) {
+    } else if (dk(saat) >= dk(ys.kapa)) {
       durum = 'kapali'
-      not = `${y.saat.ac} - ${y.saat.kapa}`
+      not = `O saatte kapalı · ${ys.ac} - ${ys.kapa}`
     } else durum = 'acik'
-    if (!not) not = saatYazi(y)
+    if (!not) not = tekSaatYazi(ys)
   }
   const no = (d.sonNo ?? 0) + 1
   const durak: GeziDurak = { id: no, saat, ad: y.ad, tur: y.tur, aciklama: y.acik ?? '', acik: durum, acikNot: not, yurumeDk: 0, aracDk: 0, semt: [y.ilce, y.sehir].filter(Boolean).join(', ') }
@@ -159,4 +198,20 @@ export function planaEkle(y: SabitYer, mod: GeziMod, gunNo = 0, saatIstek?: stri
     : { ...BOS_GEZI, gun: 1, plan: { baslik: mod === 'kultur' ? 'Kültür gezim' : 'Gezi planım', gunler, zaman: Date.now() }, sonNo: no, sohbet: [] }
   geziYaz(yeni, mod)
   return { saat, durum, not }
+}
+
+// Yakinindaki diger sabit yerler: ayni sehirde 10 km icinde
+export function yakindakiler(y: SabitYer, hepsi: SabitYer[], km = 10): { y: SabitYer; km: number }[] {
+  const r = 6371
+  const uz = (a: SabitYer) => {
+    const dLat = ((a.lat - y.lat) * Math.PI) / 180
+    const dLon = ((a.lon - y.lon) * Math.PI) / 180
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos((y.lat * Math.PI) / 180) * Math.cos((a.lat * Math.PI) / 180) * Math.sin(dLon / 2) ** 2
+    return 2 * r * Math.asin(Math.sqrt(h))
+  }
+  return hepsi
+    .filter((a) => a.id !== y.id && a.sehir === y.sehir)
+    .map((a) => ({ y: a, km: uz(a) }))
+    .filter((o) => o.km <= km)
+    .sort((a, b) => a.km - b.km)
 }
