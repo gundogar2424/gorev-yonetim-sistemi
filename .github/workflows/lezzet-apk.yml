@@ -80,6 +80,8 @@ jobs:
           grep -q 'android.intent.action.SEND' "$f" || sed -i '0,/<\/activity>/s##    <intent-filter android:label="My Life: Tarif">\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>\n        </activity>#' "$f"
           # Paylas menusunde ikinci secenek: "Lezzet: Mekan" (ayni uygulama, mekan olarak kaydeder)
           grep -q 'MekanPaylas' "$f" || sed -i 's#</application>#    <activity-alias android:name=".MekanPaylas" android:targetActivity=".MainActivity" android:exported="true" android:label="My Life: Mekan" android:icon="@mipmap/ic_launcher">\n            <intent-filter android:label="My Life: Mekan">\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>\n        </activity-alias>\n    </application>#' "$f"
+          # Paylas menusunde ucuncu secenek: "My Life: Dikkatimi Çeken Yer" (Dikkatimi Çeken Yerler ekranina kaydeder)
+          grep -q 'DikkatPaylas' "$f" || sed -i 's#</application>#    <activity-alias android:name=".DikkatPaylas" android:targetActivity=".MainActivity" android:exported="true" android:label="My Life: Dikkatimi Çeken Yer" android:icon="@mipmap/ic_launcher">\n            <intent-filter android:label="My Life: Dikkatimi Çeken Yer">\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>\n        </activity-alias>\n    </application>#' "$f"
           grep -n -A4 "action.SEND" "$f"
           # 2) Paylasilan metni web katmanina ver (sayfa hazir olana kadar tekrar dener)
           d=android/app/src/main/java/com/lezzet/defteri
@@ -135,7 +137,9 @@ jobs:
                   String metin = intent.getStringExtra(Intent.EXTRA_TEXT);
                   if (metin == null || metin.trim().isEmpty()) return;
                   // "Lezzet: Mekan" seceneginden geldiyse mekan olarak islenir
-                  String tur = intent.getComponent() != null && intent.getComponent().getClassName().endsWith("MekanPaylas") ? "mekan" : "";
+                  String sinif = intent.getComponent() != null ? intent.getComponent().getClassName() : "";
+                  // "My Life: Dikkatimi Çeken Yer" seceneginden geldiyse o ekrana kaydedilir
+                  String tur = sinif.endsWith("MekanPaylas") ? "mekan" : sinif.endsWith("DikkatPaylas") ? "dikkat" : "";
                   intent.setAction(Intent.ACTION_MAIN); // ayni paylasim iki kez islenmesin
                   final String js = "(function(){if(typeof window.__lzPaylasim==='function'){window.__lzPaylasim("
                       + JSONObject.quote(metin) + "," + JSONObject.quote(tur) + ");return 'ok'}return 'bekle'})()";

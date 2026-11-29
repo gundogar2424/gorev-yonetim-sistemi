@@ -2165,3 +2165,79 @@ export async function aiGeziDegistir(
   )
   return { cevap: String(v.cevap ?? '').trim(), degisiklikler: Array.isArray(v.degisiklikler) ? v.degisiklikler : [] }
 }
+
+// DIKKATIMI CEKEN YER: kaydederken TEK Gemini aramasi (Claude kullanilmaz). Firma adi, sehir, iletisim, urunler ve etiketler.
+// Bulunamayan bilgi bos doner (uydurulmaz).
+export interface DikkatBilgi {
+  ad: string
+  kategori: 'kulturel' | 'urun'
+  sehir: string
+  ilce: string
+  adres: string
+  enlem: number
+  boylam: number
+  fiyat: string
+  firma_turu: '' | 'Üretici' | 'Atölye' | 'İthalatçı' | 'Satıcı'
+  kargo: string
+  toptan: string
+  instagram: string
+  tiktok: string
+  youtube: string
+  facebook: string
+  web: string
+  mail: string
+  telefon: string
+  yalniz_instagram: boolean
+  urunler: string[]
+  etiketler: string[]
+  foto_url: string
+}
+export async function aiDikkatBul(girdi: string, neIcin: string): Promise<DikkatBilgi> {
+  if (saglayici() !== 'gemini') throw new Error('Dikkatimi Çeken Yer kaydı Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
+  const metin = { type: 'string' }
+  const v = await jsonCagri<DikkatBilgi>(
+    'Kullanıcı dikkatini çeken bir yeri kaydediyor: ya kültürel bir yer (etkinlik mekanı, sahne, müze…) ya da ürün satan bir mağaza / atölye / firma (vazo, duvar kağıdı, esnek taş, traverten panel…). ' +
+      'Verilen link (Instagram Reel, TikTok, YouTube, web sitesi) ya da "ad + semt" için Google’da araştır ve firmanın / yerin HERKESE AÇIK bilgilerini bul. Reel’deki profil, açıklama ve web sitesini de kullan. ' +
+      'ad: firma / yer adı. kategori: "kulturel" (etkinlik mekanı, sahne, müze gibi kültürel yer) ya da "urun" (ürün satan mağaza / atölye / firma). ' +
+      'sehir, ilce, adres: adres satırından; bulamazsan boş. enlem / boylam: doğru koordinat; bulamazsan 0. fiyat: yazıyorsa ürün / bilet fiyatı; yoksa boş. ' +
+      'firma_turu: videodaki üretim görüntüsünden ya da sitedeki açıklamadan ANLAŞILIYORSA "Üretici", "Atölye", "İthalatçı" ya da "Satıcı"; anlaşılmıyorsa boş bırak, UYDURMA. ' +
+      'kargo: kargo / gönderim bilgisi (ör. "Türkiye geneli kargo var"); toptan: toptan satış bilgisi (ör. "Toptan satış var"); bulamazsan boş. ' +
+      'instagram, tiktok, youtube, facebook: RESMİ hesap adı (@ olmadan) ya da tam link; emin değilsen boş. web: web sitesi; mail: e-posta; telefon: telefon / WhatsApp numarası; bulamazsan boş, UYDURMA. ' +
+      'yalniz_instagram: yalnızca Instagram üzerinden satış yapıyorsa (site ve mail yok, "DM’den yazın") true. ' +
+      'urunler: firmanın yaptığı iş ve sattığı ürünler (kısa maddeler, en fazla 12). etiketler: firmanın KENDİ ürünlerinden çıkarılmış en fazla 10 kısa etiket (ör. "Seramik Vazo", "El Yapımı", "Toptan", "Ev Dekorasyonu"); UYDURMA. ' +
+      'foto_url: firmaya / ürüne ait bir görselin doğrudan https linki; bulamazsan boş. Hiçbir bilgiyi UYDURMA. Türkçe yaz.',
+    `Kaydedilen: ${girdi}${neIcin ? `\nNe için dikkatimi çekti: ${neIcin}` : ''}`,
+    {
+      type: 'object',
+      additionalProperties: false,
+      required: ['ad', 'kategori', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
+      properties: {
+        ad: metin,
+        kategori: { type: 'string', enum: ['kulturel', 'urun'] },
+        sehir: metin,
+        ilce: metin,
+        adres: metin,
+        enlem: { type: 'number' },
+        boylam: { type: 'number' },
+        fiyat: metin,
+        firma_turu: metin,
+        kargo: metin,
+        toptan: metin,
+        instagram: metin,
+        tiktok: metin,
+        youtube: metin,
+        facebook: metin,
+        web: metin,
+        mail: metin,
+        telefon: metin,
+        yalniz_instagram: { type: 'boolean' },
+        urunler: { type: 'array', items: metin },
+        etiketler: { type: 'array', items: metin },
+        foto_url: metin
+      }
+    },
+    3000,
+    true
+  )
+  return v
+}

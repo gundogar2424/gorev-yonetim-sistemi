@@ -1,0 +1,105 @@
+// DIKKATIMI CEKEN YERLER: kaydetme, tekrar kontrolu, baglanti yardimcilari.
+import { lzDb } from '../db'
+import type { LzDikkat, LzHesap } from '../types'
+import { aiDikkatBul } from './ai'
+import { uzaktanFotoIndir } from './image'
+
+export const DIKKAT_CIPLER: ['' | 'kulturel' | 'urun', string][] = [
+  ['', 'Tümü'],
+  ['kulturel', 'Kültürel'],
+  ['urun', 'Ürün / Mağaza']
+]
+export const FIRMA_TURLERI = ['Üretici', 'Atölye', 'İthalatçı', 'Satıcı'] as const
+export const YOK = 'Belirtilmemiş'
+
+// Ayni link ikinci kez eklenmez (Mekanlarım ile ayni kural): izleme parametreleri ve sondaki / atilir
+export function kaynakTemiz(x: string): string {
+  const t = x.trim()
+  const m = t.match(/https?:\/\/\S+/)
+  if (!m) return t.toLocaleLowerCase('tr').replace(/\s+/g, ' ')
+  try {
+    const u = new URL(m[0])
+    return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}`.toLowerCase()
+  } catch {
+    return m[0].toLowerCase()
+  }
+}
+export async function dikkatVarMi(girdi: string): Promise<LzDikkat | undefined> {
+  const k = kaynakTemiz(girdi)
+  return (await lzDb.dikkat.toArray()).find((x) => kaynakTemiz(x.kaynak) === k)
+}
+
+function hesap(ham: string, taban: string, onEk = ''): LzHesap | undefined {
+  const t = String(ham ?? '').trim()
+  if (!t) return undefined
+  if (/^https?:\/\//i.test(t)) {
+    const ad = t.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop() ?? ''
+    return { ad: ad.replace(/^@/, ''), link: t }
+  }
+  const ad = t.replace(/^@/, '')
+  return { ad, link: `${taban}${onEk}${ad}` }
+}
+
+// Kaydet: tek Gemini aramasi ile firma adi, sehir, iletisim, urunler ve etiketler. Ayni link varsa yeniden eklenmez.
+export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: string) => void = () => undefined): Promise<{ id: number; yeni: boolean }> {
+  const kaynak = girdi.trim()
+  if (!kaynak) throw new Error('Link yapıştır ya da ad + semt yaz.')
+  const eski = await dikkatVarMi(kaynak)
+  if (eski) return { id: eski.id!, yeni: false }
+  durum('Firma bilgileri araştırılıyor…')
+  const b = await aiDikkatBul(kaynak, neIcin.trim())
+  if (!b?.ad?.trim()) throw new Error('Firma / yer bulunamadı. Linki ya da adı ve semti kontrol et.')
+  // Ayni ad + sehir (baska linkten) de yeniden eklenmez
+  const ayni = (await lzDb.dikkat.toArray()).find((x) => x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') && x.sehir.toLocaleLowerCase('tr') === String(b.sehir ?? '').trim().toLocaleLowerCase('tr'))
+  if (ayni) return { id: ayni.id!, yeni: false }
+  let foto = ''
+  if (/^https:\/\//i.test(b.foto_url ?? '')) {
+    durum('Fotoğraf alınıyor…')
+    try {
+      foto = await uzaktanFotoIndir(b.foto_url)
+    } catch {
+      foto = ''
+    }
+  }
+  const tur = (['Üretici', 'Atölye', 'İthalatçı', 'Satıcı'] as const).find((x) => x === String(b.firma_turu ?? '').trim()) ?? ''
+  const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, n)
+  const kayit: LzDikkat = {
+    ad: b.ad.trim(),
+    kategori: b.kategori === 'kulturel' ? 'kulturel' : 'urun',
+    neIcin: neIcin.trim().slice(0, 200),
+    foto,
+    kaynak,
+    sehir: String(b.sehir ?? '').trim(),
+    ilce: String(b.ilce ?? '').trim(),
+    adres: String(b.adres ?? '').trim(),
+    ...(b.enlem && b.boylam ? { lat: Number(b.enlem), lon: Number(b.boylam) } : {}),
+    fiyat: String(b.fiyat ?? '').trim(),
+    firmaTuru: tur,
+    kargo: String(b.kargo ?? '').trim(),
+    toptan: String(b.toptan ?? '').trim(),
+    instagram: hesap(b.instagram, 'https://www.instagram.com/'),
+    tiktok: hesap(b.tiktok, 'https://www.tiktok.com/', '@'),
+    youtube: hesap(b.youtube, 'https://www.youtube.com/', '@'),
+    facebook: hesap(b.facebook, 'https://www.facebook.com/'),
+    web: /^https?:\/\//i.test(String(b.web ?? '').trim()) ? String(b.web).trim() : String(b.web ?? '').trim() ? `https://${String(b.web).trim()}` : '',
+    mail: String(b.mail ?? '').trim(),
+    telefon: String(b.telefon ?? '').trim(),
+    yalnizInstagram: b.yalniz_instagram === true,
+    urunler: temiz(b.urunler, 12),
+    etiketler: temiz(b.etiketler, 10),
+    createdAt: Date.now()
+  }
+  return { id: await lzDb.dikkat.add(kayit), yeni: true }
+}
+
+export const dikkatKonum = (x: LzDikkat) => (x.lat !== undefined && x.lon !== undefined ? { lat: x.lat, lon: x.lon } : undefined)
+export function dikkatHarita(x: LzDikkat): string {
+  const q = [x.ad, x.adres || x.ilce, x.sehir].filter(Boolean).join(' ')
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`
+}
+export function dikkatYol(x: LzDikkat): string {
+  const k = dikkatKonum(x)
+  const hedef = k ? `${k.lat},${k.lon}` : [x.ad, x.adres, x.ilce, x.sehir].filter(Boolean).join(', ')
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(hedef)}`
+}
+export const whatsappLinki = (tel: string) => `https://wa.me/${tel.replace(/\D/g, '').replace(/^0/, '90')}`

@@ -136,6 +136,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
     setKonumMesaj('')
   }
 
+  const [turSor, setTurSor] = useState(false)
   const ekle = async () => {
     setHata('')
     try {
@@ -471,6 +472,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
           <KisaKart to="/cevre-hype" ikon={<Icon name="star" className="w-[17px] h-[17px]" />} baslik="Çevremdeki Hype" alt="Yakında çok konuşulanlar" />
           <KisaKart to="/sakarya-bu-hafta" ikon={<Icon name="calendar" className="w-[17px] h-[17px]" />} baslik={buHaftaBaslik(etkinlikSehri())} alt="Sinema, tiyatro, konser, festival" />
           <KisaKart to="/?sekme=kultur" ikon={<Icon name="book" className="w-[17px] h-[17px]" />} baslik="Kültürel yerler" alt={kulturelSayisi ? `${kulturelSayisi} kayıtlı · sohbetle plan` : 'Müze, tarihi yer, sergi'} />
+          <KisaKart to="/dikkat" ikon={<Icon name="bookmark" className="w-[17px] h-[17px]" />} baslik="Dikkatimi Çeken Yerler" alt="Kültürel yer, mağaza, atölye" />
           <KisaKart to="/gezimi-planla" ikon={<Icon name="sparkle" className="w-[17px] h-[17px]" />} baslik="Gezimi Planla" alt="Anlat, gün gün plan çıksın" />
           <KisaKart to="/gezi" ikon={<Icon name="pin" className="w-[17px] h-[17px]" />} baslik="Yemek gezisi" alt="Rota kur, yola çık" />
           <KisaKart to="/harita" ikon={<Icon name="pin" className="w-[17px] h-[17px]" />} baslik="Harita" alt="Mekanlarım haritada" />
@@ -567,9 +569,35 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
             value={link}
             onChange={(e) => setLink(e.target.value)}
           />
-          <button className="lz-btn-primary w-full" disabled={!aiVar || !link.trim() || !!ekleniyor} onClick={() => void ekle()}>
+          <button className="lz-btn-primary w-full" disabled={!aiVar || !link.trim() || !!ekleniyor} onClick={() => setTurSor(true)} data-mekan-ekle>
             {ekleniyor || 'Mekan ekle'}
           </button>
+          {/* Mekan diye kaydederken: Mekan mı, Dikkatimi Çeken Yer mi? */}
+          {turSor && (
+            <div className="rounded-xl bg-[#EFE7D8] dark:bg-[#2C261F] px-3 py-2.5 space-y-2" data-tur-sor>
+              <p className={`text-[14px] font-semibold ${T_BASLIK}`}>Mekan mı, Dikkatimi Çeken Yer mi?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  className="lz-btn-primary !min-h-[48px] text-[13.5px]"
+                  onClick={() => {
+                    setTurSor(false)
+                    void ekle()
+                  }}
+                >
+                  Mekan
+                </button>
+                <button
+                  className="lz-btn-soft !min-h-[48px] text-[13.5px] !whitespace-normal leading-tight"
+                  onClick={() => {
+                    setTurSor(false)
+                    navigate(`/dikkat?ekle=${encodeURIComponent(link.trim())}`)
+                  }}
+                >
+                  Dikkatimi Çeken Yer
+                </button>
+              </div>
+            </div>
+          )}
           {!aiVar && (
             <p className="text-[12.5px] text-rose-600 dark:text-rose-300">
               Bunun için{' '}

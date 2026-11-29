@@ -235,3 +235,37 @@ export interface LzBilet {
   iptal?: boolean // Etkinlik iptal oldu: kum saati durur, hatirlatma gelmez
   iptalZaman?: number
 }
+
+// DIKKATIMI CEKEN YERLER: Mekanlarım'dan ayri liste (kulturel yer ya da urun satan magaza / atolye). Yeme-icme mekanlarina karismaz.
+export interface LzHesap {
+  ad: string // hesap adi
+  link: string
+}
+export interface LzDikkat {
+  id?: number
+  ad: string
+  kategori: 'kulturel' | 'urun' // Kültürel / Ürün-Mağaza
+  neIcin: string // "Ne için dikkatini çekti?" (zorunlu degil)
+  foto: string // data URL ya da ''
+  kaynak: string // kaydedilen link ya da yazilan "ad + semt"
+  sehir: string
+  ilce: string
+  adres: string
+  lat?: number
+  lon?: number
+  fiyat: string
+  firmaTuru: '' | 'Üretici' | 'Atölye' | 'İthalatçı' | 'Satıcı' // '' = Belirtilmemiş (uydurulmaz)
+  kargo: string
+  toptan: string
+  instagram?: LzHesap
+  tiktok?: LzHesap
+  youtube?: LzHesap
+  facebook?: LzHesap
+  web: string
+  mail: string
+  telefon: string
+  yalnizInstagram?: boolean // yalnizca Instagram'dan satiyor: "Mail yok, DM'den yaz"
+  urunler: string[]
+  etiketler: string[] // en fazla 10; firmanin kendi urunlerinden
+  createdAt: number
+}

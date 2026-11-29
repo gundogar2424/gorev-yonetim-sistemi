@@ -1,7 +1,7 @@
 // Lezzet Defteri icin AYRI bir Dexie (IndexedDB) veritabani: 'lezzet-defteri'.
 // Diger programlarin veritabanlarina dokunmaz.
 import Dexie, { type Table } from 'dexie'
-import type { LzBilet, LzDiyet, LzDraft, LzMeal, LzMekan, LzPlan, LzRecipe, LzShopItem, LzSira, LzTable } from './types'
+import type { LzBilet, LzDikkat, LzDiyet, LzDraft, LzMeal, LzMekan, LzPlan, LzRecipe, LzShopItem, LzSira, LzTable } from './types'
 
 export class LezzetDB extends Dexie {
   recipes!: Table<LzRecipe, number>
@@ -12,6 +12,7 @@ export class LezzetDB extends Dexie {
   sira!: Table<LzSira, number>
   mekanlar!: Table<LzMekan, number>
   biletler!: Table<LzBilet, number>
+  dikkat!: Table<LzDikkat, number>
 
   constructor() {
     super('lezzet-defteri')
@@ -29,6 +30,8 @@ export class LezzetDB extends Dexie {
     this.version(4).stores({ mekanlar: '++id, createdAt' })
     // v5: biletim olan etkinlikler
     this.version(5).stores({ biletler: '++id, tarih' })
+    // v6: Dikkatimi Çeken Yerler
+    this.version(6).stores({ dikkat: '++id, createdAt' })
   }
 }
 
