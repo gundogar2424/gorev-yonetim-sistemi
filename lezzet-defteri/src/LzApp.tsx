@@ -181,6 +181,8 @@ export default function LzApp() {
       >
         {/* + (Tarif ekle): alt menunun parcasi degil; menunun ustunde ortada yuzen ayri dugme. Cubuga ve Bu Hafta sekmesine binmez.
             Menunun ust kenarina baglidir: yazi buyuyup menu uzasa da hep 8 px ustunde durur */}
+        {/* Harita ekraninda + gizlenir: liste kartlarinin ustune binmez */}
+        {yol !== '/harita' && (
         <div className="absolute inset-x-0 bottom-full mb-2 flex justify-center pointer-events-none">
           <Link
             to="/ekle"
@@ -190,6 +192,7 @@ export default function LzApp() {
             <Icon name="plus" className="w-7 h-7" />
           </Link>
         </div>
+        )}
         {tabs.flatMap((t) => [
           <NavLink key={t.to} to={t.to} end={t.end} className="flex flex-col items-center justify-center pt-2 pb-2 gap-[2px] min-h-[56px] min-w-0 px-0.5">
             {({ isActive }) => (

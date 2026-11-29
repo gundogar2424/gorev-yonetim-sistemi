@@ -16,16 +16,17 @@ async function kasa(): Promise<Cache | null> {
   }
 }
 
-// Karoyu once onbellekten, yoksa agdan getirip saklar
-export async function karoGetir(url: string, agiDene = true): Promise<Blob | null> {
+// Karoyu once onbellekten, yoksa agdan getirir. Yalnizca son konumun ~1,2 km cevresindeki karolar saklanir (sakla).
+// yenile: haftalik tazelemede onbellek atlanir, karo agdan yeniden alinir.
+export async function karoGetir(url: string, agiDene = true, sakla = true, yenile = false): Promise<Blob | null> {
   const k = await kasa()
-  const varolan = await k?.match(url).catch(() => undefined)
+  const varolan = yenile ? undefined : await k?.match(url).catch(() => undefined)
   if (varolan) return varolan.blob()
   if (!agiDene) return null
   const r = await fetch(url, { mode: 'cors' })
   if (!r.ok) throw new Error(String(r.status))
   const b = await r.blob()
-  if (k) void k.put(url, new Response(b, { headers: { 'content-type': r.headers.get('content-type') ?? 'image/png' } })).catch(() => undefined)
+  if (k && sakla) void k.put(url, new Response(b, { headers: { 'content-type': r.headers.get('content-type') ?? 'image/png' } })).catch(() => undefined)
   return b
 }
 
@@ -36,7 +37,7 @@ export const OnbellekliKaro = L.TileLayer.extend({
     img.alt = ''
     img.setAttribute('role', 'presentation')
     const url = this.getTileUrl(coords)
-    karoGetir(url)
+    karoGetir(url, true, evCevresinde(coords))
       .then((b) => {
         if (!b) throw new Error('yok')
         const u = URL.createObjectURL(b)
@@ -51,6 +52,16 @@ export const OnbellekliKaro = L.TileLayer.extend({
     return img
   }
 }) as unknown as new (url: string, ayar?: L.TileLayerOptions) => L.TileLayer
+
+// Karo son konumun ~1,2 km cevresinde mi (onbellege yalnizca bunlar girer)
+const CEVRE_DERECE = 1.2 / 111
+function evCevresinde(c: { x: number; y: number; z: number }): boolean {
+  const k = sonKonum()
+  if (!k || c.z < 13) return false
+  const a = karo(k.lat + CEVRE_DERECE, k.lon - CEVRE_DERECE * 1.3, c.z)
+  const b = karo(k.lat - CEVRE_DERECE, k.lon + CEVRE_DERECE * 1.3, c.z)
+  return c.x >= a.x && c.x <= b.x && c.y >= a.y && c.y <= b.y
+}
 
 // Karo koordinati
 function karo(lat: number, lon: number, z: number): { x: number; y: number } {
@@ -72,16 +83,18 @@ export async function evCevresiniSakla(sablon = 'https://tile.openstreetmap.org/
   } catch {
     /* yok */
   }
-  const derece = 1.2 / 111 // ~1,2 km
+  const derece = CEVRE_DERECE // ~1,2 km
   let n = 0
+  const tut = new Set<string>()
   for (let z = 13; z <= 17; z++) {
     const a = karo(k.lat + derece, k.lon - derece * 1.3, z)
     const b = karo(k.lat - derece, k.lon + derece * 1.3, z)
     for (let x = a.x; x <= b.x; x++)
       for (let y = a.y; y <= b.y; y++) {
         const url = sablon.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))
+        tut.add(url)
         try {
-          await karoGetir(url)
+          await karoGetir(url, true, true, true) // haftada bir tazelenir
           n++
         } catch {
           /* tek karo inmediyse devam */
@@ -90,6 +103,9 @@ export async function evCevresiniSakla(sablon = 'https://tile.openstreetmap.org/
         await new Promise((r) => setTimeout(r, 120))
       }
   }
+  // Onbellek yalnizca son konumun 1,2 km cevresini tutar: disaridaki karolar silinir
+  const k2 = await kasa()
+  if (k2) for (const r of await k2.keys()) if (!tut.has(r.url)) await k2.delete(r)
   void sinirla()
   return n
 }

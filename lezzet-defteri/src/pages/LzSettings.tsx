@@ -21,6 +21,7 @@ import { PP_CIHAZLAR, PP_KILAVUZ, ppCihaz, ppCihazKaydet } from '../lib/pisirici
 import { downloadBackup, otomatikYedek, restoreBackup, sonOtomatikYedek } from '../lib/backup'
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
 import { YAZI_BOYUTLARI, yaziBoyutu, yaziBoyutuYaz, yaziDinle } from '../lib/yazi'
+import { haritaModu, haritaModuKaydet, type HaritaModu } from '../lib/haritaAyar'
 import { lzDb } from '../db'
 import { SES_MODELLERI, sesModeli, sesModeliKaydet, type SesModeli } from '../lib/video'
 import { placesAnahtari, placesAnahtariKaydet, placesTest } from '../lib/places'
@@ -29,6 +30,7 @@ import { gunlukSinir, gunlukSinirAyarla, kullanimOku, tahminiTl, tasarrufModu, t
 
 export default function LzSettings() {
   const yazi = useSyncExternalStore(yaziDinle, yaziBoyutu)
+  const [hMod, setHMod] = useState<HaritaModu>(haritaModu)
   const [sag, setSag] = useState<Saglayici>(saglayici())
   const [anahtar, setAnahtar] = useState(anahtarOku(saglayici()))
   const [model, setModel] = useState(modelOku(saglayici()))
@@ -229,6 +231,28 @@ export default function LzSettings() {
               </button>
             ))}
           </div>
+          {/* Harita: Hafif (varsayilan, harita kapali acilir) / Normal (eski gibi acik acilir) */}
+          <div className={`font-semibold pt-1 ${T_BASLIK}`}>Harita</div>
+          <div className="grid grid-cols-2 gap-2" data-harita-modu>
+            {(
+              [
+                ['hafif', 'Hafif'],
+                ['normal', 'Normal']
+              ] as const
+            ).map(([v, ad]) => (
+              <button
+                key={v}
+                className={`lz-chip justify-center ${hMod === v ? 'lz-chip-on' : ''}`}
+                onClick={() => {
+                  haritaModuKaydet(v)
+                  setHMod(v)
+                }}
+              >
+                {ad}
+              </button>
+            ))}
+          </div>
+          <p className={`text-[12.5px] ${T_SOLUK}`}>{hMod === 'hafif' ? 'Harita kapalı açılır; “Haritayı Göster” ile yüklenir.' : 'Harita açık açılır.'} Pinler en fazla 20’şer yüklenir.</p>
         </section>
 
         <section className="lz-card p-4 space-y-3">

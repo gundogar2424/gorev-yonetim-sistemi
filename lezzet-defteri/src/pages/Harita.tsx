@@ -3,14 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import 'leaflet.markercluster'
-import 'leaflet.markercluster/dist/MarkerCluster.css'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { Header, Icon, T_BASLIK, T_SOLUK } from '../components/ui'
 import { MesafeCipleri } from '../components/DahaFazla'
 import { mesafeKm, type Konum } from '../lib/mekan'
 import { useSabitYerler, type SabitYer } from '../lib/sabit'
+import { HARITA_EN_FAZLA_PIN, haritaModu } from '../lib/haritaAyar'
 import { yeriKaydet, type YakinYer } from '../lib/burada'
 import { YARICAPLAR, akilliKonum, cevreGetir, onceYaz, sonKonum, yurumeYaz } from '../lib/cevre'
 import { OnbellekliKaro, evCevresiniSakla } from '../lib/karoOnbellek'
@@ -90,12 +89,16 @@ export default function Harita() {
   const [secili, setSecili] = useState('')
   const [panel, setPanel] = useState<'kucuk' | 'orta' | 'buyuk'>('orta')
   const [ekleniyor, setEkleniyor] = useState('')
+  // HAFIF MOD: harita kapali acilir; "Haritayı Göster"e basilmadan karo, pin, cevre servisi calismaz (Normal'de acik acilir)
+  const [haritaAcik, setHaritaAcik] = useState(() => haritaModu() === 'normal')
+  const [alanNo, setAlanNo] = useState(0) // harita her durdugunda artar: gorunen alandaki pinler yeniden secilir
+  const uyariOldu = useRef(false) // "Harita servisine ulaşılamadı" yalnizca bir kez
   const kutu = useRef<HTMLDivElement>(null)
   const panelKutu = useRef<HTMLDivElement>(null)
   const ustKutu = useRef<HTMLDivElement>(null)
   const sonPinler = useRef('')
   const harita = useRef<L.Map>()
-  const kume = useRef<L.MarkerClusterGroup>()
+  const kume = useRef<L.LayerGroup>() // kumeleme kapali: tek tek pin
   const ust = useRef<L.LayerGroup>()
   const elleHareket = useRef(false)
   const istekNo = useRef(0)
@@ -115,7 +118,11 @@ export default function Harita() {
       setGuncel(c.zaman)
     } catch {
       if (no !== istekNo.current) return
-      setUyari('Harita servisine ulaşılamadı.')
+      // Uyari yalnizca bir kez; kendiliginden yeniden denenmez
+      if (!uyariOldu.current) {
+        uyariOldu.current = true
+        setUyari('Harita servisine ulaşılamadı.')
+      }
     }
     clearTimeout(yavasT)
     if (no === istekNo.current) {
@@ -138,16 +145,19 @@ export default function Harita() {
       }
     })()
   }, [])
-  // Merkez ya da yaricap degisince cevre (arka planda)
+  // Merkez ya da yaricap degisince cevre (arka planda). Harita kapaliyken cevre servisi hic calismaz.
   useEffect(() => {
-    if (merkez) void cevreYukle(merkez, Math.min(yaricap, 10000))
-  }, [merkez?.lat, merkez?.lon, yaricap])
+    if (merkez && haritaAcik) void cevreYukle(merkez, Math.min(yaricap, 10000))
+  }, [merkez?.lat, merkez?.lon, yaricap, haritaAcik])
 
-  // Harita bir kez kurulur
+  // Harita yalnizca acilinca kurulur (Hafif modda "Haritayı Göster" ile). Animasyonlar kapali, duz harita.
   useEffect(() => {
-    if (!kutu.current || harita.current) return
+    if (!haritaAcik || !kutu.current || harita.current) return
     const baslangic: L.LatLngExpression = ilk ? [ilk.lat, ilk.lon] : [39.0, 35.0]
-    const h = L.map(kutu.current, { zoomControl: false, attributionControl: true }).setView(baslangic, ilk ? 15 : 6)
+    const h = L.map(kutu.current, { zoomControl: false, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, inertia: false }).setView(
+      baslangic,
+      ilk ? 15 : 6
+    )
     L.control.zoom({ position: 'topright' }).addTo(h)
     const altliklar: [string, L.TileLayerOptions][] = [
       ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }],
@@ -176,18 +186,8 @@ export default function Harita() {
     setTimeout(() => h.invalidateSize(), 300)
     // Ev cevresinin karolari haftada bir arka planda saklanir
     setTimeout(() => void evCevresiniSakla().catch(() => undefined), 5000)
-    // Yogun yerde pinler kume olur, ustunde sayi yazar; kumeye dokununca yakinlasir
-    kume.current = L.markerClusterGroup({
-      showCoverageOnHover: false,
-      maxClusterRadius: 44,
-      spiderfyOnMaxZoom: true,
-      iconCreateFunction: (c) =>
-        L.divIcon({
-          className: '',
-          iconSize: [36, 36],
-          html: `<span style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#d93d20;color:#fff;font:700 13px Inter,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">${c.getChildCount()}</span>`
-        })
-    }).addTo(h)
+    // Kumeleme kapali: tek tek pin (ekranda gorunenlerden en fazla 20)
+    kume.current = L.layerGroup().addTo(h)
     ust.current = L.layerGroup().addTo(h)
     // Kullanici kaydirinca/yakinlasinca "Bu bolgede ara" (otomatik arama yok)
     // Yalnizca parmakla kaydirma ya da yakinlastirma sayilir (programin setView/fitBounds'u degil)
@@ -202,14 +202,17 @@ export default function Harita() {
     kutu.current.addEventListener('touchmove', elle, { passive: true })
     h.on('moveend', () => {
       if (elleHareket.current) setBuBolge(true)
+      setAlanNo((n) => n + 1) // kaydirildikca yeni pinler gelir
     })
     // Program fitBounds/setView yaparken bayrak dusurulur
     harita.current = h
     return () => {
       h.remove()
       harita.current = undefined
+      kume.current = undefined
+      ust.current = undefined
     }
-  }, [])
+  }, [haritaAcik])
 
   // Gorunen kayitli mekanlar (sehir ve suzgec)
   const sehirler = [...new Set(mekanlar.map((m) => m.sehir.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
@@ -269,8 +272,16 @@ export default function Harita() {
     g.clearLayers()
     u.clearLayers()
     const sinir: L.LatLngExpression[] = []
-    // Haritadaki pinler = listedeki satirlar (liste "3 mekan" diyorsa pin/kume toplami da 3)
-    for (const sat of satirlar) {
+    // Ekranda gorunen alandaki satirlardan merkeze en yakin en fazla 20 pin; harita kaydirildikca yenileri gelir
+    const alan = h.getBounds()
+    const o = h.getCenter()
+    const gorunenPin = satirlar
+      .filter((x) => alan.contains([x.lat, x.lon]))
+      .sort((a, b) => o.distanceTo([a.lat, a.lon]) - o.distanceTo([b.lat, b.lon]))
+      .slice(0, HARITA_EN_FAZLA_PIN)
+    const sec0 = satirlar.find((x) => x.anahtar === secili)
+    if (sec0 && !gorunenPin.includes(sec0)) gorunenPin.push(sec0)
+    for (const sat of gorunenPin) {
       const dolgu = sat.kayitli ? renk(sat.kayitli) : sat.sabit ? SABIT_RENK : '#A0603F'
       const mk = L.marker([sat.lat, sat.lon], { icon: pinIkonu(dolgu, sat.acik, secili === sat.anahtar, !sat.kayitli && !sat.sabit), title: sat.ad })
       // Sabit yer pini -> Sabit Yer Detayı; kayitli mekan pini -> Mekan Sayfası; cevredeki yeni yer -> paneldeki karti
@@ -287,7 +298,7 @@ export default function Harita() {
       // Secili mesafe cemberi (1, 3, 10 ya da 30 km) ince kesik cizgiyle
       L.circle([m0.lat, m0.lon], { radius: yaricap, color: '#2563eb', weight: 1, opacity: 0.6, fill: false, dashArray: '4 4', interactive: false }).addTo(u)
     }
-  }, [satirlar, secili, konum?.lat, sehir, yaricap])
+  }, [satirlar, secili, konum?.lat, sehir, yaricap, alanNo, haritaAcik])
 
   // Liste degisince (arama, suzgec, sehir, mesafe) listedeki tum pinler ekrana sigar; panelin altinda kalmaz
   const pinAnahtari = satirlar.map((x) => x.anahtar).join('|')
@@ -313,7 +324,7 @@ export default function Harita() {
         maxZoom: 16
       })
     }
-  }, [pinAnahtari, uyari, yukleniyor && yavas])
+  }, [pinAnahtari, uyari, yukleniyor && yavas, haritaAcik])
 
   // Merkez ilk kez belli olunca harita oraya
   useEffect(() => {
@@ -321,7 +332,19 @@ export default function Harita() {
     if (!h || !merkez || sehir || satirlar.length) return
     elleHareket.current = false
     h.setView([merkez.lat, merkez.lon], Math.max(h.getZoom(), 15))
-  }, [merkez?.lat, merkez?.lon])
+  }, [merkez?.lat, merkez?.lon, haritaAcik])
+
+  // Kaydirma cakismasi: panel orta / buyukken harita parmagi cekmez (kilitli); panel yalnizca tutma cubugundan buyuyup kuculur.
+  // Panel kucukken harita kaydirilip yakinlastirilabilir. Yakinlastirma dugmeleri her zaman calisir.
+  useEffect(() => {
+    const h = harita.current
+    if (!h) return
+    const serbest = panel === 'kucuk'
+    for (const x of [h.dragging, h.touchZoom, h.doubleClickZoom, h.scrollWheelZoom, h.boxZoom]) {
+      if (serbest) x.enable()
+      else x.disable()
+    }
+  }, [panel, haritaAcik])
 
   const sec = (anahtar: string) => {
     setSecili(anahtar)
@@ -358,10 +381,10 @@ export default function Harita() {
     <div className="fixed inset-x-0 top-0 bottom-0 max-w-xl mx-auto z-10 flex flex-col bg-[#FAF6EC] dark:bg-[#16130F]">
       <Header title="Harita" subtitle={`${gorunen.length} kayıtlı mekan${sehir ? ` · ${sehir}` : ''}`} back />
       <div className="relative flex-1 min-h-0">
-        {/* Harita ustte tam genislik */}
-        <div ref={kutu} className="absolute inset-0 z-0" />
+        {/* Harita ustte tam genislik (yalnizca acikken) */}
+        {haritaAcik && <div ref={kutu} className="absolute inset-0 z-0" />}
         {/* Harita acilirken bos ekran yerine iskelet pinler */}
-        {mekanHam === undefined && (
+        {haritaAcik && mekanHam === undefined && (
           <div className="absolute inset-0 z-[400] pointer-events-none" aria-hidden="true">
             {[
               [30, 30],
@@ -375,6 +398,7 @@ export default function Harita() {
           </div>
         )}
         {/* Ust bilgi: yukleniyor / son guncelleme / uyari */}
+        {haritaAcik && (
         <div ref={ustKutu} className="absolute top-2 left-2 right-14 z-[500] flex flex-col items-start gap-1.5 pointer-events-none">
           {yukleniyor && (
             <span className="pointer-events-auto inline-flex items-center gap-1.5 text-[12px] font-semibold rounded-full bg-white/95 dark:bg-[#231E18]/95 px-3 py-1.5 shadow">
@@ -412,8 +436,9 @@ export default function Harita() {
             </div>
           )}
         </div>
+        )}
         {/* Kaydirinca ortada "Bu bolgede ara" */}
-        {buBolge && panel !== 'buyuk' && (
+        {haritaAcik && buBolge && panel !== 'buyuk' && (
           <button
             className="absolute z-[500] left-1/2 -translate-x-1/2 lz-btn-primary !min-h-[48px] !py-2 !px-4 text-[14px] shadow-lg whitespace-nowrap"
             style={{ bottom: `calc(${PANEL_H[panel]} + 4rem + env(safe-area-inset-bottom) + 12px)` }}
@@ -428,9 +453,25 @@ export default function Harita() {
         <div
           ref={panelKutu}
           className="absolute inset-x-0 bottom-0 z-[600] bg-[#FAF6EC] dark:bg-[#221C15] rounded-t-[22px] shadow-[0_-6px_24px_rgba(0,0,0,0.18)] flex flex-col transition-[height] duration-200"
-          style={{ height: panel === 'buyuk' ? '100%' : `calc(${PANEL_H[panel]} + 4rem + env(safe-area-inset-bottom))` }}
-          data-panel={panel}
+          style={{ height: !haritaAcik || panel === 'buyuk' ? '100%' : `calc(${PANEL_H[panel]} + 4rem + env(safe-area-inset-bottom))` }}
+          data-panel={haritaAcik ? panel : 'tam'}
         >
+          {/* Harita kapaliyken panel yok: liste tam ekran; ustte tek dugme "Haritayı Göster" */}
+          {!haritaAcik && (
+            <div className="px-4 pt-3 pb-1">
+              <button
+                className="lz-btn-primary w-full !min-h-[48px] text-[14px]"
+                onClick={() => {
+                  setPanel('orta')
+                  setHaritaAcik(true)
+                }}
+                data-harita-goster
+              >
+                Haritayı Göster
+              </button>
+            </div>
+          )}
+          {haritaAcik && (
           <div
             className="pt-2 pb-1 flex justify-center cursor-grab touch-none select-none"
             onPointerDown={(e) => {
@@ -452,6 +493,7 @@ export default function Harita() {
           >
             <span className="w-11 h-1.5 rounded-full bg-[#c4c4c8] dark:bg-[#3A3228]" />
           </div>
+          )}
           <div className="px-4 pb-2 space-y-2">
             <div className="flex items-center gap-2">
               <span className={`flex-1 text-[13px] font-semibold ${T_BASLIK}`}>
