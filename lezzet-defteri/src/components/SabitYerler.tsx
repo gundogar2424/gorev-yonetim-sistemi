@@ -8,7 +8,7 @@ import { esles } from '../lib/arama'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { useMerkez } from '../lib/merkez'
 import { MESAFE_KM, MesafeCipleri } from './DahaFazla'
-import { SABIT_CIPLER, SABIT_EK, SABIT_KISISEL, SABIT_TURLER, YOK, acikMi, durumYazi, ucretTuru, useKapak, useSabitYerler, type SabitCip, type SabitYer } from '../lib/sabit'
+import { SABIT_EK, SABIT_KISISEL, SABIT_TURLER, YOK, acikMi, durumYazi, ucretTuru, useKapak, useSabitYerler, type SabitCip, type SabitYer } from '../lib/sabit'
 import { T_BASLIK, T_GOVDE, T_SOLUK } from './ui'
 
 // Varsayilan kulturel kapak: fotograf yoksa ya da yuklenemezse ayni boyda, bosluk kalmaz
@@ -121,12 +121,29 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
           81 ilde {hepsi.length.toLocaleString('tr')} sabit yer gömülü
         </p>
       )}
-      <div className="flex flex-wrap gap-1.5" data-sabit-cipler>
-        {SABIT_CIPLER.map((c) => (
-          <button key={c} className={`lz-chip !min-h-[48px] text-[13px] ${secili(c) ? 'lz-chip-on' : ''}`} onClick={() => cipBas(c)}>
+      {/* Tür çipleri yatay kaydirilan tek satir; ek suzgecler ve kisisel listeler ayri satirlarda */}
+      <div data-sabit-cipler className="space-y-1.5">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4" data-sabit-tur-satir>
+          {(['Tümü', ...SABIT_TURLER] as SabitCip[]).map((c) => (
+          <button key={c} className={`lz-chip flex-shrink-0 whitespace-nowrap !min-h-[48px] text-[13px] ${secili(c) ? 'lz-chip-on' : ''}`} onClick={() => cipBas(c)}>
             {c}
           </button>
-        ))}
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 [&>button]:justify-center [&>button]:!px-1 [&>button]:!whitespace-normal [&>button]:leading-tight [&>button]:text-center" data-sabit-ek-satir>
+          {(SABIT_EK as readonly SabitCip[]).map((c) => (
+          <button key={c} className={`lz-chip flex-shrink-0 whitespace-nowrap !min-h-[48px] text-[13px] ${secili(c) ? 'lz-chip-on' : ''}`} onClick={() => cipBas(c)}>
+            {c}
+          </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-1.5 [&>button]:justify-center [&>button]:!px-1 [&>button]:!whitespace-normal [&>button]:leading-tight [&>button]:text-center" data-sabit-kisi-satir>
+          {(SABIT_KISISEL as readonly SabitCip[]).map((c) => (
+          <button key={c} className={`lz-chip flex-shrink-0 whitespace-nowrap !min-h-[48px] text-[13px] ${secili(c) ? 'lz-chip-on' : ''}`} onClick={() => cipBas(c)}>
+            {c}
+          </button>
+          ))}
+        </div>
       </div>
       <MesafeCipleri km={dkm} sec={(k) => setDkm(dkm === k ? 0 : k)} />
       <input className="lz-input w-full" placeholder="Ara: ad, ilçe, tür" value={ara} onChange={(e) => setAra(e.target.value)} data-sabit-ara />

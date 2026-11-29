@@ -273,7 +273,8 @@ export default function Harita() {
     for (const sat of satirlar) {
       const dolgu = sat.kayitli ? renk(sat.kayitli) : sat.sabit ? SABIT_RENK : '#A0603F'
       const mk = L.marker([sat.lat, sat.lon], { icon: pinIkonu(dolgu, sat.acik, secili === sat.anahtar, !sat.kayitli && !sat.sabit), title: sat.ad })
-      mk.on('click', () => sec(sat.anahtar))
+      // Sabit yer pini -> Sabit Yer Detayı; kayitli mekan pini -> Mekan Sayfası; cevredeki yeni yer -> paneldeki karti
+      mk.on('click', () => (sat.sabit ? navigate(`/sabit/${sat.sabit.id}`) : sat.kayitli ? navigate(`/mekan/${sat.kayitli.id}`) : sec(sat.anahtar)))
       g.addLayer(mk)
       sinir.push([sat.lat, sat.lon])
     }

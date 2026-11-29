@@ -31,8 +31,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
-import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, isimAra, metindeIsim, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
+import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, isimAra, metindeIsim, yalnizIsimMi, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
 import { SabitYerListesi } from '../components/SabitYerler'
+import { planHavuzu, sabitAcikUygula, sabitYukle } from '../lib/sabit'
 import { BiletFormu, EtkinlikListesi, etkinliktenForm, type BiletForm } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
@@ -100,14 +101,19 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
         /* etkinlik listesi alinamadi: plan etkinliksiz yapilir */
       }
     }
+    // Durak havuzu: o sehrin gomulu sabit yerleri (Kültürel yerler'de secili sehir; Gezimi Planla'da anlatilan sehir)
+    const havuzSehri = etkSehri ?? ''
+    const sabitHavuz = havuzSehri ? planHavuzu(await sabitYukle(), havuzSehri, sehrinIli(havuzSehri), new Set((await lzDb.sabitIsaret.toArray()).filter((x) => x.istek || x.favori).map((x) => x.id))) : []
     setMesgul('Plan hazırlanıyor…')
     try {
       const p = await aiGeziPlan({ anlatim: y.anlatim, gun: y.gun ?? 1, kimlerle: y.kimlerle ?? '', cikis: y.cikis ?? '', cocuk: y.cocuk, cocukYas: y.cocukYas, baslangic: baslangicYazi(y.baslangic),
         etkinlikler: gunEtk.map((e) => `${e.ad} | ${e.tarih} ${e.saat || 'saat belirtilmemiş'} | ${e.yer || 'yer belirtilmemiş'}`),
+        sabit: sabitHavuz.map((h) => `${h.ad} (${[h.tur, h.ilce].filter(Boolean).join(', ')})`),
         ...(kultur ? { kultur: { saat: y.sure ?? 3, yer: seciliSehir, kayitli: kulturelKayitli.filter((m) => sehirAyni(m.sehir ?? '')).map((m) => [m.ad, m.ilce, m.sehir].filter(Boolean).join(', ')) } } : {})
       })
       if (!p.gunler.some((g) => g.length)) throw new Error(kultur ? 'Kültürel mekan yok' : 'Plan çıkarılamadı. Nereye gideceğini biraz daha açık yaz.')
-      const k = planKur({ ...y, aiCagri: y.aiCagri + 1, etkinlikler: gunEtk }, p)
+      // Gomulu sabit yerlerin Açık / Kapalı bilgisi kendi verisinden (Google aramasi harcanmaz)
+      const k = sabitAcikUygula(planKur({ ...y, aiCagri: y.aiCagri + 1, etkinlikler: gunEtk }, p), sabitHavuz)
       // O saatte kapali kalan durak varsa sohbette yazilir
       const kapali = kapaliDuraklar(k).map((metin) => ({ kim: 'ai' as const, metin }))
       // Sohbette once kahvalti mekani, sonra muze / kulturel mekan listesi, sonra o gunun etkinlik listesi; hepsi asagidaki tek planda
@@ -191,7 +197,8 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
     if (!metin || mesgul) return
     setYazi('')
     setHata('')
-    const soru = bilgiSorusuMu(metin) && !planIstegiMi(metin)
+    // Yalnizca isim yazildiysa (ör. "Ali Congun"): plan sorulari sorulmaz, dogrudan o ismin etkinlikleri (onbelleksiz)
+    const soru = (bilgiSorusuMu(metin) || yalnizIsimMi(metin)) && !planIstegiMi(metin)
     // 1) Bilgi sorusu: her durumda (plan varken ya da soru beklenirken de) dogrudan cevap; plan ve bekleyen soru aynen kalir
     if (soru) {
       const y: GeziDurum = { ...d, sohbet: [...d.sohbet, { kim: 'ben', metin }] }
@@ -277,6 +284,12 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
               ))}
             </select>
           </label>
+        )}
+        {/* Biletlerim: [Şehir]'de Bu Hafta ekranindaki ile ayni liste */}
+        {kultur && (
+          <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => navigate('/sakarya-bu-hafta?sekme=bilet')} data-kultur-biletlerim>
+            Biletlerim
+          </button>
         )}
         {/* SOHBET KUTUSU */}
         <div className="lz-card p-3 space-y-2" data-gezi-sohbet>
@@ -432,7 +445,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
             )}
           </div>
         )}
-        {/* TEK SIRA: 1. sohbet, 2. plan karti, 3. Kayıtlı kültürel mekanlarım (+ Biletlerim), 4. Etkinlikler / Sabit Yerler, 5. liste */}
+        {/* TEK SIRA: 1. Şehir seç, (Biletlerim), 2. sohbet, 3. plan karti, 4. Kayıtlı kültürel mekanlarım, 5. Etkinlikler / Sabit Yerler, 6. liste */}
         {/* Kayitli kulturel mekanlar: Mekanlarim listesinde (yakindan uzaga; Sehir sec ve Yakininda ile) */}
         {kultur && (
           <Link
@@ -451,12 +464,6 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
           >
             {`Kayıtlı kültürel mekanlarım · ${sehrinIli(seciliSehir)}${sehirdeKulturel ? ` · ${sehirdeKulturel}` : ''}`}
           </Link>
-        )}
-        {/* Biletlerim: [Şehir]'de Bu Hafta ekranindaki ile ayni liste */}
-        {kultur && (
-          <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => navigate('/sakarya-bu-hafta?sekme=bilet')} data-kultur-biletlerim>
-            Biletlerim
-          </button>
         )}
         {/* Planin altinda: secili sehrin tarih sirasina gore etkinlik listesi (Bu Hafta ile ayni 30 gunluk arama, ayni kartlar) */}
         {kultur && (

@@ -220,3 +220,38 @@ export function yakindakiler(y: SabitYer, hepsi: SabitYer[], km = 10): { y: Sabi
     .filter((o) => o.km <= km)
     .sort((a, b) => a.km - b.km)
 }
+
+// PLAN DURAK HAVUZU: o sehrin gomulu sabit yerleri (isaretliler once, sonra muze / oren yeri / tarihi yer…; fotografli olanlar once)
+const TUR_ONCELIK = ['Müze', 'Ören Yeri', 'Antik Kent', 'Tarihi Yer', 'Kale', 'Milli Park', 'Tabiat Parkı', 'Kültür Merkezi', 'Galeri', 'Anıt', 'Cami', 'Kilise', 'Mesire Alanı']
+export function planHavuzu(hepsi: SabitYer[], sehir: string, il: string, isaretli: Set<string>, n = 40): SabitYer[] {
+  const p = (y: SabitYer) => (isaretli.has(y.id) ? -100 : 0) + (TUR_ONCELIK.indexOf(y.tur) + 1 || 50) + (y.foto ? 0 : 20)
+  return hepsi
+    .filter((y) => !y.restorasyon && (y.sehir === sehir || y.il === il))
+    .sort((a, b) => p(a) - p(b) || a.ad.localeCompare(b.ad, 'tr'))
+    .slice(0, n)
+}
+const sadeAd = (x: string) => x.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '')
+// Plandaki sabit yer duraklari: Açık / Kapalı gomulu veriden (Google aramasi harcanmaz). Acilistan once ise saat acilisa cekilir.
+export function sabitAcikUygula<T extends { baslangic?: string; plan?: { gunler: GeziDurak[][] } }>(d: T, havuz: SabitYer[]): T {
+  if (!d.plan || !havuz.length) return d
+  const gunler = d.plan.gunler.map((g, gi) =>
+    g.map((x) => {
+      const y = havuz.find((h) => sadeAd(h.ad) === sadeAd(x.ad))
+      if (!y) return x
+      if (y.restorasyon) return { ...x, acik: 'kapali' as const, acikNot: 'Kapalı / Restorasyonda' }
+      let tarih = new Date()
+      if (d.baslangic) {
+        const [a, b, c] = d.baslangic.split('-').map(Number)
+        tarih = new Date(a, b - 1, c + gi)
+      }
+      const s = aktifSaat(y, tarih)
+      if (!s) return { ...x, acik: 'bilinmiyor' as const, acikNot: '' }
+      if (d.baslangic && s.kapaliGunler.includes(tarih.getDay())) return { ...x, acik: 'kapali' as const, acikNot: tekSaatYazi(s) }
+      let saat = x.saat
+      if (/^\d{1,2}:\d{2}$/.test(saat) && dk(saat) < dk(s.ac)) saat = s.ac
+      const acik = !/^\d{1,2}:\d{2}$/.test(saat) ? ('bilinmiyor' as const) : dk(saat) < dk(s.kapa) ? ('acik' as const) : ('kapali' as const)
+      return { ...x, saat, acik, acikNot: tekSaatYazi(s) }
+    })
+  )
+  return { ...d, plan: { ...d.plan, gunler } }
+}

@@ -327,6 +327,17 @@ const ISIM_DISI = new Set(
     'anadolu avrupa yakası bilet bileti biletleri sonu ilgili hakkında araştır ara bak bul lütfen acaba şu şuna ile ve veya ya da mı? ' +
     'pazartesi salı çarşamba perşembe cuma cumartesi pazar bir iki üç otuz yedi tüm hepsi önümüzdeki gelecek sonraki').split(' ')
 )
+// Sohbete yalnizca bir isim yazildi mi (ör. "Ali Congun"): 1-4 kelime, hepsi buyuk harfle baslar, sehir / gun / soru kelimesi yok
+export function yalnizIsimMi(metin: string): boolean {
+  const k = metin.trim().replace(/[?.!]+$/, '').split(/\s+/).filter(Boolean)
+  if (!k.length || k.length > 4) return false
+  if (!k.every((w) => /^\p{Lu}/u.test(w))) return false
+  // Yaygin sozcukler isim sayilmaz ("Müze", "Merhaba", "Kahvaltı"…)
+  const yaygin = /^(müze|müzeler|müzesi|cami|kale|kilise|park|saray|köprü|plan|program|gezi|kahvaltı|yemek|merhaba|selam|teşekkürler|tamam|evet|hayır)$/
+  if (k.some((w) => yaygin.test(w.toLocaleLowerCase('tr')))) return false
+  const isim = metindeIsim(metin)
+  return !!isim && isim.split(' ').length === k.length
+}
 export function metindeIsim(metin: string): string {
   const iller = new Set(ILLER.flatMap((x) => x.toLocaleLowerCase('tr').split(' ')))
   const kalan = metin

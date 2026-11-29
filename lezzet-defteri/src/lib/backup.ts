@@ -112,9 +112,28 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   let atlandi = 0
   let mekan = 0
   await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret], async () => {
-    // Sabit yer isaretleri: telefonda olan kalir, olmayan eklenir
+    // Sabit yer isaretleri: uzerine yazilmaz, birlestirilir; eski isaret silinmez (Gitmek istiyorum / Gittim / Favori acik kalir,
+    // not telefonda varsa o kalir, ziyaretler tarih + not ile birlestirilir)
     for (const x of data.sabitIsaret ?? []) {
-      if (x?.id && !(await lzDb.sabitIsaret.get(x.id))) await lzDb.sabitIsaret.put(x)
+      if (!x?.id) continue
+      const e = await lzDb.sabitIsaret.get(x.id)
+      if (!e) {
+        await lzDb.sabitIsaret.put(x)
+        continue
+      }
+      const zl = [...(e.ziyaretler ?? [])]
+      for (const z of x.ziyaretler ?? []) if (!zl.some((o) => o.tarih === z.tarih && (o.not ?? '') === (z.not ?? ''))) zl.push(z)
+      const tarihler = [e.gittimTarih, x.gittimTarih, ...zl.map((z) => z.tarih)].filter(Boolean).sort() as string[]
+      await lzDb.sabitIsaret.put({
+        ...x,
+        ...e,
+        istek: !!(e.istek || x.istek) || undefined,
+        gittim: !!(e.gittim || x.gittim) || undefined,
+        favori: !!(e.favori || x.favori) || undefined,
+        not: e.not || x.not,
+        ziyaretler: zl.length ? zl : undefined,
+        gittimTarih: tarihler.pop()
+      })
     }
     // Dikkatimi Çeken Yerler: ayni kaynak (link) ya da ayni ad + sehir atlanir
     const mevcutDikkat = await lzDb.dikkat.toArray()

@@ -254,6 +254,14 @@ export async function siraTekrar(id: number, zorla = false): Promise<void> {
 }
 
 // Yanlislikla tarif olarak eklendiyse: (bu siradan eklenen) tarifi sil, mekan olarak yeniden isle
+// "Bu Dikkatimi Çeken Yer": bu siranin ekledigi tarif silinir, sira kaydi kaldirilir; link Dikkatimi Çeken Yerler'de yeniden islenir
+export async function dikkatOlarakTekrar(id: number): Promise<string> {
+  const x = await lzDb.sira.get(id)
+  if (!x) return ''
+  if (x.recipeId && !x.mesaj.startsWith('Bu tarif zaten')) await deleteRecipe(x.recipeId)
+  await lzDb.sira.delete(id)
+  return x.girdi
+}
 export async function mekanOlarakTekrar(id: number): Promise<void> {
   const x = await lzDb.sira.get(id)
   if (!x) return

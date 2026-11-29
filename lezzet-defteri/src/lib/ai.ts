@@ -2039,6 +2039,7 @@ export async function aiGeziPlan(b: {
   baslangic?: string // "2026-12-05 Cumartesi" ya da bos (bilinmiyor)
   kultur?: { saat: number; yer: string; kayitli: string[] } // Kültürel yerler: yalnizca kulturel mekanlar, tek gun
   etkinlikler?: string[] // plan gunlerinde o sehirdeki etkinlikler: "ad | tarih saat | yer" (etkinlik aramasindan; uydurulmaz)
+  sabit?: string[] // gomulu sabit kulturel yerler (o sehirde): "ad (tür, ilçe)"; acik / kapali uygulamada gomulu veriden bulunur
 }): Promise<{ baslik: string; gunler: GeziDurakAi[][] }> {
   const kulturKural = b.kultur
     ? 'KÜLTÜREL PLAN: ağırlık müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri, tiyatro binası gibi kültürel mekanlarda olsun. Alışveriş, eğlence yeri KOYMA. ' +
@@ -2050,6 +2051,10 @@ export async function aiGeziPlan(b: {
     ? 'ETKİNLİKLER: kullanıcı mesajının sonunda "O günkü etkinlikler" listesi var (gerçek etkinlik aramasından). Kullanıcı etkinlik istediyse ya da saatler uyuyorsa bu listeden uygun olanı plana durak olarak koy: saatini etkinliğin saatine göre yaz, tur: "Etkinlik". ' +
       'Listede OLMAYAN etkinlik UYDURMA. etkinlik: durak bu listeden biriyse o etkinliğin adını AYNEN yaz; değilse boş bırak. '
     : 'etkinlik: boş bırak. '
+  const sabitKural = b.sabit?.length
+    ? 'GÖMÜLÜ SABİT YERLER: kullanıcı mesajının sonunda "Gömülü sabit yerler" listesi var (müze, ören yeri, tarihi yer…). Kültürel durakları öncelikle bu listeden ve kayıtlı mekanlardan seç; adını listedeki gibi AYNEN yaz. ' +
+      'Bu listedeki yerler için Google’da çalışma saati ARAMA: acik "bilinmiyor", acikNot boş bırak (uygulama kendi verisinden doldurur). '
+    : ''
   const cocukKural = b.cocuk
     ? 'ÇOCUK VAR: yürüme kısa olsun (duraklar arası en fazla 10 dk yürüme), merdivensiz ve bebek arabasına uygun yerler seç, yemekleri erken saate koy (öğle en geç 12:30, akşam en geç 18:30), ' +
       'geç saate (19:00 sonrası) konser, tiyatro, gösteri KOYMA, her günün ortasına bir oyun molası (park, oyun alanı) koy. ' +
@@ -2062,6 +2067,7 @@ export async function aiGeziPlan(b: {
       'saat: SS:DD. ad: yerin adı. tur: tek-iki kelime (ör. Kahvaltı, Müze, Manzara, Yürüyüş, Mola, Oyun molası, Akşam yemeği). aciklama: tek kısa cümle, neden / ne yapılır. ' +
       cocukKural +
       kulturKural +
+      sabitKural +
       etkinlikKural +
       'AÇIK / KAPALI: her durağın o GÜN ve o SAATTE açık olup olmadığını Google’da çalışma saatlerine bakarak kontrol et. Kapalıysa o saate KOYMA: saatini açık olduğu bir saate çek. ' +
       'acik: "acik" (o saatte açık olduğunu doğruladın), "kapali" (o saatte kapalı ama saatini değiştiremedin), "bilinmiyor" (çalışma saatini bulamadın; UYDURMA). ' +
@@ -2080,6 +2086,7 @@ export async function aiGeziPlan(b: {
         ? `\nSüre: ${b.kultur.saat} saat${b.kultur.yer ? `\nSeçili şehir (anlattıklarımda başka şehir / yer yoksa burası; başka şehir yazdıysam o şehri kullan): ${b.kultur.yer}` : ''}` +
           (b.kultur.kayitli.length ? `\nSeçili şehirdeki kayıtlı kültürel mekanlarım (yakınsa ve uygunsa kullan): ${b.kultur.kayitli.slice(0, 30).join(', ')}` : '')
         : '') +
+      (b.sabit?.length ? `\nGömülü sabit yerler:\n${b.sabit.slice(0, 40).join('\n')}` : '') +
       (b.etkinlikler?.length ? `\nO günkü etkinlikler:\n${b.etkinlikler.slice(0, 25).join('\n')}` : ''),
     {
       type: 'object',

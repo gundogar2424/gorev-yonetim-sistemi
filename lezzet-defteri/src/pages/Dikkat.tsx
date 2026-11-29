@@ -7,6 +7,8 @@ import { apiAnahtari, saglayici } from '../lib/ai'
 import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi, dikkatAdi, dikkatLinki } from '../lib/dikkat'
 import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
+import { fotoOku } from '../lib/image'
+import { dikkatHtml, dosyaPaylas } from '../lib/paylas'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { merkezAl, useMerkez } from '../lib/merkez'
 import { MESAFE_KM, MesafeCipleri } from '../components/DahaFazla'
@@ -112,12 +114,14 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
   const [isYerinde, setIsYerinde] = useState<'' | 'evet' | 'hayir'>('')
   const [alaka, setAlaka] = useState(x.alaka)
   const [guven, setGuven] = useState(x.guven)
+  const [foto, setFoto] = useState(x.foto) // Düzenle: fotoğraf da degisir
   const fikir = kategori === 'fikir'
   const baslat = () => {
     setF({
       ad: x.ad,
       ulke: x.ulke ?? '',
       neIcin: x.neIcin,
+      kaynak: x.kaynak,
       adimlar: (x.adimlar ?? []).join('\n'),
       malzemeler: (x.malzemeler ?? []).join('\n'),
       urunler: x.urunler.join('\n'),
@@ -135,6 +139,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       telefon: x.telefon
     })
     setKategori(x.kategori)
+    setFoto(x.foto)
     setIsYerinde(x.isYerinde === undefined ? '' : x.isYerinde ? 'evet' : 'hayir')
     setAlaka(x.alaka)
     setGuven(x.guven)
@@ -156,6 +161,8 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       kategori,
       ulke: (f.ulke ?? '').trim(),
       neIcin: (f.neIcin ?? '').trim().slice(0, 200),
+      kaynak: (f.kaynak ?? '').trim() || x.kaynak,
+      foto,
       etiketler: virgul(f.etiketler ?? '').slice(0, 10),
       alaka,
       guven,
@@ -187,9 +194,15 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
   )
   return (
     <>
-      <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" onClick={baslat} data-secim-duzenle>
-        Düzenle
-      </button>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" onClick={baslat} data-secim-duzenle>
+          Düzenle
+        </button>
+        {/* Paylaş: mekan paylasimi gibi tek HTML dosyasi */}
+        <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" onClick={() => void (async () => dosyaPaylas(dikkatAdi(x), await dikkatHtml(x), '', x.kategori === 'fikir' ? 'Fikri paylaş' : 'Firmayı paylaş'))()} data-dikkat-paylas>
+          Paylaş
+        </button>
+      </div>
       <Sheet open={ac} onClose={() => setAc(false)} title="Düzenle">
         <div className="space-y-3" data-tam-duzenle>
           {kutu(fikir ? 'Fikir adı' : 'Firma adı', 'ad', false, x.hesapIpucu ? `İpucu: @${x.hesapIpucu}` : 'Adını yaz')}
@@ -200,6 +213,20 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
             {turCip('fikir', 'Fikir')}
           </div>
           {kutu('Ülke', 'ulke', false, 'örnek: Türkiye, Hindistan')}
+          {kutu('Video linki', 'kaynak', false, 'https://…')}
+          <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Fotoğraf</div>
+          <div className="flex items-center gap-2" data-duzenle-foto>
+            <Thumb src={foto} className="w-16 h-12 rounded-lg" />
+            <label className="lz-btn-soft flex-1 !min-h-[48px] text-[13px] cursor-pointer">
+              Fotoğraf seç
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => { const fl = e.target.files?.[0]; if (fl) void fotoOku(fl).then(setFoto) }} />
+            </label>
+            {foto && (
+              <button className="lz-btn-soft !min-h-[48px] !px-3 text-[13px]" onClick={() => setFoto('')}>
+                Kaldır
+              </button>
+            )}
+          </div>
           {fikir && (
             <>
               <div className={`text-[13px] font-semibold ${T_BASLIK}`}>İş yerinde yapılabilir</div>
@@ -384,14 +411,14 @@ export default function Dikkat() {
               {ad}
             </button>
           ))}
+          {/* İş yerinde yapılabilir: yalnizca Fikir cipi seciliyken (acilinca yalnizca Evet olanlar) */}
+          {cip === 'fikir' && (
+            <button className={`lz-chip !min-h-[48px] text-[13.5px] ${isYeri ? 'lz-chip-on' : ''}`} onClick={() => setIsYeri(!isYeri)} data-isyeri-suzgec>
+              İş yerinde yapılabilir
+            </button>
+          )}
         </div>
         <MesafeCipleri km={dkm} sec={setDkm} />
-        {/* Fikir listesinde: İş yerinde yapılabilir suzgeci (acilinca yalnizca Evet olanlar) */}
-        {cip === 'fikir' && (
-          <button className={`lz-chip !min-h-[48px] text-[13.5px] ${isYeri ? 'lz-chip-on' : ''}`} onClick={() => setIsYeri(!isYeri)} data-isyeri-suzgec>
-            İş yerinde yapılabilir
-          </button>
-        )}
         {etiket && (
           <button className="lz-chip !bg-lz-600 !border-lz-600 !text-white" onClick={() => setSp({}, { replace: true })} data-dikkat-etiket>
             Etiket: {etiket} ✕
@@ -426,8 +453,7 @@ export default function Dikkat() {
               <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${x.ad ? T_BASLIK : T_SOLUK}`}>{dikkatAdi(x)}</div>
               {x.kategori === 'fikir' ? (
                 <div className={`text-[12px] ${T_SOLUK}`}>
-                  Fikir · {x.ulke || YOK}
-                  {x.isYerinde !== undefined && ` · İş yerinde: ${x.isYerinde ? 'Evet' : 'Hayır'}`}
+                  Fikir · {x.ulke || YOK} · İş yerinde yapılabilir: {x.isYerinde === undefined ? YOK : x.isYerinde ? 'Evet' : 'Hayır'}
                 </div>
               ) : (
                 <div className={`text-[12px] ${T_SOLUK}`}>

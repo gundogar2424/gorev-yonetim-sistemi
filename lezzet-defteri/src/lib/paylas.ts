@@ -4,7 +4,7 @@
 //  - Thermomix pisirme modu: adim adim, sayacli, etkilesimli HTML
 // Her HTML dosyasinin icine tarifin verisi (JSON) gomulur; karsi tarafta
 // Lezzet Defteri varsa "Tarif ekle → Dosyadan" ile deftere tek dokunusla alinir.
-import type { LzMekan, LzRecipe, LzSabitIsaret } from '../types'
+import type { LzDikkat, LzMekan, LzRecipe, LzSabitIsaret } from '../types'
 import type { SabitYer } from './sabit'
 import { kartResmi, type KartBilgi } from './kart'
 import { haritadaAcLinki, yolTarifiLinki, yorumlarLinki } from './mekan'
@@ -375,6 +375,24 @@ ${y.acik ? `<div class="kart"><h2>Açıklama</h2><div class="not">${k(y.acik)}</
 ${isr?.not ? `<div class="kart"><h2>Notum</h2><div class="not">${k(isr.not)}</div></div>` : ''}
 <div class="alt">My Life ile paylaşıldı · Kaynak: Wikidata / Wikimedia Commons</div>`
   return sayfa(y.ad, govde, '{}')
+}
+
+// DIKKATIMI CEKEN YER / FIKIR PAYLASIMI: mekan paylasimi gibi tek HTML dosyasi
+export async function dikkatHtml(x: LzDikkat): Promise<string> {
+  const foto = await kucukFoto(x.foto)
+  const fikir = x.kategori === 'fikir'
+  const ad = x.ad || (fikir ? 'Fikir' : 'Dikkatimi çeken yer')
+  const satir = (b: string, d?: string) => (d ? `<li><label><b>${k(b)}:</b> ${k(d)}</label></li>` : '')
+  const liste = (b: string, l?: string[]) => (l?.length ? `<div class="kart"><h2>${k(b)}</h2><ul class="m">${l.map((o) => `<li><label>${k(o)}</label></li>`).join('')}</ul></div>` : '')
+  const link = (u: string, y: string) => (u ? `<a class="btn y" href="${k(u)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">${k(y)}</a>` : '')
+  const nokta = x.lat !== undefined && x.lon !== undefined ? `${x.lat},${x.lon}` : [x.ad, x.adres, x.ilce, x.sehir].filter(Boolean).join(', ')
+  const govde = `${foto ? `<img class="foto" src="${k(foto)}" alt="">` : ''}
+<h1>${k(ad)}</h1><div class="meta">${k(fikir ? ['Fikir', x.ulke].filter(Boolean).join(' · ') : [x.firmaTuru, x.ilce, x.sehir].filter(Boolean).join(' · '))}</div>
+${x.neIcin ? `<div style="margin-top:8px"><span class="pill">Ne için: ${k(x.neIcin)}</span></div>` : ''}
+<div class="kart" style="display:grid;gap:8px">${link(x.kaynak && /^https?:/.test(x.kaynak) ? x.kaynak : '', 'Videoyu aç')}${!fikir && nokta ? link(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(nokta)}`, 'Yol tarifi') : ''}${link(x.web, 'Web sitesi')}</div>
+${fikir ? liste('Nasıl yapılıyor', x.adimlar) + liste('Malzeme', x.malzemeler) + `<div class="kart"><ul class="m">${satir('İş yerinde yapılabilir', x.isYerinde === undefined ? 'Belirtilmemiş' : x.isYerinde ? 'Evet' : 'Hayır')}</ul></div>` : `<div class="kart"><h2>İletişim</h2><ul class="m">${satir('Adres', x.adres)}${satir('Telefon', x.telefon)}${satir('Mail', x.mail)}${satir('Instagram', x.instagram ? `@${x.instagram.ad}` : '')}${satir('Fiyat', x.fiyat)}</ul></div>` + liste('Ürünler', x.urunler)}
+<div class="alt">My Life ile paylaşıldı</div>`
+  return sayfa(ad, govde, '{}')
 }
 
 // MEKAN PAYLASIMI: arkadasa duz yazi (WhatsApp vb.); uygulama gerekmez.
