@@ -1,14 +1,17 @@
 // DIKKATIMI CEKEN YERLER: kaydetme, tekrar kontrolu, baglanti yardimcilari.
 import { lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
-import { aiDikkatBul } from './ai'
+import { aiDikkatBul, type DikkatBilgi } from './ai'
 import { uzaktanFotoIndir } from './image'
 
-export const DIKKAT_CIPLER: ['' | 'kulturel' | 'urun', string][] = [
+export const DIKKAT_CIPLER: ['' | 'kulturel' | 'urun' | 'fikir', string][] = [
   ['', 'Tümü'],
   ['kulturel', 'Kültürel'],
-  ['urun', 'Ürün / Mağaza']
+  ['urun', 'Ürün / Mağaza'],
+  ['fikir', 'Fikir']
 ]
+const turkiyeMi = (u: string | undefined) => !u || /^t[uü]rk/i.test(u.trim())
+export const yurtDisi = (x: Pick<LzDikkat, 'ulke'>) => !turkiyeMi(x.ulke)
 export const FIRMA_TURLERI = ['Üretici', 'Atölye', 'İthalatçı', 'Satıcı'] as const
 export const YOK = 'Belirtilmemiş'
 
@@ -41,7 +44,9 @@ function hesap(ham: string, taban: string, onEk = ''): LzHesap | undefined {
 }
 
 // Kaydet: tek Gemini aramasi ile firma adi, sehir, iletisim, urunler ve etiketler. Ayni link varsa yeniden eklenmez.
-export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: string) => void = () => undefined): Promise<{ id: number; yeni: boolean }> {
+// Tur emin degilse kayit yapilmaz; arama sonucu (bilgi) ile "Bu fikir mi, firma mı?" sorulur, secimle dikkatTamamla cagrilir (ikinci arama yok)
+export type KaydetSonuc = { id: number; yeni: boolean; belirsiz?: undefined } | { belirsiz: DikkatBilgi; kaynak: string; neIcin: string }
+export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: string) => void = () => undefined): Promise<KaydetSonuc> {
   const kaynak = girdi.trim()
   if (!kaynak) throw new Error('Link yapıştır ya da ad + semt yaz.')
   const eski = await dikkatVarMi(kaynak)
@@ -49,8 +54,18 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   durum('Firma bilgileri araştırılıyor…')
   const b = await aiDikkatBul(kaynak, neIcin.trim())
   if (!b?.ad?.trim()) throw new Error('Firma / yer bulunamadı. Linki ya da adı ve semti kontrol et.')
+  if (b.kategori === 'emin_degil') return { belirsiz: b, kaynak, neIcin }
+  return dikkatTamamla(b, kaynak, neIcin, b.kategori, durum)
+}
+// Kaydi tamamlar. tur: arama sonucu ya da kullanicinin tek dokunusla secimi (kayitta saklanir, bir daha sorulmaz)
+export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: string, secilenTur: string, durum: (s: string) => void = () => undefined): Promise<{ id: number; yeni: boolean }> {
+  const kategori: LzDikkat['kategori'] = secilenTur === 'fikir' ? 'fikir' : secilenTur === 'kulturel' ? 'kulturel' : 'urun'
+  const fikir = kategori === 'fikir'
   // Ayni ad + sehir (baska linkten) de yeniden eklenmez
-  const ayni = (await lzDb.dikkat.toArray()).find((x) => x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') && x.sehir.toLocaleLowerCase('tr') === String(b.sehir ?? '').trim().toLocaleLowerCase('tr'))
+  const ayni = (await lzDb.dikkat.toArray()).find(
+    // Fikirde sehir yok: ayni ad yeterli
+    (x) => fikir ? x.kategori === 'fikir' && x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') : false
+  ) ?? (await lzDb.dikkat.toArray()).find((x) => x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') && x.sehir.toLocaleLowerCase('tr') === String(b.sehir ?? '').trim().toLocaleLowerCase('tr'))
   if (ayni) return { id: ayni.id!, yeni: false }
   let foto = ''
   if (/^https:\/\//i.test(b.foto_url ?? '')) {
@@ -65,7 +80,15 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, n)
   const kayit: LzDikkat = {
     ad: b.ad.trim(),
-    kategori: b.kategori === 'kulturel' ? 'kulturel' : 'urun',
+    kategori,
+    ulke: String(b.ulke ?? '').trim(),
+    ...(fikir
+      ? {
+          adimlar: temiz(b.adimlar, 12),
+          malzemeler: temiz(b.malzemeler, 15),
+          ...(b.is_yerinde === 'evet' ? { isYerinde: true } : b.is_yerinde === 'hayir' ? { isYerinde: false } : {})
+        }
+      : {}),
     neIcin: neIcin.trim().slice(0, 200),
     foto,
     kaynak,
@@ -88,6 +111,9 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
     urunler: temiz(b.urunler, 12),
     etiketler: temiz(b.etiketler, 10),
     createdAt: Date.now()
+  }
+  if (fikir) {
+    Object.assign(kayit, { sehir: '', ilce: '', adres: '', lat: undefined, lon: undefined, fiyat: '', firmaTuru: '', kargo: '', toptan: '', web: '', mail: '', telefon: '', yalnizInstagram: false, instagram: undefined, tiktok: undefined, youtube: undefined, facebook: undefined, urunler: [] })
   }
   return { id: await lzDb.dikkat.add(kayit), yeni: true }
 }

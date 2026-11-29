@@ -244,7 +244,11 @@ export interface LzHesap {
 export interface LzDikkat {
   id?: number
   ad: string
-  kategori: 'kulturel' | 'urun' // Kültürel / Ürün-Mağaza
+  kategori: 'kulturel' | 'urun' | 'fikir' // Kültürel / Ürün-Mağaza / Fikir
+  ulke?: string // firmanin ya da fikrin ulkesi (Türkiye degilse "Yurt dışı")
+  adimlar?: string[] // Fikir: Nasıl yapılıyor (kisa adimlar)
+  malzemeler?: string[] // Fikir: Malzeme listesi
+  isYerinde?: boolean // Fikir: İş yerinde yapılabilir mi (undefined = belirtilmemiş)
   neIcin: string // "Ne için dikkatini çekti?" (zorunlu degil)
   foto: string // data URL ya da ''
   kaynak: string // kaydedilen link ya da yazilan "ad + semt"

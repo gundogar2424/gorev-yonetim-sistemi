@@ -2170,7 +2170,11 @@ export async function aiGeziDegistir(
 // Bulunamayan bilgi bos doner (uydurulmaz).
 export interface DikkatBilgi {
   ad: string
-  kategori: 'kulturel' | 'urun'
+  kategori: 'kulturel' | 'urun' | 'fikir' | 'emin_degil'
+  ulke: string
+  adimlar: string[]
+  malzemeler: string[]
+  is_yerinde: '' | 'evet' | 'hayir'
   sehir: string
   ilce: string
   adres: string
@@ -2198,7 +2202,15 @@ export async function aiDikkatBul(girdi: string, neIcin: string): Promise<Dikkat
   const v = await jsonCagri<DikkatBilgi>(
     'Kullanıcı dikkatini çeken bir yeri kaydediyor: ya kültürel bir yer (etkinlik mekanı, sahne, müze…) ya da ürün satan bir mağaza / atölye / firma (vazo, duvar kağıdı, esnek taş, traverten panel…). ' +
       'Verilen link (Instagram Reel, TikTok, YouTube, web sitesi) ya da "ad + semt" için Google’da araştır ve firmanın / yerin HERKESE AÇIK bilgilerini bul. Reel’deki profil, açıklama ve web sitesini de kullan. ' +
-      'ad: firma / yer adı. kategori: "kulturel" (etkinlik mekanı, sahne, müze gibi kültürel yer) ya da "urun" (ürün satan mağaza / atölye / firma). ' +
+      'ad: firma / yer adı ya da fikrin kısa adı. TÜR (kategori): ' +
+      '"urun": videoda dükkan, tabela, fiyat, adres ya da satış linki varsa (ürün satan mağaza / atölye / firma). ' +
+      '"kulturel": etkinlik mekanı, sahne, müze gibi kültürel yer. ' +
+      '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı varsa ve dükkan / adres YOKSA. ' +
+      '"emin_degil": firma mı fikir mi gerçekten anlaşılmıyorsa. ' +
+      'ulke: firmanın ya da fikrin (videonun) ülkesi, Türkçe adıyla (ör. "Türkiye", "Hindistan"); bulamazsan boş. ' +
+      'FİKİR ise: adres, telefon, web sitesi, mail ve firma iletişim bilgisi ARAMA, hepsini boş bırak, UYDURMA. adimlar: nasıl yapıldığı, kısa adımlar (ör. "MDF kes", "Duvara yapıştır", "Macun çek", "Rulo ile boya"); malzemeler: malzeme listesi (ör. "MDF", "Macun", "Zeytin yeşili boya"). ' +
+      'is_yerinde: MDF, ahşap, kesim, boya, montaj gibi iş yerinde yapılabilen bir işse "evet", değilse "hayir"; anlaşılmıyorsa boş, UYDURMA. Fikir değilse adimlar, malzemeler boş liste, is_yerinde boş. ' +
+      'YURT DIŞI: ülke Türkiye değilse Türkiye’de adres ARAMA, Türkiye adresi UYDURMA; yurt dışı firmaysa adresi o ülkeden yaz. ' +
       'sehir, ilce, adres: adres satırından; bulamazsan boş. enlem / boylam: doğru koordinat; bulamazsan 0. fiyat: yazıyorsa ürün / bilet fiyatı; yoksa boş. ' +
       'firma_turu: videodaki üretim görüntüsünden ya da sitedeki açıklamadan ANLAŞILIYORSA "Üretici", "Atölye", "İthalatçı" ya da "Satıcı"; anlaşılmıyorsa boş bırak, UYDURMA. ' +
       'kargo: kargo / gönderim bilgisi (ör. "Türkiye geneli kargo var"); toptan: toptan satış bilgisi (ör. "Toptan satış var"); bulamazsan boş. ' +
@@ -2210,10 +2222,14 @@ export async function aiDikkatBul(girdi: string, neIcin: string): Promise<Dikkat
     {
       type: 'object',
       additionalProperties: false,
-      required: ['ad', 'kategori', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
+      required: ['ad', 'kategori', 'ulke', 'adimlar', 'malzemeler', 'is_yerinde', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
       properties: {
         ad: metin,
-        kategori: { type: 'string', enum: ['kulturel', 'urun'] },
+        kategori: { type: 'string', enum: ['kulturel', 'urun', 'fikir', 'emin_degil'] },
+        ulke: metin,
+        adimlar: { type: 'array', items: metin },
+        malzemeler: { type: 'array', items: metin },
+        is_yerinde: { type: 'string', enum: ['', 'evet', 'hayir'] },
         sehir: metin,
         ilce: metin,
         adres: metin,

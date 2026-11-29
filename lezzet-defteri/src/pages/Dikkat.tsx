@@ -4,7 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
 import { apiAnahtari, saglayici } from '../lib/ai'
-import { DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatYol, whatsappLinki } from '../lib/dikkat'
+import { DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi } from '../lib/dikkat'
+import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { merkezAl, useMerkez } from '../lib/merkez'
@@ -20,7 +21,9 @@ export default function Dikkat() {
   const [sp, setSp] = useSearchParams()
   const liste = useLiveQuery(() => lzDb.dikkat.toArray(), [], [] as LzDikkat[]) ?? []
   const mz = useMerkez()
-  const [cip, setCip] = useState<'' | 'kulturel' | 'urun'>('')
+  const [cip, setCip] = useState<'' | 'kulturel' | 'urun' | 'fikir'>('')
+  const [isYeri, setIsYeri] = useState(false) // Fikir: yalnizca İş yerinde yapılabilir = Evet
+  const [belirsiz, setBelirsiz] = useState<{ bilgi: DikkatBilgi; kaynak: string; neIcin: string } | null>(null)
   const etiket = sp.get('etiket') ?? ''
   const [girdi, setGirdi] = useState('')
   const [neIcinAc, setNeIcinAc] = useState(false)
@@ -48,7 +51,14 @@ export default function Dikkat() {
     setNeIcinAc(false)
     setHata('')
     try {
-      const { id, yeni } = await dikkatKaydet(girdi, neIcin, setDurum)
+      const r = await dikkatKaydet(girdi, neIcin, setDurum)
+      // Tur emin degilse tek soru: "Bu fikir mi, firma mı?" (ikinci arama yapilmaz)
+      if (r.belirsiz) {
+        setBelirsiz({ bilgi: r.belirsiz, kaynak: r.kaynak, neIcin: r.neIcin })
+        setDurum('')
+        return
+      }
+      const { id, yeni } = r
       setGirdi('')
       setNeIcin('')
       setDurum('')
@@ -60,12 +70,26 @@ export default function Dikkat() {
     setDurum('')
   }
 
+  const turSec = async (tur: 'fikir' | 'urun') => {
+    if (!belirsiz) return
+    const b = belirsiz
+    setBelirsiz(null)
+    try {
+      const { id } = await dikkatTamamla(b.bilgi, b.kaynak, b.neIcin, tur, setDurum)
+      setGirdi('')
+      setNeIcin('')
+      navigate(`/dikkat/${id}`)
+    } catch (e) {
+      setHata((e as Error).message)
+    }
+    setDurum('')
+  }
   const km = (x: LzDikkat) => {
     const k = dikkatKonum(x)
     return mz.konum && k ? mesafeKm(mz.konum, k) : undefined
   }
   const gorunen = liste
-    .filter((x) => (!cip || x.kategori === cip) && (!etiket || x.etiketler.includes(etiket)))
+    .filter((x) => (!cip || x.kategori === cip) && (!etiket || x.etiketler.includes(etiket)) && (!(cip === 'fikir' && isYeri) || x.isYerinde === true))
     .sort((a, b) => (km(a) ?? 1e9) - (km(b) ?? 1e9) || b.createdAt - a.createdAt) // yakindan uzaga
 
   return (
@@ -74,11 +98,17 @@ export default function Dikkat() {
       <div className="px-4 pt-3 space-y-3">
         <div className="flex flex-wrap gap-1.5" data-dikkat-cipler>
           {DIKKAT_CIPLER.map(([k, ad]) => (
-            <button key={k} className={`lz-chip !min-h-[48px] text-[13.5px] ${cip === k ? 'lz-chip-on' : ''}`} onClick={() => setCip(k)}>
+            <button key={k} className={`lz-chip !min-h-[48px] text-[13.5px] ${cip === k ? 'lz-chip-on' : ''}`} onClick={() => { setCip(k); if (k !== 'fikir') setIsYeri(false) }}>
               {ad}
             </button>
           ))}
         </div>
+        {/* Fikir listesinde: İş yerinde yapılabilir suzgeci (acilinca yalnizca Evet olanlar) */}
+        {cip === 'fikir' && (
+          <button className={`lz-chip !min-h-[48px] text-[13.5px] ${isYeri ? 'lz-chip-on' : ''}`} onClick={() => setIsYeri(!isYeri)} data-isyeri-suzgec>
+            İş yerinde yapılabilir
+          </button>
+        )}
         {etiket && (
           <button className="lz-chip !bg-lz-600 !border-lz-600 !text-white" onClick={() => setSp({}, { replace: true })} data-dikkat-etiket>
             Etiket: {etiket} ✕
@@ -111,9 +141,17 @@ export default function Dikkat() {
             <Link key={x.id} to={`/dikkat/${x.id}`} className="lz-card p-2.5 flex flex-col gap-1.5 min-w-0" data-dikkat-kart>
               <Thumb src={x.foto} className="w-full aspect-[4/3] rounded-[10px]" />
               <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{x.ad}</div>
-              <div className={`text-[12px] ${T_SOLUK}`}>
-                {[x.sehir || YOK, km(x) !== undefined ? mesafeYaz(km(x)!) : ''].filter(Boolean).join(' · ')}
-              </div>
+              {x.kategori === 'fikir' ? (
+                <div className={`text-[12px] ${T_SOLUK}`}>
+                  Fikir · {x.ulke || YOK}
+                  {x.isYerinde !== undefined && ` · İş yerinde: ${x.isYerinde ? 'Evet' : 'Hayır'}`}
+                </div>
+              ) : (
+                <div className={`text-[12px] ${T_SOLUK}`}>
+                  {[x.sehir || YOK, km(x) !== undefined ? mesafeYaz(km(x)!) : ''].filter(Boolean).join(' · ')}
+                </div>
+              )}
+              {yurtDisi(x) && <div className="text-[12px] font-semibold text-lz-600">{x.kategori === 'fikir' ? 'Yurt dışı fikir' : 'Yurt dışı'}</div>}
               {x.neIcin && <div className="lz-not text-[15px] leading-tight line-clamp-2">{x.neIcin}</div>}
             </Link>
           ))}
@@ -135,6 +173,17 @@ export default function Dikkat() {
           </div>
         </div>
       </Sheet>
+      {/* Tur emin degilse tek soru; secim kayitta saklanir, bir daha sorulmaz */}
+      <Sheet open={!!belirsiz} onClose={() => setBelirsiz(null)} title="Bu fikir mi, firma mı?">
+        <div className="grid grid-cols-2 gap-2" data-tur-soru>
+          <button className="lz-btn-primary !min-h-[48px]" onClick={() => void turSec('fikir')}>
+            Fikir
+          </button>
+          <button className="lz-btn-soft !min-h-[48px]" onClick={() => void turSec('urun')}>
+            Firma
+          </button>
+        </div>
+      </Sheet>
       <Toast text={toast} />
     </div>
   )
@@ -151,6 +200,7 @@ export function DikkatDetay() {
     void merkezAl()
   }, [])
   if (!x) return <Header title="Firma Detayı" back />
+  if (x.kategori === 'fikir') return <FikirDetay x={x} />
   const k = dikkatKonum(x)
   const uzak = mz.konum && k ? mesafeYaz(mesafeKm(mz.konum, k)) : YOK
   const ac = (u: string) => void disariAc(u) // linkler disarida acilir, uygulama icinde acilmaz
@@ -187,6 +237,7 @@ export function DikkatDetay() {
           <Satir ad="Fiyat" deger={x.fiyat} />
           <Satir ad="Firma türü" deger={x.firmaTuru} />
           <Satir ad="Kargo / Toptan" deger={kargoToptan} />
+          {yurtDisi(x) && <Satir ad="Ülke" deger={`${x.ulke} (yurt dışı)`} />}
         </section>
 
         {/* 2) ILETISIM */}
@@ -246,6 +297,104 @@ export function DikkatDetay() {
         ) : (
           <div className="rounded-xl bg-amber-50 dark:bg-[#33270f] px-3 py-2 space-y-2">
             <p className="text-[13.5px] text-amber-900 dark:text-amber-200">Bu kayıt silinsin mi?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => setSilSor(false)}>
+                Vazgeç
+              </button>
+              <button
+                className="lz-btn-primary !min-h-[48px] text-[13.5px]"
+                onClick={async () => {
+                  await lzDb.dikkat.delete(x.id!)
+                  navigate('/dikkat', { replace: true })
+                }}
+              >
+                Sil
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// FIKIR DETAYI: Genel + Nasıl Yapılıyor + Malzeme (İletişim yok; adres, telefon, site aranmaz)
+function FikirDetay({ x }: { x: LzDikkat }) {
+  const navigate = useNavigate()
+  const [silSor, setSilSor] = useState(false)
+  const link = x.kaynak.match(/https?:\/\/\S+/)?.[0]
+  const Satir = ({ ad, deger }: { ad: string; deger: string }) => (
+    <div className="flex items-start gap-2 text-[14px]">
+      <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
+      <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${deger ? T_GOVDE : T_SOLUK}`}>{deger || YOK}</span>
+    </div>
+  )
+  return (
+    <div>
+      <Header title="Fikir Detayı" subtitle="Fikir" back />
+      <div className="px-4 pt-3 space-y-3">
+        <section className="lz-card p-4 space-y-2.5" data-bolum="genel">
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Genel</h2>
+          <div className={`lz-baslik font-semibold text-[19px] leading-snug ${T_BASLIK}`}>{x.ad}</div>
+          {x.foto && <img src={x.foto} alt={x.ad} className="w-full max-h-56 object-cover rounded-[10px]" />}
+          <div className="flex items-start gap-2 text-[14px]">
+            <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>Video / foto</b>
+            {link ? (
+              <button className="flex-1 min-w-0 text-left text-lz-600 font-semibold underline min-h-[48px] -my-3" onClick={() => void disariAc(link)}>
+                Linki aç ↗
+              </button>
+            ) : (
+              <span className={`flex-1 ${T_SOLUK}`}>{YOK}</span>
+            )}
+          </div>
+          <Satir ad="Ülke" deger={x.ulke ?? ''} />
+          {yurtDisi(x) && <div className="text-[13.5px] font-semibold text-lz-600" data-yurtdisi>Yurt dışı fikir</div>}
+          <Satir ad="İş yerinde yapılabilir" deger={x.isYerinde === undefined ? '' : x.isYerinde ? 'Evet' : 'Hayır'} />
+          <div className="flex items-start gap-2 text-[14px]">
+            <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>Ne için</b>
+            {x.neIcin ? <span className="lz-not text-[17px] leading-tight flex-1">{x.neIcin}</span> : <span className={`flex-1 ${T_SOLUK}`}>{YOK}</span>}
+          </div>
+        </section>
+        <section className="lz-card p-4 space-y-2" data-bolum="nasil">
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Nasıl Yapılıyor</h2>
+          {x.adimlar?.length ? (
+            <ol className={`list-decimal pl-5 text-[14px] space-y-0.5 ${T_GOVDE}`}>
+              {x.adimlar.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className={`text-[14px] ${T_SOLUK}`}>{YOK}</p>
+          )}
+        </section>
+        <section className="lz-card p-4 space-y-2" data-bolum="malzeme">
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Malzeme</h2>
+          {x.malzemeler?.length ? (
+            <ul className={`list-disc pl-5 text-[14px] space-y-0.5 ${T_GOVDE}`}>
+              {x.malzemeler.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className={`text-[14px] ${T_SOLUK}`}>{YOK}</p>
+          )}
+          {x.etiketler.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1" data-etiketler>
+              {x.etiketler.map((e) => (
+                <button key={e} className="lz-chip !min-h-[48px] text-[13.5px]" onClick={() => navigate(`/dikkat?etiket=${encodeURIComponent(e)}`)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+        {!silSor ? (
+          <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => setSilSor(true)}>
+            Sil
+          </button>
+        ) : (
+          <div className="rounded-xl bg-amber-50 dark:bg-[#33270f] px-3 py-2 space-y-2">
+            <p className="text-[13.5px] text-amber-900 dark:text-amber-200">Bu fikir silinsin mi?</p>
             <div className="grid grid-cols-2 gap-2">
               <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => setSilSor(false)}>
                 Vazgeç
