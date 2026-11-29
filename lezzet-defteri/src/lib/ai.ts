@@ -2205,7 +2205,8 @@ export async function aiDikkatBul(girdi: string, neIcin: string): Promise<Dikkat
       'ad: firma / yer adı ya da fikrin kısa adı. TÜR (kategori): ' +
       '"urun": videoda dükkan, tabela, fiyat, adres ya da satış linki varsa (ürün satan mağaza / atölye / firma). ' +
       '"kulturel": etkinlik mekanı, sahne, müze gibi kültürel yer. ' +
-      '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı varsa ve dükkan / adres YOKSA. ' +
+      '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı varsa ve dükkan / adres YOKSA. Sağlık videoları da fikirdir: hareket, kür, egzersiz yapılışı varsa "fikir" (firma ARAMA). ' +
+      'Fikirde ad: fikrin kısa adı (ör. "Kapsül duvar paneli"); ülke: videoyu paylaşan hesaptan anlaşılan ülke. ' +
       '"emin_degil": firma mı fikir mi gerçekten anlaşılmıyorsa. ' +
       'ulke: firmanın ya da fikrin (videonun) ülkesi, Türkçe adıyla (ör. "Türkiye", "Hindistan"); bulamazsan boş. ' +
       'FİKİR ise: adres, telefon, web sitesi, mail ve firma iletişim bilgisi ARAMA, hepsini boş bırak, UYDURMA. adimlar: nasıl yapıldığı, kısa adımlar (ör. "MDF kes", "Duvara yapıştır", "Macun çek", "Rulo ile boya"); malzemeler: malzeme listesi (ör. "MDF", "Macun", "Zeytin yeşili boya"). ' +

@@ -51,9 +51,13 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   if (!kaynak) throw new Error('Link yapıştır ya da ad + semt yaz.')
   const eski = await dikkatVarMi(kaynak)
   if (eski) return { id: eski.id!, yeni: false }
-  durum('Firma bilgileri araştırılıyor…')
-  const b = await aiDikkatBul(kaynak, neIcin.trim())
-  if (!b?.ad?.trim()) throw new Error('Firma / yer bulunamadı. Linki ya da adı ve semti kontrol et.')
+  durum('Araştırılıyor…')
+  const b = (await aiDikkatBul(kaynak, neIcin.trim())) ?? ({} as DikkatBilgi)
+  // Firma / yer bulunamazsa hata verilmez, kayit atilmaz: Fikir olarak kaydedilir (ad bulunamadiysa yer tutucu ad)
+  if (!b.ad?.trim()) b.ad = neIcin.trim() ? `Fikir: ${neIcin.trim()}` : 'İsimsiz fikir'
+  // Firma bulunamazsa ya da Türkiye adresi yoksa: Fikir (adres, semt, telefon, site aranmaz, uydurulmaz)
+  const turkiyeAdresi = turkiyeMi(b.ulke) && !!(String(b.adres ?? '').trim() || String(b.sehir ?? '').trim())
+  if (b.kategori !== 'fikir' && !turkiyeAdresi) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
   if (b.kategori === 'emin_degil') return { belirsiz: b, kaynak, neIcin }
   return dikkatTamamla(b, kaynak, neIcin, b.kategori, durum)
 }
