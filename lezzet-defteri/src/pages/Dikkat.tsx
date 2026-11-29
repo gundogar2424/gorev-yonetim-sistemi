@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
 import { apiAnahtari, saglayici } from '../lib/ai'
-import { DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi } from '../lib/dikkat'
+import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi } from '../lib/dikkat'
 import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
@@ -13,6 +13,105 @@ import { Header, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } fro
 
 // DIKKATIMI CEKEN YERLER: Mekanlarım'dan ayri liste; yeme-icme mekanlarina karismaz.
 // Ustte 3 cip: Tümü, Kültürel, Ürün / Mağaza. Liste yakindan uzaga siralanir ve etiketle suzulur.
+
+// Iki satir tek dokunusluk secim (zorunlu degil). Ayni secime yeniden dokununca kalkar.
+function SecimSatirlari({ alaka, guven, degis }: { alaka?: LzDikkat['alaka']; guven?: LzDikkat['guven']; degis: (a: LzDikkat['alaka'], g: LzDikkat['guven']) => void }) {
+  return (
+    <div className="space-y-2" data-secim-satirlari>
+      <div className={`text-[13px] font-semibold ${T_BASLIK}`}>İşimizle alakalı mı?</div>
+      <div className="grid grid-cols-3 gap-1.5" data-alaka>
+        {ALAKA.map(([k, ad]) => (
+          <button key={k} className={`lz-chip !min-h-[48px] justify-center !px-1 text-[12.5px] !whitespace-normal leading-tight ${alaka === k ? 'lz-chip-on' : ''}`} onClick={() => degis(alaka === k ? undefined : k, guven)}>
+            {ad}
+          </button>
+        ))}
+      </div>
+      <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Güven?</div>
+      <div className="grid grid-cols-3 gap-1.5" data-guven>
+        {GUVEN.map(([k, ad]) => (
+          <button key={k} className={`lz-chip !min-h-[48px] justify-center !px-1 text-[12.5px] !whitespace-normal leading-tight ${(guven ?? 'bilinmiyor') === k ? 'lz-chip-on' : ''}`} onClick={() => degis(alaka, k)}>
+            {ad}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+// Kartta kucuk etiket: "İşimizle alakalı · Güvenilir"; Şüpheli - Kötü ise kucuk kirmizi uyari
+function SecimEtiketi({ x }: { x: LzDikkat }) {
+  const yazi = [alakaYazi(x), x.guven && x.guven !== 'bilinmiyor' && x.guven !== 'supheli' ? guvenYazi(x) : ''].filter(Boolean).join(' · ')
+  return (
+    <>
+      {yazi && <div className={`text-[11.5px] font-semibold ${T_SOLUK}`} data-secim-etiket>{yazi}</div>}
+      {x.guven === 'supheli' && <div className="text-[11.5px] font-bold text-rose-700 dark:text-rose-300" data-supheli>⚠ Şüpheli - Kötü</div>}
+    </>
+  )
+}
+// Detayda Genel bolumu satirlari + Düzenle (iki satir ve "Neden?")
+function SecimDetay({ x }: { x: LzDikkat }) {
+  const [ac, setAc] = useState(false)
+  const [alaka, setAlaka] = useState(x.alaka)
+  const [guven, setGuven] = useState(x.guven)
+  const [neden, setNeden] = useState(x.guvenNot ?? '')
+  const satir = (ad: string, deger: string, kirmizi = false) => (
+    <div className="flex items-start gap-2 text-[14px]">
+      <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
+      <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${kirmizi ? 'text-rose-700 dark:text-rose-300 font-semibold' : deger ? T_GOVDE : T_SOLUK}`}>{deger || YOK}</span>
+    </div>
+  )
+  return (
+    <>
+      {satir('İşimizle alakalı mı?', alakaYazi(x))}
+      {satir('Güven?', x.guven ? guvenYazi(x) : '', x.guven === 'supheli')}
+      {x.guven === 'supheli' && satir('Neden?', x.guvenNot ?? '')}
+      <button
+        className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]"
+        onClick={() => {
+          setAlaka(x.alaka)
+          setGuven(x.guven)
+          setNeden(x.guvenNot ?? '')
+          setAc(true)
+        }}
+        data-secim-duzenle
+      >
+        Düzenle
+      </button>
+      <Sheet open={ac} onClose={() => setAc(false)} title="Düzenle">
+        <div className="space-y-3">
+          <SecimSatirlari
+            alaka={alaka}
+            guven={guven}
+            degis={(a, g) => {
+              setAlaka(a)
+              setGuven(g)
+            }}
+          />
+          {guven === 'supheli' && (
+            <label className={`block text-[13px] font-semibold ${T_BASLIK}`}>
+              Neden?
+              <textarea className="lz-input mt-1 font-normal" rows={2} value={neden} onChange={(e) => setNeden(e.target.value)} data-secim-neden />
+            </label>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button className="lz-btn-soft !min-h-[48px]" onClick={() => setAc(false)}>
+              Vazgeç
+            </button>
+            <button
+              className="lz-btn-primary !min-h-[48px]"
+              onClick={async () => {
+                await lzDb.dikkat.update(x.id!, { alaka, guven, guvenNot: guven === 'supheli' ? neden.trim().slice(0, 300) : '' })
+                setAc(false)
+              }}
+              data-secim-kaydet
+            >
+              Kaydet
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    </>
+  )
+}
 
 const gemini = () => !!apiAnahtari() && saglayici() === 'gemini'
 
@@ -28,6 +127,14 @@ export default function Dikkat() {
   const [girdi, setGirdi] = useState('')
   const [neIcinAc, setNeIcinAc] = useState(false)
   const [neIcin, setNeIcin] = useState('')
+  const [alaka, setAlaka] = useState<LzDikkat['alaka']>()
+  const [guven, setGuven] = useState<LzDikkat['guven']>()
+  // Yeni kayda formdaki iki secim yazilir (var olan kayit degismez)
+  const secimYaz = async (id: number) => {
+    if (alaka || guven) await lzDb.dikkat.update(id, { alaka, guven })
+    setAlaka(undefined)
+    setGuven(undefined)
+  }
   const [durum, setDurum] = useState('')
   const [hata, setHata] = useState('')
   const [toast, goster] = useToast()
@@ -59,6 +166,7 @@ export default function Dikkat() {
         return
       }
       const { id, yeni } = r
+      if (yeni) await secimYaz(id)
       setGirdi('')
       setNeIcin('')
       setDurum('')
@@ -75,7 +183,8 @@ export default function Dikkat() {
     const b = belirsiz
     setBelirsiz(null)
     try {
-      const { id } = await dikkatTamamla(b.bilgi, b.kaynak, b.neIcin, tur, setDurum)
+      const { id, yeni } = await dikkatTamamla(b.bilgi, b.kaynak, b.neIcin, tur, setDurum)
+      if (yeni) await secimYaz(id)
       setGirdi('')
       setNeIcin('')
       navigate(`/dikkat/${id}`)
@@ -153,6 +262,7 @@ export default function Dikkat() {
               )}
               {yurtDisi(x) && <div className="text-[12px] font-semibold text-lz-600">{x.kategori === 'fikir' ? 'Yurt dışı fikir' : 'Yurt dışı'}</div>}
               {x.neIcin && <div className="lz-not text-[15px] leading-tight line-clamp-2">{x.neIcin}</div>}
+              <SecimEtiketi x={x} />
             </Link>
           ))}
         </div>
@@ -163,6 +273,14 @@ export default function Dikkat() {
         <div className="space-y-3" data-neicin>
           <input className="lz-input w-full" placeholder="örnek: Villa duvarı için vazo" value={neIcin} onChange={(e) => setNeIcin(e.target.value)} data-neicin-yazi />
           <p className={`text-[12.5px] ${T_SOLUK}`}>Zorunlu değil; yazarsan kartta görünür.</p>
+          <SecimSatirlari
+            alaka={alaka}
+            guven={guven}
+            degis={(a, g) => {
+              setAlaka(a)
+              setGuven(g)
+            }}
+          />
           <div className="grid grid-cols-2 gap-2">
             <button className="lz-btn-soft !min-h-[48px]" onClick={() => setNeIcinAc(false)}>
               Vazgeç
@@ -237,6 +355,7 @@ export function DikkatDetay() {
           <Satir ad="Fiyat" deger={x.fiyat} />
           <Satir ad="Firma türü" deger={x.firmaTuru} />
           <Satir ad="Kargo / Toptan" deger={kargoToptan} />
+          <SecimDetay x={x} />
           {yurtDisi(x) && <Satir ad="Ülke" deger={`${x.ulke} (yurt dışı)`} />}
         </section>
 
@@ -350,6 +469,7 @@ function FikirDetay({ x }: { x: LzDikkat }) {
           <Satir ad="Ülke" deger={x.ulke ?? ''} />
           {yurtDisi(x) && <div className="text-[13.5px] font-semibold text-lz-600" data-yurtdisi>Yurt dışı fikir</div>}
           <Satir ad="İş yerinde yapılabilir" deger={x.isYerinde === undefined ? '' : x.isYerinde ? 'Evet' : 'Hayır'} />
+          <SecimDetay x={x} />
           <div className="flex items-start gap-2 text-[14px]">
             <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>Ne için</b>
             {x.neIcin ? <span className="lz-not text-[17px] leading-tight flex-1">{x.neIcin}</span> : <span className={`flex-1 ${T_SOLUK}`}>{YOK}</span>}

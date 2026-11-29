@@ -133,3 +133,17 @@ export function dikkatYol(x: LzDikkat): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(hedef)}`
 }
 export const whatsappLinki = (tel: string) => `https://wa.me/${tel.replace(/\D/g, '').replace(/^0/, '90')}`
+
+// İşimizle alakalı mı? / Güven? : uygulama kendisi karar vermez; yalnizca kullanicinin dokunusu
+export const ALAKA: [NonNullable<LzDikkat['alaka']>, string][] = [
+  ['is', 'İşimizle alakalı'],
+  ['alisveris', 'Alışveriş'],
+  ['kisisel', 'Kişisel']
+]
+export const GUVEN: [NonNullable<LzDikkat['guven']>, string][] = [
+  ['bilinmiyor', 'Bilinmiyor'],
+  ['guvenilir', 'Güvenilir'],
+  ['supheli', 'Şüpheli - Kötü']
+]
+export const alakaYazi = (x: Pick<LzDikkat, 'alaka'>) => ALAKA.find(([k]) => k === x.alaka)?.[1] ?? ''
+export const guvenYazi = (x: Pick<LzDikkat, 'guven'>) => GUVEN.find(([k]) => k === x.guven)?.[1] ?? ''

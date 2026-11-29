@@ -249,6 +249,9 @@ export interface LzDikkat {
   adimlar?: string[] // Fikir: Nasıl yapılıyor (kisa adimlar)
   malzemeler?: string[] // Fikir: Malzeme listesi
   isYerinde?: boolean // Fikir: İş yerinde yapılabilir mi (undefined = belirtilmemiş)
+  alaka?: 'is' | 'alisveris' | 'kisisel' // İşimizle alakalı mı? Yalnizca kullanicinin dokunusuyla (undefined = belirtilmemiş)
+  guven?: 'bilinmiyor' | 'guvenilir' | 'supheli' // Güven? Yalnizca kullanicinin dokunusuyla
+  guvenNot?: string // Şüpheli - Kötü ise "Neden?"
   neIcin: string // "Ne için dikkatini çekti?" (zorunlu degil)
   foto: string // data URL ya da ''
   kaynak: string // kaydedilen link ya da yazilan "ad + semt"
