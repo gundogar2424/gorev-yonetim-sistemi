@@ -84,6 +84,7 @@ export default function SabitDetay() {
           ))}
         </div>
         <h1 className={`lz-baslik font-bold text-[21px] leading-tight ${T_BASLIK}`}>{y.ad}</h1>
+        {y.elle && <div className="text-[13px] font-semibold text-lz-600">Senin eklediğin sabit yer</div>}
         {y.restorasyon ? (
           <div className="text-[13.5px] font-bold px-2 py-1 rounded-md bg-amber-300 text-[#3A2A00] inline-block">Kapalı / Restorasyonda</div>
         ) : (
@@ -235,7 +236,7 @@ export default function SabitDetay() {
             </div>
           )}
         </div>
-        <p className={`text-[11.5px] ${T_SOLUK}`}>Kaynak: Wikidata / Wikimedia Commons. Bilinmeyen bilgiler “{YOK}” yazar.</p>
+        <p className={`text-[11.5px] ${T_SOLUK}`}>Kaynak: {y.elle ? 'senin eklediğin' : y.kaynak === 'osm' ? 'OpenStreetMap' : 'Wikidata / Wikimedia Commons'}. Bilinmeyen bilgiler “{YOK}” yazar.</p>
       </div>
       <Sheet open={planAc} onClose={() => setPlanAc(false)} title="Hangi plana eklensin?">
         <div className="space-y-2" data-sabit-plan-sec>

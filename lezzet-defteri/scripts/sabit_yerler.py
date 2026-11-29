@@ -34,7 +34,8 @@ TURLER = [
     ('PARK', ['Q22698', 'Q473972'], False),
 ]
 import re
-PARK_TURU = [(re.compile(r'Milli Park', re.I), 'Milli Park'), (re.compile(r'Tabiat Park', re.I), 'Tabiat Parkı'), (re.compile(r'Mesire|Rekreasyon', re.I), 'Mesire Alanı')]
+PARK_TURU = [(re.compile(r'Milli Park', re.I), 'Milli Park'), (re.compile(r'Tabiat Park', re.I), 'Tabiat Parkı'), (re.compile(r'Mesire', re.I), 'Mesire Alanı'),
+             (re.compile(r'Piknik', re.I), 'Piknik Alanı'), (re.compile(r'Rekreasyon', re.I), 'Rekreasyon Alanı')]
 
 
 def sahibi(metin):
@@ -166,11 +167,115 @@ def main():
             n += 1
         ozet.append(f'{"Park/korunan alan" if tur == "PARK" else tur}: {n}')
         time.sleep(3)
+    # OpenStreetMap: mesire / piknik / rekreasyon alanlari (hata olursa Wikidata verisi aynen kalir)
+    try:
+        n = osm_ekle(yerler)
+        ozet.append(f'OpenStreetMap: {n}')
+    except Exception as e:  # noqa: BLE001
+        print(f'OpenStreetMap atlandi: {e}', file=sys.stderr)
+        ozet.append('OpenStreetMap: alınamadı')
     liste = sorted(yerler.values(), key=lambda x: (x['sehir'], x['ad']))
     os.makedirs(os.path.dirname(os.path.abspath(cikti)), exist_ok=True)
     with open(cikti, 'w', encoding='utf-8') as f:
         json.dump({'surum': time.strftime('%Y-%m-%d'), 'kaynak': 'Wikidata / Wikimedia Commons', 'yerler': liste}, f, ensure_ascii=False, separators=(',', ':'))
     print(' · '.join(ozet), f'· toplam {len(liste)} yer, {os.path.getsize(cikti) // 1024} KB')
+
+
+OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
+OSM_ANAHTAR = 'Mesire|Piknik|Rekreasyon|Millet Bahçesi|Kent Ormanı|Tabiat Parkı|Milli Park'
+
+
+def osm_sorgu(il):
+    ad = '^(Hakkari|Hakkâri)$' if il == 'Hakkari' else f'^{il}$'
+    return f"""[out:json][timeout:240];
+area["boundary"="administrative"]["admin_level"="4"]["name"~"{ad}"]["ISO3166-2"~"^TR-"]->.il;
+rel(area.il)["boundary"="administrative"]["admin_level"="6"];
+map_to_area->.ilceler;
+foreach.ilceler->.i(
+  .i out tags;
+  (
+    nwr(area.i)["name"]["leisure"~"^(picnic_site|nature_reserve|common)$"];
+    nwr(area.i)["name"~"{OSM_ANAHTAR}",i]["leisure"="park"];
+  );
+  out center tags qt;
+);"""
+
+
+def osm_calistir(q):
+    for deneme in range(3):
+        url = OVERPASS[deneme % len(OVERPASS)]
+        try:
+            req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': UA})
+            with urllib.request.urlopen(req, timeout=300) as r:
+                return json.load(r).get('elements', [])
+        except Exception as e:  # noqa: BLE001
+            print(f'  overpass hatasi ({deneme + 1}/3): {e}', file=sys.stderr)
+            time.sleep(15 * (deneme + 1))
+    return None
+
+
+def sade(x):
+    return re.sub(r'[^0-9a-zçğıöşü]', '', x.lower().replace('İ', 'i').replace('I', 'ı'))
+
+
+def osm_tur(ad, leisure):
+    for r, t in PARK_TURU:
+        if r.search(ad):
+            return t
+    if leisure == 'picnic_site':
+        return 'Piknik Alanı'
+    return 'Rekreasyon Alanı'  # kent ormani, millet bahcesi, korunan alan, ortak alan
+
+
+def mesafe_m(a, b):
+    import math
+    dy = (a[0] - b[0]) * 111000
+    dx = (a[1] - b[1]) * 111000 * math.cos(math.radians(a[0]))
+    return (dx * dx + dy * dy) ** 0.5
+
+
+def osm_ekle(yerler):
+    # Ayni yer iki kez girmez: ayni Wikidata kimligi, ya da ayni il icinde ayni ad ve 1 km'den yakin, ya da 50 m icinde
+    il_index = {}
+    for y in yerler.values():
+        il_index.setdefault(y['il'], []).append((sade(y['ad']), (y['lat'], y['lon'])))
+    eklenen = 0
+    for il in [x for x in ILLER if x != 'Hakkâri']:
+        el = osm_calistir(osm_sorgu(il))
+        if el is None:
+            print(f'  {il}: OpenStreetMap alınamadı', file=sys.stderr)
+            continue
+        ilce = ''
+        for e in el:
+            t = e.get('tags', {})
+            if e.get('type') == 'area':
+                ilce = t.get('name', '').replace(' İlçesi', '').strip()
+                continue
+            ad = t.get('name:tr') or t.get('name', '')
+            c = e.get('center') or ({'lat': e.get('lat'), 'lon': e.get('lon')} if e.get('lat') is not None else None)
+            if not ad or not c or not ilce:
+                continue  # adi, ilcesi, koordinati olmayan eklenmez
+            nokta = (round(c['lat'], 6), round(c['lon'], 6))
+            qid = t.get('wikidata', '')
+            if qid and qid in yerler:
+                continue
+            sa = sade(ad)
+            if any((n == sa and mesafe_m(k, nokta) < 1000) or mesafe_m(k, nokta) < 50 for n, k in il_index.get(il, [])):
+                continue
+            sehir = il
+            if il == 'İstanbul':
+                sehir = 'İstanbul Anadolu Yakası' if ilce in ANADOLU else 'İstanbul Avrupa Yakası'
+            kimlik = f"O{e['type'][0]}{e['id']}"
+            if kimlik in yerler:
+                continue  # iki ilce sinirindaki ayni yer bir kez
+            kayit = {'id': kimlik, 'ad': ad, 'tur': osm_tur(ad, t.get('leisure', '')), 'il': il, 'sehir': sehir, 'ilce': ilce, 'lat': nokta[0], 'lon': nokta[1],
+                     'web': t.get('website', '') or t.get('contact:website', ''), 'tel': t.get('phone', '') or t.get('contact:phone', ''), 'kaynak': 'osm'}
+            yerler[kimlik] = {k: v for k, v in kayit.items() if v not in ('', None)}
+            il_index.setdefault(il, []).append((sa, nokta))
+            eklenen += 1
+        print(f'  {il}: OpenStreetMap tamam')
+        time.sleep(2)
+    return eklenen
 
 
 if __name__ == '__main__':

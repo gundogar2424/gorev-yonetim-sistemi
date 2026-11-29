@@ -33,7 +33,7 @@ import type { LzMekan } from '../types'
 import { kulturelMi } from '../lib/mekanGoster'
 import { bulunmaEki, ILLER, etkinlikAdAyni, etkinlikSehri, etkinlikSehriYaz, etkinlikOnbellek, etkinlikYukle, gunYaz, isimAra, metindeIsim, yalnizIsimMi, gunlerinEtkinlikleri, metindeSehir, sehrinIli, tarihYaz, type Etkinlik } from '../lib/etkinlik'
 import { SabitYerListesi } from '../components/SabitYerler'
-import { planHavuzu, sabitAcikUygula, sabitYukle } from '../lib/sabit'
+import { planHavuzu, restorasyonuCikar, sabitAcikUygula, sabitYukle } from '../lib/sabit'
 import { BiletFormu, EtkinlikListesi, etkinliktenForm, type BiletForm } from '../components/Etkinlikler'
 import { dosyaPaylas, geziHtml } from '../lib/paylas'
 import { disariAc } from '../lib/disariAc'
@@ -113,7 +113,10 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
       })
       if (!p.gunler.some((g) => g.length)) throw new Error(kultur ? 'Kültürel mekan yok' : 'Plan çıkarılamadı. Nereye gideceğini biraz daha açık yaz.')
       // Gomulu sabit yerlerin Açık / Kapalı bilgisi kendi verisinden (Google aramasi harcanmaz)
-      const k = sabitAcikUygula(planKur({ ...y, aiCagri: y.aiCagri + 1, etkinlikler: gunEtk }, p), sabitHavuz)
+      // Restorasyondaki sabit yer plana girmez; sohbette "Restorasyonda, plana eklenmedi"
+      const rc = restorasyonuCikar(planKur({ ...y, aiCagri: y.aiCagri + 1, etkinlikler: gunEtk }, p), await sabitYukle())
+      const k = sabitAcikUygula(rc.durum, sabitHavuz)
+      const restMesaj = rc.cikan.map((ad) => ({ kim: 'ai' as const, metin: `${ad}: Restorasyonda, plana eklenmedi.` }))
       // O saatte kapali kalan durak varsa sohbette yazilir
       const kapali = kapaliDuraklar(k).map((metin) => ({ kim: 'ai' as const, metin }))
       // Sohbette once kahvalti mekani, sonra muze / kulturel mekan listesi, sonra o gunun etkinlik listesi; hepsi asagidaki tek planda
@@ -130,7 +133,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
             ? `${etkSehri} · ${tarihYaz(y.baslangic)} etkinlikleri: ${gunEtk.slice(0, 12).map((e) => `${e.ad}${e.saat ? ` (${e.saat})` : ''}`).join('; ')}`
             : `${etkSehri} · ${tarihYaz(y.baslangic)} için etkinlik bulunamadı.`
         })
-      kaydet({ ...k, sohbet: [...k.sohbet, ...listeler, { kim: 'ai', metin: 'Planın hazır, aşağıda. Değiştirmek istediğin yeri yaz; yalnızca orası değişir.' }, ...kapali] })
+      kaydet({ ...k, sohbet: [...k.sohbet, ...listeler, { kim: 'ai', metin: 'Planın hazır, aşağıda. Değiştirmek istediğin yeri yaz; yalnızca orası değişir.' }, ...kapali, ...restMesaj] })
       setGun(0)
     } catch (e) {
       setMesgul('')
@@ -237,7 +240,13 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
     await calistir(async () => {
       setMesgul('Yalnızca istediğin kısım değiştiriliyor…')
       const r = await aiGeziDegistir(planOzeti(y), metin, `${kultur ? `YALNIZCA KÜLTÜREL MEKANLAR (müze, tarihi yer, ören yeri, cami, kilise, kültür merkezi, sergi, galeri); tek gün, ${y.sure ?? 3} saat · ` : ''}${y.anlatim} · ${y.gun ?? 1} gün · ${y.kimlerle ?? ''} · İlk gün: ${baslangicYazi(y.baslangic) || 'belirtilmedi (yalnızca saate göre kontrol et)'}`)
-      const { durum, sayi, kapali } = degisiklikUygula({ ...y, aiCagri: y.aiCagri + 1 }, r.degisiklikler)
+      const du = degisiklikUygula({ ...y, aiCagri: y.aiCagri + 1 }, r.degisiklikler)
+      const { sayi, kapali } = du
+      // Sohbetle eklenen durak: restorasyondaysa plana girmez; sabit yerin Açık / Kapalı bilgisi gomulu veriden
+      const hepsiSabit = await sabitYukle()
+      const rc = restorasyonuCikar(du.durum, hepsiSabit)
+      const durum = sabitAcikUygula(rc.durum, hepsiSabit.filter((h) => !h.restorasyon && (h.sehir === (etkinlikSehri() || seciliSehir) || h.il === sehrinIli(seciliSehir))))
+      kapali.push(...rc.cikan.map((ad) => `${ad}: Restorasyonda, plana eklenmedi.`))
       kaydet({ ...durum, sohbet: [...durum.sohbet, { kim: 'ai', metin: sayi ? `${r.cevap || 'Değiştirdim.'} (${sayi} durak değişti, diğerleri aynı kaldı.)` : r.cevap || 'Değiştirilecek bir şey bulamadım; hangi durağı kastettiğini yazar mısın?' }, ...kapali.map((metin) => ({ kim: 'ai' as const, metin }))] })
     })
   }

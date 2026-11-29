@@ -1,6 +1,7 @@
 // SABIT KULTUREL YERLER: muze, oren yeri, tarihi yer, milli park… Programa bir kez gomulur (public/sabit-yerler.json,
 // APK derlenirken Wikidata'dan uretilir). Gunluk arama yok, Gemini / Google kullanilmaz. Bilinmeyen alan "Belirtilmemiş".
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzSabitIsaret } from '../types'
 import { geziOku, geziYaz, BOS_GEZI, type GeziDurak, type GeziMod } from './geziPlan'
@@ -38,13 +39,21 @@ export interface SabitYer {
   tel?: string
   web?: string
   restorasyon?: boolean // Kapalı / Restorasyonda
+  kaynak?: string // 'osm' = OpenStreetMap (yoksa Wikidata)
+  elle?: boolean // "Senin eklediğin sabit yer" (gomulu listeye karismaz, yedege girer)
 }
 export const OLANAKLAR = ['Otopark', 'WC', 'Kafe', 'Hediyelik Dükkanı', 'Engelli Girişi', 'Bebek Arabası Uygun', 'Rehber', 'Çocuk Uygun'] as const
 export type Olanak = (typeof OLANAKLAR)[number]
 export const YOK = 'Belirtilmemiş'
 // Filtre cipleri: tur cipleri tek (birine basinca oteki soner); MüzeKart Geçerli / Ücretsiz / Şu An Açık turle birlikte secilebilir;
 // Gitmek İstediklerim / Gittiklerim / Favoriler tek
-export const SABIT_TURLER = ['Müze', 'Ören Yeri', 'Tarihi Yer', 'Milli Park', 'Tabiat Parkı', 'Mesire Alanı', 'Kale', 'Cami', 'Kilise', 'Kültür Merkezi', 'Galeri', 'Antik Kent', 'Anıt'] as const
+export const SABIT_TURLER = ['Müze', 'Ören Yeri', 'Tarihi Yer', 'Milli Park', 'Tabiat Parkı', 'Mesire Alanı', 'Piknik Alanı', 'Rekreasyon Alanı', 'Kale', 'Cami', 'Kilise', 'Kültür Merkezi', 'Galeri', 'Antik Kent', 'Anıt'] as const
+// Kategori basliklari (her biri ayri; sayisi o sehirde kac yer oldugu)
+export const TUR_BASLIK: Record<string, string> = {
+  Müze: 'Müzeler', 'Ören Yeri': 'Ören Yerleri', 'Tarihi Yer': 'Tarihi Yerler', 'Milli Park': 'Milli Parklar', 'Tabiat Parkı': 'Tabiat Parkları', 'Mesire Alanı': 'Mesire Alanları',
+  'Piknik Alanı': 'Piknik Alanları', 'Rekreasyon Alanı': 'Rekreasyon Alanları', Kale: 'Kaleler', Cami: 'Camiler', Kilise: 'Kiliseler', 'Kültür Merkezi': 'Kültür Merkezleri',
+  Galeri: 'Galeriler', 'Antik Kent': 'Antik Kentler', Anıt: 'Anıtlar'
+}
 export const SABIT_EK = ['MüzeKart Geçerli', 'Ücretsiz', 'Şu An Açık'] as const
 export const SABIT_KISISEL = ['Gitmek İstediklerim', 'Gittiklerim', 'Favoriler'] as const
 export const SABIT_CIPLER = ['Tümü', ...SABIT_TURLER, ...SABIT_EK, ...SABIT_KISISEL] as const
@@ -52,7 +61,8 @@ export type SabitCip = (typeof SABIT_CIPLER)[number]
 
 let bellek: SabitYer[] | null = null
 let yukleniyor: Promise<SabitYer[]> | null = null
-export function sabitYukle(): Promise<SabitYer[]> {
+// Gomulu liste (yalnizca programla gelen)
+export function gomuluYukle(): Promise<SabitYer[]> {
   if (bellek) return Promise.resolve(bellek)
   yukleniyor ??= fetch('./sabit-yerler.json')
     .then((r) => (r.ok ? r.json() : { yerler: [] }))
@@ -60,12 +70,42 @@ export function sabitYukle(): Promise<SabitYer[]> {
     .catch(() => (bellek = []))
   return yukleniyor
 }
+// Gomulu + senin ekledigin sabit yerler
+export async function sabitYukle(): Promise<SabitYer[]> {
+  const g = await gomuluYukle()
+  const e = await lzDb.sabitEklenen.toArray()
+  return e.length ? [...g, ...e.map((x) => ({ ...x, elle: true }))] : g
+}
+export function useGomuluSayisi(): number {
+  const [n, setN] = useState(bellek?.length ?? 0)
+  useEffect(() => {
+    void gomuluYukle().then((l) => setN(l.length))
+  }, [])
+  return n
+}
 export function useSabitYerler(): SabitYer[] | null {
   const [l, setL] = useState<SabitYer[] | null>(bellek)
   useEffect(() => {
-    if (!bellek) void sabitYukle().then(setL)
+    if (!bellek) void gomuluYukle().then(setL)
   }, [])
-  return l
+  const e = useLiveQuery(() => lzDb.sabitEklenen.toArray(), [], [] as SabitYer[]) ?? []
+  return useMemo(() => (l === null ? null : e.length ? [...l, ...e.map((x) => ({ ...x, elle: true }))] : l), [l, e])
+}
+
+// EKSIK SABIT YERI EKLE: ayni ad + ayni sehir ya da 300 m icinde kayit varsa ikinci kez eklenmez
+export async function sabitYerEkle(y: Omit<SabitYer, 'id' | 'elle'>): Promise<{ ok: boolean; mesaj: string; id?: string }> {
+  const hepsi = await sabitYukle()
+  const s = (x: string) => x.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '')
+  const yakin = (a: SabitYer) => {
+    const dy = (a.lat - y.lat) * 111000
+    const dx = (a.lon - y.lon) * 111000 * Math.cos((y.lat * Math.PI) / 180)
+    return Math.hypot(dx, dy) <= 300
+  }
+  const ayni = hepsi.find((a) => (s(a.ad) === s(y.ad) && (a.sehir === y.sehir || a.il === y.il)) || yakin(a))
+  if (ayni) return { ok: false, mesaj: `Zaten var: ${ayni.ad} (${ayni.sehir}). İkinci kez eklenmedi.`, id: ayni.id }
+  const id = `U${Date.now()}`
+  await lzDb.sabitEklenen.put({ ...y, id })
+  return { ok: true, mesaj: 'Senin eklediğin sabit yer olarak kaydedildi.', id }
 }
 
 // Açık / Kapalı: calisma saatine gore. Bilinmiyorsa undefined ("Belirtilmemiş")
@@ -238,7 +278,6 @@ export function sabitAcikUygula<T extends { baslangic?: string; plan?: { gunler:
     g.map((x) => {
       const y = havuz.find((h) => sadeAd(h.ad) === sadeAd(x.ad))
       if (!y) return x
-      if (y.restorasyon) return { ...x, acik: 'kapali' as const, acikNot: 'Kapalı / Restorasyonda' }
       let tarih = new Date()
       if (d.baslangic) {
         const [a, b, c] = d.baslangic.split('-').map(Number)
@@ -254,4 +293,19 @@ export function sabitAcikUygula<T extends { baslangic?: string; plan?: { gunler:
     })
   )
   return { ...d, plan: { ...d.plan, gunler } }
+}
+// Restorasyondaki sabit yer plana girmez: plandan cikarilir, adlari doner (sohbette "Restorasyonda, plana eklenmedi")
+export function restorasyonuCikar<T extends { plan?: { gunler: GeziDurak[][] } }>(d: T, hepsi: SabitYer[]): { durum: T; cikan: string[] } {
+  if (!d.plan) return { durum: d, cikan: [] }
+  const rest = hepsi.filter((h) => h.restorasyon)
+  if (!rest.length) return { durum: d, cikan: [] }
+  const cikan: string[] = []
+  const gunler = d.plan.gunler.map((g) =>
+    g.filter((x) => {
+      const r = rest.find((h) => sadeAd(h.ad) === sadeAd(x.ad))
+      if (r) cikan.push(r.ad)
+      return !r
+    })
+  )
+  return { durum: cikan.length ? { ...d, plan: { ...d.plan, gunler } } : d, cikan }
 }

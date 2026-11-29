@@ -9,7 +9,7 @@ import { bugunAyYil, odemeler, tlYaz } from '../lib/harcama'
 import type { LzMekan } from '../types'
 import { Header, Icon, IskeletKartlar, T_BASLIK, T_GOVDE, T_SOLUK, Thumb } from '../components/ui'
 import { SonAramalar } from '../components/SonAramalar'
-import { MESAFE_KM, MesafeCipleri, yakinKmAl, yakinKmDinle, yakinKmYaz } from '../components/DahaFazla'
+import { MESAFE_KM, MesafeCipleri, yakinKmAl, yakinKmDinle, yakinKmYaz, mekanSehirAl, mekanSehirYaz } from '../components/DahaFazla'
 import { aiMekanHype, apiAnahtari } from '../lib/ai'
 import { bildirimIzniIste, kampanyaKontrolEt, sonKontrol, useKampanyaDurumu } from '../lib/kampanya'
 import { etiketAdi, fiyatSeviyesi, kulturelMi } from '../lib/mekanGoster'
@@ -155,6 +155,8 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
   const q = (gomulu ? disArama ?? '' : arama).trim().toLocaleLowerCase('tr')
   // Sehir sec: kayitli mekanlarin sehirleri; Tümü = butun sehirler
   const sehirAd = (x: string) => x.trim().toLocaleLowerCase('tr')
+  // Durum seridi secili sehri bilsin ("Sakarya'da M mekan var")
+  useEffect(() => mekanSehirYaz(sehirSec), [sehirSec])
   const sehirler = [...new Map(liste.filter((m) => m.sehir?.trim()).map((m) => [sehirAd(m.sehir), m.sehir.trim()])).values()].sort((a, b) => a.localeCompare(b, 'tr'))
   const sehirUyar = (m: LzMekan) => !sehirSec || sehirAd(m.sehir ?? '') === sehirAd(sehirSec)
   const suzulmus = liste.filter(
@@ -290,7 +292,7 @@ export default function Mekanlar({ gomulu = false, disArama, yakinIstek = 0 }: {
           <Icon name="pin" className="w-5 h-5" /> Yakınımda ne var?
         </button>
         {/* HARITADA GOSTER: Yakinimda ne var? ile ayni boyda; Harita ekranini acar */}
-        <Link to="/harita" className="lz-btn-soft w-full !min-h-[56px] text-[16.5px] font-bold" data-haritada-goster>
+        <Link to="/harita?ac=1" className="lz-btn-soft w-full !min-h-[56px] text-[16.5px] font-bold" data-haritada-goster>
           <Icon name="pin" className="w-5 h-5" /> Haritada göster
         </Link>
 
@@ -712,8 +714,9 @@ function MekanKarti({ m, km, cerceve = true }: { m: LzMekan; km?: number; cercev
 // Durum seridi: gercek konuma (GPS > yazilan semt > son GPS) gore secili Yakınında mesafesindeki (varsayilan 1 km) kayitli mekan sayisi.
 // Konum yoksa sayi uydurulmaz: durum 'kapali'.
 export const YAKIN_SERIT_KM = MESAFE_KM[0]
-export function useYakinMekanSayisi(): { durum: Merkez['durum']; sayi: number; km: number } {
+export function useYakinMekanSayisi(): { durum: Merkez['durum']; sayi: number; km: number; sehir: string; sehirSayi: number } {
   const km = useSyncExternalStore(yakinKmDinle, yakinKmAl)
+  const sehir = useSyncExternalStore(yakinKmDinle, mekanSehirAl)
   const hepsi = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const mz = useMerkez()
   useEffect(() => {
@@ -723,7 +726,8 @@ export function useYakinMekanSayisi(): { durum: Merkez['durum']; sayi: number; k
     document.addEventListener('visibilitychange', bak)
     return () => document.removeEventListener('visibilitychange', bak)
   }, [])
-  return { durum: mz.durum, sayi: yaricapIcinde(hepsi, mz.konum, km).length, km }
+  const sa = (x: string) => x.trim().toLocaleLowerCase('tr')
+  return { durum: mz.durum, sayi: yaricapIcinde(hepsi, mz.konum, km).length, km, sehir, sehirSayi: sehir ? hepsi.filter((m) => sa(m.sehir ?? '') === sa(sehir)).length : 0 }
 }
 
 export function YakinMekanSeridi() {

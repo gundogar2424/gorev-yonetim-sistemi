@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -8,7 +8,8 @@ import type { LzMekan } from '../types'
 import { Header, Icon, T_BASLIK, T_SOLUK } from '../components/ui'
 import { MesafeCipleri } from '../components/DahaFazla'
 import { mesafeKm, type Konum } from '../lib/mekan'
-import { useSabitYerler, type SabitYer } from '../lib/sabit'
+import { acikMi, useSabitYerler, type SabitYer } from '../lib/sabit'
+import { KategoriBasliklari, SabitKart } from '../components/SabitYerler'
 import { HARITA_EN_FAZLA_PIN, haritaModu } from '../lib/haritaAyar'
 import { yeriKaydet, type YakinYer } from '../lib/burada'
 import { YARICAPLAR, akilliKonum, cevreGetir, onceYaz, sonKonum, yurumeYaz } from '../lib/cevre'
@@ -30,6 +31,7 @@ const SUZGEC: [Suzgec, string][] = [
 ]
 // Sabit kulturel yerler: turuncu pin, kayitli mekanlarla karismaz (Hepsi'de ve Sabit Yerler suzgecinde)
 const SABIT_RENK = '#F28C28'
+const TUMU = '*' // Şehir seç: Tümü (Mekanlarım ile ayni: Tümü + kayitli sehirler); '' = Yakınında
 const EN_FAZLA_SABIT = 300
 // Nokta rengi: gittim yesil, kampanya mor, gitmek istiyorum/favori kirmizi, kayitli diger gri, cevredeki yeni turuncu-kahve
 function renk(m: LzMekan): string {
@@ -90,7 +92,9 @@ export default function Harita() {
   const [panel, setPanel] = useState<'kucuk' | 'orta' | 'buyuk'>('orta')
   const [ekleniyor, setEkleniyor] = useState('')
   // HAFIF MOD: harita kapali acilir; "Haritayı Göster"e basilmadan karo, pin, cevre servisi calismaz (Normal'de acik acilir)
-  const [haritaAcik, setHaritaAcik] = useState(() => haritaModu() === 'normal')
+  // "Haritada göster" (?ac=1) ile gelindiyse harita acik acilir; kisayol kartlarindan gelindiyse Hafif'te kapali
+  const [params] = useSearchParams()
+  const [haritaAcik, setHaritaAcik] = useState(() => params.get('ac') === '1' || haritaModu() === 'normal')
   const [alanNo, setAlanNo] = useState(0) // harita her durdugunda artar: gorunen alandaki pinler yeniden secilir
   const uyariOldu = useRef(false) // "Harita servisine ulaşılamadı" yalnizca bir kez
   const kutu = useRef<HTMLDivElement>(null)
@@ -221,7 +225,7 @@ export default function Harita() {
     (m) =>
       m.lat !== undefined &&
       m.lon !== undefined &&
-      (!sehir || s2(m.sehir) === s2(sehir) || s2(m.ilce) === s2(sehir)) &&
+      (!sehir || sehir === TUMU || s2(m.sehir) === s2(sehir) || s2(m.ilce) === s2(sehir)) &&
       (suzgec === 'hepsi' ||
         (suzgec === 'istek' && m.gitmekIstiyorum) ||
         (suzgec === 'favori' && m.favori) ||
@@ -251,12 +255,13 @@ export default function Harita() {
     if (suzgec === 'hepsi' || suzgec === 'sabit') {
       const sl: Satir[] = []
       for (const y of sabitHepsi) {
-        if (sehir) {
+        if (sehir && sehir !== TUMU) {
           if (![y.il, y.sehir, y.ilce ?? ''].some((x) => s2(x) === s2(sehir))) continue
         } else if (!m0) continue
         const km = m0 ? mesafeKm(m0, { lat: y.lat, lon: y.lon }) : 0
         if (m0 && !sehir && km * 1000 > yaricap) continue
-        sl.push({ anahtar: `s${y.id}`, ad: y.ad, tur: y.tur, km, lat: y.lat, lon: y.lon, sabit: y })
+        // Açık / Kapalı rozeti gomulu veriden (cevre servisi beklenmez)
+        sl.push({ anahtar: `s${y.id}`, ad: y.ad, tur: y.tur, km, lat: y.lat, lon: y.lon, sabit: y, acik: acikMi(y) })
       }
       l.push(...sl.sort((a, b) => a.km - b.km).slice(0, EN_FAZLA_SABIT))
     }
@@ -318,7 +323,8 @@ export default function Harita() {
       h.setView([t.lat, t.lon], Math.max(h.getZoom(), 15))
       h.panBy([0, (altBosluk - ustBosluk) / 2], { animate: false })
     } else {
-      h.fitBounds(L.latLngBounds(satirlar.map((x) => [x.lat, x.lon] as L.LatLngTuple)), {
+      // Liste degisince harita gorunur alandaki pinleri (en yakin 20) gosterecek sekilde ayarlanir; digerleri kaydirdikca gelir
+      h.fitBounds(L.latLngBounds(satirlar.slice(0, HARITA_EN_FAZLA_PIN).map((x) => [x.lat, x.lon] as L.LatLngTuple)), {
         paddingTopLeft: [36, Math.max(64, ustBosluk)],
         paddingBottomRight: [56, Math.max(30, altBosluk)],
         maxZoom: 16
@@ -374,12 +380,17 @@ export default function Harita() {
   const seciliSatir = satirlar.find((x) => x.anahtar === secili)
   const liste = seciliSatir ? [seciliSatir, ...satirlar.filter((x) => x !== seciliSatir)] : satirlar
   const sonraki = YARICAPLAR[adim + 1]
+  // Ust baslik ve panel ayni toplami yazar: "3 mekan · 28 sabit yer · Sakarya"
+  const sabitSayi = satirlar.filter((x) => x.sabit).length
+  const sayiYazi = [suzgec === 'sabit' ? '' : `${satirlar.length - sabitSayi} mekan`, sabitSayi || suzgec === 'sabit' ? `${sabitSayi} sabit yer` : '', sehir === TUMU ? 'Tümü' : sehir || `${yaricap / 1000} km içinde`]
+    .filter(Boolean)
+    .join(' · ')
   const adimSec = (km: number) => setAdim(Math.max(0, YARICAPLAR.indexOf(km * 1000)))
 
   return (
     // Sayfa ekrana sabit: belge kaymaz. Alt menu (z-20) ve + dugmesi panelin ustunde; liste sonu onlarin ustunde biter.
     <div className="fixed inset-x-0 top-0 bottom-0 max-w-xl mx-auto z-10 flex flex-col bg-[#FAF6EC] dark:bg-[#16130F]">
-      <Header title="Harita" subtitle={`${gorunen.length} kayıtlı mekan${sehir ? ` · ${sehir}` : ''}`} back />
+      <Header title="Harita" subtitle={sayiYazi} back />
       <div className="relative flex-1 min-h-0">
         {/* Harita ustte tam genislik (yalnizca acikken) */}
         {haritaAcik && <div ref={kutu} className="absolute inset-0 z-0" />}
@@ -427,7 +438,7 @@ export default function Harita() {
           {uyari && (
             <div className="pointer-events-auto rounded-xl bg-amber-50 dark:bg-[#33270f] px-3 py-2 shadow max-w-full">
               <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">{uyari}</p>
-              <p className={`text-[11.5px] ${T_SOLUK}`}>Kayıtlı mekanların görünmeye devam ediyor.</p>
+              <p className={`text-[11.5px] ${T_SOLUK}`}>Kayıtlı mekanların ve gömülü sabit yerlerin görünmeye devam ediyor.</p>
               {merkez && (
                 <button className="text-[12.5px] font-semibold text-lz-600 underline mt-0.5" onClick={() => void cevreYukle(merkez, Math.min(yaricap, 10000), true)}>
                   ↻ Tekrar dene
@@ -458,7 +469,7 @@ export default function Harita() {
         >
           {/* Harita kapaliyken panel yok: liste tam ekran; ustte tek dugme "Haritayı Göster" */}
           {!haritaAcik && (
-            <div className="px-4 pt-3 pb-1">
+            <div className="px-4 pt-3 pb-1 grid grid-cols-2 gap-2">
               <button
                 className="lz-btn-primary w-full !min-h-[48px] text-[14px]"
                 onClick={() => {
@@ -468,6 +479,9 @@ export default function Harita() {
                 data-harita-goster
               >
                 Haritayı Göster
+              </button>
+              <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => navigate('/cevre-hype')} data-cevre-hype-ust>
+                ★ Çevremdeki Hype
               </button>
             </div>
           )}
@@ -497,15 +511,11 @@ export default function Harita() {
           <div className="px-4 pb-2 space-y-2">
             <div className="flex items-center gap-2">
               <span className={`flex-1 text-[13px] font-semibold ${T_BASLIK}`}>
-                {(() => {
-                  const ns = satirlar.filter((x) => x.sabit).length
-                  const nm = satirlar.length - ns
-                  return [suzgec === 'sabit' ? '' : `${nm} mekan`, ns ? `${ns} sabit yer` : suzgec === 'sabit' ? '0 sabit yer' : ''].filter(Boolean).join(' · ')
-                })()}{' '}
-                · {sehir ? sehir : `${yaricap / 1000} km içinde`}
+                {sayiYazi}
               </span>
               <select className="lz-input !py-1.5 !min-h-[48px] text-[13px] w-auto max-w-[45%]" value={sehir} onChange={(e) => setSehir(e.target.value)}>
                 <option value="">Yakınında</option>
+                <option value={TUMU}>Tümü</option>
                 {sehirler.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -514,14 +524,8 @@ export default function Harita() {
               </select>
             </div>
             {/* Mesafe cipleri: 1, 3, 10, 30 km her zaman gorunur. Yakınında seciliyken liste o mesafeyle suzulur; sehir secilince Yakınında kapanir (hicbir cip secili degil), cember gizlenir, o sehrin tamami listelenir */}
-            <MesafeCipleri
-              km={sehir ? 0 : yaricap / 1000}
-              sec={(k) => {
-                // Mesafe cipine basinca Yakininda'ya donulur (sehir secimi kalkar), liste o mesafeyle suzulur
-                setSehir('')
-                adimSec(k)
-              }}
-            />
+            {/* Mesafe cipleri yalnizca Yakınında / GPS modunda; sehir secilince gizlenir, liste o sehrin tamamidir */}
+            {!sehir && <MesafeCipleri km={yaricap / 1000} sec={adimSec} />}
             <div className="flex flex-wrap gap-1.5">
               {SUZGEC.map(([k, ad]) => (
                 <button key={k} className={`lz-chip !min-h-[48px] text-[12.5px] ${suzgec === k ? 'lz-chip-on' : ''}`} onClick={() => setSuzgec(k)}>
@@ -537,6 +541,11 @@ export default function Harita() {
             )}
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 space-y-2" style={{ paddingBottom: 'calc(4rem + 68px + 24px + env(safe-area-inset-bottom))' }}>
+            {/* Sabit Yerler suzgecinde panelde de ayni ayri kategori basliklari */}
+            {suzgec === 'sabit' ? (
+              <KategoriBasliklari yerler={satirlar.map((x) => x.sabit!).filter(Boolean)} kart={(y) => <SabitKart key={y.id} y={y} km={satirlar.find((x) => x.sabit === y)?.km} />} />
+            ) : (
+              <>
             {liste.map((s) => (
               <div
                 key={s.anahtar}
@@ -586,13 +595,17 @@ export default function Harita() {
                 )}
               </div>
             ))}
+              </>
+            )}
             {!liste.length && !yukleniyor && (
               <p className={`text-[13px] text-center py-4 ${T_SOLUK}`}>Bu alanda mekan yok. {sonraki ? 'Üstteki mesafe çiplerinden daha genişini seç.' : ''}</p>
             )}
             {/* Cevremdeki Hype: yakinda cok konusulan, henuz kayitli olmayan yerler (ayri ekran) */}
-            <button className="lz-btn-soft w-full text-[14px]" onClick={() => navigate('/cevre-hype')} data-cevre-hype>
-              ★ Çevremdeki Hype
-            </button>
+            {haritaAcik && (
+              <button className="lz-btn-soft w-full text-[14px]" onClick={() => navigate('/cevre-hype')} data-cevre-hype>
+                ★ Çevremdeki Hype
+              </button>
+            )}
             {!merkez && (
               <button className="lz-btn-soft w-full text-[14px]" onClick={() => navigate('/mekanlar')}>
                 Mekanlarım’a dön

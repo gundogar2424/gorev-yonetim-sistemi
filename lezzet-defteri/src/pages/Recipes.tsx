@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { bulunmaEki } from '../lib/etkinlik'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { etkilesimEski, etkilesimGetir } from '../lib/begeni'
 import { esles, sonAramaEkle, sonAramalar } from '../lib/arama'
@@ -525,7 +526,12 @@ function DurumSeridi({ yakindakiler }: { yakindakiler: () => void }) {
           </Link>
         ) : null}
         {sira && mekanVar ? ayrac : null}
-        {!mekanVar ? null : yakin.durum === 'kapali' ? (
+        {!mekanVar ? null : yakin.sehir ? (
+          // Mekanlarım'da şehir seçiliyken: "Sakarya'da M mekan var" (sayi listeyle ayni); Yakınında acilinca km moduna doner
+          <Link to="/?sekme=mekanlar" className={`${parca} text-lz-700 dark:text-[#ff9f88]`} data-yakin-sehir={yakin.sehirSayi}>
+            {yakin.sehirSayi ? `${bulunmaEki(yakin.sehir)} ${yakin.sehirSayi} mekan var` : `${bulunmaEki(yakin.sehir)} mekan yok`}
+          </Link>
+        ) : yakin.durum === 'kapali' ? (
           // Konum yoksa sayi uydurulmaz
           <button onClick={() => void merkezAl(true)} className={`${parca} text-lz-700 dark:text-[#ff9f88]`} data-yakin="kapali">
             <span>

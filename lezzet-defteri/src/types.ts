@@ -289,3 +289,16 @@ export interface LzSabitIsaret {
   favori?: boolean
   ziyaretler?: { tarih: string; not?: string; foto?: string; tutar?: number }[] // Gittim: tarih + not + fotograf (+ yazilirsa harcama)
 }
+
+// Senin eklediğin sabit yer (Eksik sabit yeri ekle): gomulu listeye karismaz, yedege girer
+export interface LzSabitEklenen {
+  id: string // U + zaman
+  ad: string
+  tur: string
+  il: string
+  sehir: string
+  ilce?: string
+  adres?: string
+  lat: number
+  lon: number
+}

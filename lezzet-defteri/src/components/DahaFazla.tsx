@@ -28,6 +28,16 @@ export function yakinKmYaz(km: number): void {
   seciliYakinKm = yeni
   dinleyiciler.forEach((f) => f())
 }
+// MEKANLARIM SEHIR SEC (durum seridi icin): '' = Tümü / Yakınında. Telefona yazilmaz.
+let mekanSehri = ''
+export function mekanSehirAl(): string {
+  return mekanSehri
+}
+export function mekanSehirYaz(s: string): void {
+  if (s === mekanSehri) return
+  mekanSehri = s
+  dinleyiciler.forEach((f) => f())
+}
 export function yakinKmDinle(f: () => void): () => void {
   dinleyiciler.add(f)
   return () => dinleyiciler.delete(f)
