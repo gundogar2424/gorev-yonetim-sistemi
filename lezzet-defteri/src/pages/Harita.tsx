@@ -10,6 +10,7 @@ import type { LzMekan } from '../types'
 import { Header, Icon, T_BASLIK, T_SOLUK } from '../components/ui'
 import { MesafeCipleri } from '../components/DahaFazla'
 import { mesafeKm, type Konum } from '../lib/mekan'
+import { useSabitYerler, type SabitYer } from '../lib/sabit'
 import { yeriKaydet, type YakinYer } from '../lib/burada'
 import { YARICAPLAR, akilliKonum, cevreGetir, onceYaz, sonKonum, yurumeYaz } from '../lib/cevre'
 import { OnbellekliKaro, evCevresiniSakla } from '../lib/karoOnbellek'
@@ -19,14 +20,18 @@ import { OnbellekliKaro, evCevresiniSakla } from '../lib/karoOnbellek'
 //  2) Cevredeki yeni mekanlar arka planda dolar (1 km ile baslar, 24 saat onbellek, Google 4 sn sonra OpenStreetMap)
 // Harita ustte, liste altta suruklenen panelde. Pin -> panelde o mekanin karti. Kaydirinca "Bu bolgede ara".
 
-type Suzgec = 'hepsi' | 'istek' | 'favori' | 'gittim' | 'kampanya'
+type Suzgec = 'hepsi' | 'istek' | 'favori' | 'gittim' | 'kampanya' | 'sabit'
 const SUZGEC: [Suzgec, string][] = [
   ['hepsi', 'Hepsi'],
   ['istek', 'Gitmek istediklerim'],
   ['favori', 'Favoriler'],
   ['gittim', 'Gittiklerim'],
-  ['kampanya', 'Kampanyalı']
+  ['kampanya', 'Kampanyalı'],
+  ['sabit', 'Sabit Yerler']
 ]
+// Sabit kulturel yerler: turuncu pin, kayitli mekanlarla karismaz (Hepsi'de ve Sabit Yerler suzgecinde)
+const SABIT_RENK = '#F28C28'
+const EN_FAZLA_SABIT = 300
 // Nokta rengi: gittim yesil, kampanya mor, gitmek istiyorum/favori kirmizi, kayitli diger gri, cevredeki yeni turuncu-kahve
 function renk(m: LzMekan): string {
   if (m.gidildi) return '#16a34a'
@@ -61,12 +66,14 @@ interface Satir {
   acik?: boolean
   kayitli?: LzMekan
   yer?: YakinYer
+  sabit?: SabitYer
 }
 
 export default function Harita() {
   const navigate = useNavigate()
   const mekanHam = useLiveQuery(() => lzDb.mekanlar.toArray(), [])
   const mekanlar = mekanHam ?? []
+  const sabitHepsi = useSabitYerler() ?? []
   const [sehir, setSehir] = useState('')
   const [suzgec, setSuzgec] = useState<Suzgec>('hepsi')
   const ilk = sonKonum()
@@ -224,7 +231,7 @@ export default function Harita() {
   const satirlar: Satir[] = useMemo(() => {
     const m0 = merkez ?? konum
     const l: Satir[] = []
-    for (const m of gorunen) {
+    for (const m of suzgec === 'sabit' ? [] : gorunen) {
       const km = m0 ? mesafeKm(m0, { lat: m.lat!, lon: m.lon! }) : 0
       if (m0 && !sehir && km * 1000 > yaricap) continue
       l.push({ anahtar: `k${m.id}`, ad: m.ad, tur: m.tur, km, lat: m.lat!, lon: m.lon!, kayitli: m })
@@ -237,8 +244,21 @@ export default function Harita() {
         if (ayni && ayni.acik === undefined) ayni.acik = y.acik
       }
     }
+    // Sabit yerler: Yakınında'da secili mesafe icinde, sehir secilince o sehirde (en yakin 300)
+    if (suzgec === 'hepsi' || suzgec === 'sabit') {
+      const sl: Satir[] = []
+      for (const y of sabitHepsi) {
+        if (sehir) {
+          if (![y.il, y.sehir, y.ilce ?? ''].some((x) => s2(x) === s2(sehir))) continue
+        } else if (!m0) continue
+        const km = m0 ? mesafeKm(m0, { lat: y.lat, lon: y.lon }) : 0
+        if (m0 && !sehir && km * 1000 > yaricap) continue
+        sl.push({ anahtar: `s${y.id}`, ad: y.ad, tur: y.tur, km, lat: y.lat, lon: y.lon, sabit: y })
+      }
+      l.push(...sl.sort((a, b) => a.km - b.km).slice(0, EN_FAZLA_SABIT))
+    }
     return l.sort((a, b) => a.km - b.km)
-  }, [JSON.stringify(gorunen.map((m) => [m.id, m.gitmekIstiyorum, m.favori, m.gidildi])), cevre, merkez?.lat, merkez?.lon, konum?.lat, yaricap, sehir, suzgec])
+  }, [JSON.stringify(gorunen.map((m) => [m.id, m.gitmekIstiyorum, m.favori, m.gidildi])), cevre, merkez?.lat, merkez?.lon, konum?.lat, yaricap, sehir, suzgec, sabitHepsi.length])
 
   // Pinleri ciz (kayitlilar hemen; cevre gelince eklenir)
   useEffect(() => {
@@ -251,8 +271,8 @@ export default function Harita() {
     const sinir: L.LatLngExpression[] = []
     // Haritadaki pinler = listedeki satirlar (liste "3 mekan" diyorsa pin/kume toplami da 3)
     for (const sat of satirlar) {
-      const dolgu = sat.kayitli ? renk(sat.kayitli) : '#A0603F'
-      const mk = L.marker([sat.lat, sat.lon], { icon: pinIkonu(dolgu, sat.acik, secili === sat.anahtar, !sat.kayitli), title: sat.ad })
+      const dolgu = sat.kayitli ? renk(sat.kayitli) : sat.sabit ? SABIT_RENK : '#A0603F'
+      const mk = L.marker([sat.lat, sat.lon], { icon: pinIkonu(dolgu, sat.acik, secili === sat.anahtar, !sat.kayitli && !sat.sabit), title: sat.ad })
       mk.on('click', () => sec(sat.anahtar))
       g.addLayer(mk)
       sinir.push([sat.lat, sat.lon])
@@ -434,7 +454,12 @@ export default function Harita() {
           <div className="px-4 pb-2 space-y-2">
             <div className="flex items-center gap-2">
               <span className={`flex-1 text-[13px] font-semibold ${T_BASLIK}`}>
-                {satirlar.length} mekan · {sehir ? sehir : `${yaricap / 1000} km içinde`}
+                {(() => {
+                  const ns = satirlar.filter((x) => x.sabit).length
+                  const nm = satirlar.length - ns
+                  return [suzgec === 'sabit' ? '' : `${nm} mekan`, ns ? `${ns} sabit yer` : suzgec === 'sabit' ? '0 sabit yer' : ''].filter(Boolean).join(' · ')
+                })()}{' '}
+                · {sehir ? sehir : `${yaricap / 1000} km içinde`}
               </span>
               <select className="lz-input !py-1.5 !min-h-[48px] text-[13px] w-auto max-w-[45%]" value={sehir} onChange={(e) => setSehir(e.target.value)}>
                 <option value="">Yakınında</option>
@@ -479,11 +504,11 @@ export default function Harita() {
                   harita.current?.setView([s.lat, s.lon], Math.max(harita.current.getZoom(), 16))
                 }}
               >
-                <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: s.kayitli ? renk(s.kayitli) : '#A0603F' }} />
+                <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: s.kayitli ? renk(s.kayitli) : s.sabit ? SABIT_RENK : '#A0603F' }} />
                 <div className="flex-1 min-w-0">
                   <div className={`font-semibold text-[14px] leading-snug line-clamp-2 ${T_BASLIK}`}>{s.ad}</div>
                   <div className={`text-[12px] truncate ${T_SOLUK}`}>
-                    {[s.tur, s.kayitli ? 'Kayıtlı' : 'Yeni'].filter(Boolean).join(' · ')}
+                    {[s.tur, s.kayitli ? 'Kayıtlı' : s.sabit ? 'Sabit yer' : 'Yeni'].filter(Boolean).join(' · ')}
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className="text-[12px] font-semibold text-lz-600">{yurumeYaz(s.km)}</span>
@@ -498,6 +523,10 @@ export default function Harita() {
                     className="lz-btn-soft !min-h-[48px] !px-3 text-[13px] flex-shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    Aç ›
+                  </Link>
+                ) : s.sabit ? (
+                  <Link to={`/sabit/${s.sabit.id}`} className="lz-btn-soft !min-h-[48px] !px-3 text-[13px] flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                     Aç ›
                   </Link>
                 ) : (

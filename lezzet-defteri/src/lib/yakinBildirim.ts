@@ -12,6 +12,27 @@ import type { LzMekan } from '../types'
 import { konumIzniVerildi, mesafeKm, puanYaz } from './mekan'
 import { bildir } from './kampanya'
 import { dataFotoSikistir } from './image'
+import { sabitYukle } from './sabit'
+
+// SABIT KULTUREL YERLER: Gitmek İstiyorum ya da Favori isaretli (gidilmemis) sabit yerler de ayni kuralla bildirilir.
+// Kimlik: Wikidata numarasinin eksi isareti (mekan kimlikleriyle karismaz)
+export const SABIT_BASLIK = 'Gitmek istediğin sabit yer yakınında'
+interface SabitAday {
+  id: number
+  ad: string
+  lat: number
+  lon: number
+  yol: string
+}
+async function sabitAdaylar(): Promise<SabitAday[]> {
+  const isr = (await lzDb.sabitIsaret.toArray()).filter((x) => (x.istek || x.favori) && !x.gittim)
+  if (!isr.length) return []
+  const hepsi = await sabitYukle()
+  return isr
+    .map((x) => ({ x, y: hepsi.find((y) => y.id === x.id) }))
+    .filter((o) => o.y && /^Q\d+$/.test(o.y.id))
+    .map(({ y }) => ({ id: -Number(y!.id.slice(1)), ad: y!.ad, lat: y!.lat, lon: y!.lon, yol: `/sabit/${y!.id}` }))
+}
 
 const KEY_AYAR = 'lz-yakin-bildirim' // '0' kapali
 const KEY_MESAFE = 'lz-yakin-mesafe'
@@ -36,6 +57,8 @@ interface YerelMekan {
   lon: number
   favori: boolean
   foto: string
+  baslik?: string // sabit yer: "Gitmek istediğin sabit yer yakınında"
+  ac?: string // dokununca acilan sayfa (varsayilan /mekan/id)
 }
 const yerel = registerPlugin<YakinYerel>('LzYakin')
 
@@ -172,7 +195,28 @@ export async function yakinKontrol(
     .filter(adayMi)
     .map((m) => ({ m, metre: Math.round(mesafeKm(k, { lat: m.lat!, lon: m.lon! }) * 1000) }))
     .sort((a, b) => a.metre - b.metre)
+  const sabit = (await sabitAdaylar()).map((y) => ({ y, metre: Math.round(mesafeKm(k, y) * 1000) }))
   const gonderilen: number[] = []
+  for (const { y, metre } of sabit.sort((a, b) => a.metre - b.metre)) {
+    const karar = bildirimGitsinMi({
+      secilenM: secilen,
+      oncekiM: onceki.get(y.id) ?? null,
+      simdiM: metre,
+      hizMs: k.hiz ?? null,
+      saat: simdi.getHours(),
+      gunlukSayi: kayit.mekanlar.length,
+      bugunBildirildi: kayit.mekanlar.includes(y.id) || (kayit.gizli ?? []).includes(y.id)
+    })
+    onceki.set(y.id, metre)
+    if (!karar.git) continue
+    const ses = yakinSes()
+    await bildir(SABIT_BASLIK, yakinMetin(y.ad, metre), 7000 + (Math.abs(y.id) % 1000), y.yol, ses === 'yumusak')
+    if (ses === 'sesli') tarayicidaSoyle(`${SABIT_BASLIK}, ${y.ad} var`)
+    else if (ses === 'guclu') navigator.vibrate?.([700, 350, 700])
+    kayit.mekanlar.push(y.id)
+    gonderilen.push(y.id)
+    kayitYaz(kayit)
+  }
   for (const { m, metre } of adaylar) {
     const karar = bildirimGitsinMi({
       secilenM: secilen,
@@ -261,10 +305,16 @@ export async function yakinSenkron(): Promise<void> {
     son = null
   }
   const hepsi = acik ? (await lzDb.mekanlar.toArray()).filter(adayMi) : []
-  const sirali = son ? hepsi.sort((a, b) => mesafeKm(son!, { lat: a.lat!, lon: a.lon! }) - mesafeKm(son!, { lat: b.lat!, lon: b.lon! })) : hepsi
+  // Kayitli mekanlar ve sabit yerler birlikte, son konuma en yakin 50 (geofence siniri)
+  type Aday = { m?: LzMekan; y?: SabitAday; lat: number; lon: number }
+  const tum: Aday[] = [...hepsi.map((m) => ({ m, lat: m.lat!, lon: m.lon! })), ...(acik ? await sabitAdaylar() : []).map((y) => ({ y, lat: y.lat, lon: y.lon }))]
+  const sirali = son ? tum.sort((a, b) => mesafeKm(son!, a) - mesafeKm(son!, b)) : tum
   const mekanlar: YerelMekan[] = []
-  for (const m of sirali.slice(0, EN_FAZLA_MEKAN))
-    mekanlar.push({ id: m.id!, ad: m.ad, puan: puanYaz(m), lat: m.lat!, lon: m.lon!, favori: !!m.favori && !m.gitmekIstiyorum, foto: await fotoKucult(m) })
+  for (const a of sirali.slice(0, EN_FAZLA_MEKAN)) {
+    const m = a.m
+    if (m) mekanlar.push({ id: m.id!, ad: m.ad, puan: puanYaz(m), lat: m.lat!, lon: m.lon!, favori: !!m.favori && !m.gitmekIstiyorum, foto: await fotoKucult(m) })
+    else if (a.y) mekanlar.push({ id: a.y.id, ad: a.y.ad, puan: '', lat: a.y.lat, lon: a.y.lon, favori: false, foto: '', baslik: SABIT_BASLIK, ac: a.y.yol })
+  }
   const imza = JSON.stringify([acik, yakinMesafe(), yakinSes(), mekanlar.map((x) => [x.id, x.lat, x.lon, x.favori, x.puan, x.foto.length])])
   if (imza === sonGonderilen) return
   sonGonderilen = imza
@@ -280,7 +330,7 @@ export async function yakinSenkron(): Promise<void> {
 export function yakinIzle(): () => void {
   if (Capacitor.isNativePlatform()) {
     let t: ReturnType<typeof setTimeout> | undefined
-    const abone = liveQuery(() => lzDb.mekanlar.toArray()).subscribe({
+    const abone = liveQuery(() => Promise.all([lzDb.mekanlar.toArray(), lzDb.sabitIsaret.toArray()])).subscribe({
       next: () => {
         clearTimeout(t)
         t = setTimeout(() => void yakinSenkron(), 2000)

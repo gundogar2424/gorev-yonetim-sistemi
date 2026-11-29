@@ -325,25 +325,6 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
           )}
         </div>
 
-        {/* Kayitli kulturel mekanlar: Mekanlarim listesinde (yakindan uzaga; Sehir sec ve Yakininda ile) */}
-        {kultur && (
-          <Link
-            to="/?sekme=mekanlar"
-            onClick={() => {
-              // Mekanlarım yalnizca kulturel mekanlarla acilsin (bir kez)
-              try {
-                sessionStorage.setItem('lz-kulturel-ac', '1')
-                sessionStorage.setItem('lz-kulturel-sehir', sehrinIli(seciliSehir)) // liste secili sehrin mekanlariyla acilsin
-              } catch {
-                /* yok */
-              }
-            }}
-            className="lz-btn-soft w-full !min-h-[48px] text-[14px]"
-            data-kulturel-liste
-          >
-            {`Kayıtlı kültürel mekanlarım · ${sehrinIli(seciliSehir)}${sehirdeKulturel ? ` · ${sehirdeKulturel}` : ''}`}
-          </Link>
-        )}
         {/* PLAN KARTI: sohbetin disinda, kaybolmaz */}
         {d.plan && (
           <div className="lz-card p-3.5 space-y-3" data-gezi-plan>
@@ -451,6 +432,32 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
             )}
           </div>
         )}
+        {/* TEK SIRA: 1. sohbet, 2. plan karti, 3. Kayıtlı kültürel mekanlarım (+ Biletlerim), 4. Etkinlikler / Sabit Yerler, 5. liste */}
+        {/* Kayitli kulturel mekanlar: Mekanlarim listesinde (yakindan uzaga; Sehir sec ve Yakininda ile) */}
+        {kultur && (
+          <Link
+            to="/?sekme=mekanlar"
+            onClick={() => {
+              // Mekanlarım yalnizca kulturel mekanlarla acilsin (bir kez)
+              try {
+                sessionStorage.setItem('lz-kulturel-ac', '1')
+                sessionStorage.setItem('lz-kulturel-sehir', sehrinIli(seciliSehir)) // liste secili sehrin mekanlariyla acilsin
+              } catch {
+                /* yok */
+              }
+            }}
+            className="lz-btn-soft w-full !min-h-[48px] text-[14px]"
+            data-kulturel-liste
+          >
+            {`Kayıtlı kültürel mekanlarım · ${sehrinIli(seciliSehir)}${sehirdeKulturel ? ` · ${sehirdeKulturel}` : ''}`}
+          </Link>
+        )}
+        {/* Biletlerim: [Şehir]'de Bu Hafta ekranindaki ile ayni liste */}
+        {kultur && (
+          <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => navigate('/sakarya-bu-hafta?sekme=bilet')} data-kultur-biletlerim>
+            Biletlerim
+          </button>
+        )}
         {/* Planin altinda: secili sehrin tarih sirasina gore etkinlik listesi (Bu Hafta ile ayni 30 gunluk arama, ayni kartlar) */}
         {kultur && (
           <div className="space-y-3 pt-1" data-kultur-etkinlikler>
@@ -471,7 +478,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
             {altSekme === 'etkinlik' ? (
               <>
                 <div className={`lz-baslik font-semibold text-[17px] ${T_BASLIK}`}>{seciliSehir} etkinlikleri</div>
-                <EtkinlikListesi sehir={seciliSehir} gun={30} biletlerimAc={() => navigate('/sakarya-bu-hafta?sekme=bilet')} />
+                <EtkinlikListesi sehir={seciliSehir} gun={30} biletlerimAc={() => navigate('/sakarya-bu-hafta?sekme=bilet')} isimKutusu={false} />
               </>
             ) : (
               <>

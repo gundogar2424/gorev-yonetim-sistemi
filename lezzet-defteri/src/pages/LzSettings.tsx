@@ -236,7 +236,9 @@ export default function LzSettings() {
           <p className={`text-[13px] ${T_SOLUK}`}>
             Her şey yalnızca bu telefonda saklanır. “Yedeği al”a basınca paylaşım menüsü açılır: Google Drive’a ya da kendine e-postayla kaydet.
             Yeni telefonda “Geri yükle” ile o dosyayı seç. Yedekte tarifler, mekanlar (ziyaretler, harcamalar), diyet planı, sofralar, haftalık
-            plan, alışveriş listesi ve takip ettiğin influencer’lar var; API anahtarı yok.
+            plan, alışveriş listesi, takip ettiğin influencer’lar, biletler, Dikkatimi Çeken Yerler (firma detayı, iletişim, etiketler, İşimizle alakalı / Güven
+            seçimleri), Fikirler (nasıl yapılıyor, malzeme, iş yerinde yapılabilir) ve Sabit Yer işaretleri (Gitmek İstiyorum, Gittim, Favori, Not, ziyaret
+            tarihi / fotoğrafı) var; API anahtarı yok.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button

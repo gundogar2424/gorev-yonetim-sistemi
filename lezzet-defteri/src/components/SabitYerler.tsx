@@ -7,7 +7,8 @@ import type { LzSabitIsaret } from '../types'
 import { esles } from '../lib/arama'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { useMerkez } from '../lib/merkez'
-import { SABIT_CIPLER, YOK, acikMi, durumYazi, ucretTuru, useKapak, useSabitYerler, type SabitCip, type SabitYer } from '../lib/sabit'
+import { MESAFE_KM, MesafeCipleri } from './DahaFazla'
+import { SABIT_CIPLER, SABIT_EK, SABIT_KISISEL, SABIT_TURLER, YOK, acikMi, durumYazi, ucretTuru, useKapak, useSabitYerler, type SabitCip, type SabitYer } from '../lib/sabit'
 import { T_BASLIK, T_GOVDE, T_SOLUK } from './ui'
 
 // Varsayilan kulturel kapak: fotograf yoksa ya da yuklenemezse ayni boyda, bosluk kalmaz
@@ -83,7 +84,20 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
   const hepsi = useSabitYerler()
   const mz = useMerkez()
   const isaretler = useLiveQuery(() => lzDb.sabitIsaret.toArray(), [], []) ?? []
-  const [cip, setCip] = useState<SabitCip>('Tümü')
+  const [tur, setTur] = useState('') // '' = Tümü
+  const [ek, setEk] = useState<string[]>([])
+  const [kisi, setKisi] = useState('')
+  const [dkm, setDkm] = useState<number>(MESAFE_KM[0]) // Mekanlarım ile ayni set, baslangic 1 km; secili cipe yeniden basinca kapanir
+  const secili = (c: SabitCip) => (c === 'Tümü' ? !tur && !ek.length && !kisi : tur === c || ek.includes(c) || kisi === c)
+  const cipBas = (c: SabitCip) => {
+    if (c === 'Tümü') {
+      setTur('')
+      setEk([])
+      setKisi('')
+    } else if ((SABIT_TURLER as readonly string[]).includes(c)) setTur(tur === c ? '' : c)
+    else if ((SABIT_EK as readonly string[]).includes(c)) setEk(ek.includes(c) ? ek.filter((x) => x !== c) : [...ek, c])
+    else if ((SABIT_KISISEL as readonly string[]).includes(c)) setKisi(kisi === c ? '' : c)
+  }
   const [ara, setAra] = useState('')
   const [sira, setSira] = useState<'yakin' | 'ad'>('yakin')
   const km = (y: SabitYer) => (mz.konum ? mesafeKm(mz.konum, { lat: y.lat, lon: y.lon }) : undefined)
@@ -91,29 +105,30 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
   const isr = (id: string) => isaretler.find((x) => x.id === id)
   const an = new Date()
   const gorunen = sehirdeki
-    .filter((y) => {
-      if (cip === 'Tümü') return true
-      if (cip === 'MüzeKart Geçerli') return y.mk === true
-      if (cip === 'Ücretsiz') return ucretTuru(y) === 'Ücretsiz'
-      if (cip === 'Şu An Açık') return acikMi(y, an) === true
-      if (cip === 'Gitmek İstediklerim') return !!isr(y.id)?.istek
-      if (cip === 'Gittiklerim') return !!isr(y.id)?.gittim
-      if (cip === 'Ören Yeri') return y.tur === 'Ören Yeri' || y.tur === 'Antik Kent'
-      return y.tur === cip
-    })
+    .filter((y) => !tur || y.tur === tur)
+    .filter((y) => (!ek.includes('MüzeKart Geçerli') || y.mk === true) && (!ek.includes('Ücretsiz') || ucretTuru(y) === 'Ücretsiz') && (!ek.includes('Şu An Açık') || acikMi(y, an) === true))
+    .filter((y) => !kisi || (kisi === 'Gitmek İstediklerim' ? !!isr(y.id)?.istek : kisi === 'Gittiklerim' ? !!isr(y.id)?.gittim : !!isr(y.id)?.favori))
+    // Mesafe: konum varsa yalnizca o mesafe icindekiler
+    .filter((y) => !dkm || !mz.konum || (km(y) ?? 1e9) <= dkm)
     // Yazim hatasini affeden arama: ad, ilce, tur
     .filter((y) => !ara.trim() || esles(ara, `${y.ad} ${y.ilce ?? ''} ${y.tur}`))
     .sort((a, b) => (sira === 'yakin' ? (km(a) ?? 1e9) - (km(b) ?? 1e9) : 0) || a.ad.localeCompare(b.ad, 'tr'))
 
   return (
     <div className="space-y-3" data-sabit-liste>
+      {hepsi !== null && hepsi.length > 0 && (
+        <p className={`text-[12px] ${T_SOLUK}`} data-sabit-gomulu>
+          81 ilde {hepsi.length.toLocaleString('tr')} sabit yer gömülü
+        </p>
+      )}
       <div className="flex flex-wrap gap-1.5" data-sabit-cipler>
         {SABIT_CIPLER.map((c) => (
-          <button key={c} className={`lz-chip !min-h-[48px] text-[13px] ${cip === c ? 'lz-chip-on' : ''}`} onClick={() => setCip(c)}>
+          <button key={c} className={`lz-chip !min-h-[48px] text-[13px] ${secili(c) ? 'lz-chip-on' : ''}`} onClick={() => cipBas(c)}>
             {c}
           </button>
         ))}
       </div>
+      <MesafeCipleri km={dkm} sec={(k) => setDkm(dkm === k ? 0 : k)} />
       <input className="lz-input w-full" placeholder="Ara: ad, ilçe, tür" value={ara} onChange={(e) => setAra(e.target.value)} data-sabit-ara />
       <div className="grid grid-cols-2 gap-1.5" data-sabit-sira>
         {(
@@ -132,7 +147,7 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
       {sehirdeki.length > 0 && !gorunen.length && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>Bu seçime uyan yer yok.</div>}
       {gorunen.length > 0 && (
         <p className={`text-[12px] ${T_SOLUK}`}>
-          {gorunen.length} yer · {sira === 'ad' ? 'Ada göre sıralı' : mz.konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}
+          {gorunen.length} yer{dkm && mz.konum ? ` · ${dkm} km içinde` : ''} · {sira === 'ad' ? 'Ada göre sıralı' : mz.konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">

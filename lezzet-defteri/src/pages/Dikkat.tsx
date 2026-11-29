@@ -9,6 +9,7 @@ import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { merkezAl, useMerkez } from '../lib/merkez'
+import { MESAFE_KM, MesafeCipleri } from '../components/DahaFazla'
 import { Header, Icon, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
 
 // DIKKATIMI CEKEN YERLER: Mekanlarım'dan ayri liste; yeme-icme mekanlarina karismaz.
@@ -271,6 +272,10 @@ export default function Dikkat() {
   const mz = useMerkez()
   const [cip, setCip] = useState<'' | 'kulturel' | 'urun' | 'fikir'>('')
   const [isYeri, setIsYeri] = useState(false) // Fikir: yalnizca İş yerinde yapılabilir = Evet
+  // 3 suzgec: İşimizle Alakalı / Güvenilir / Şüpheli - Kötü (secili olana yeniden basinca kapanir)
+  const [isaret, setIsaret] = useState<'' | 'is' | 'guvenilir' | 'supheli'>('')
+  // Mesafe: Mekanlarım ile ayni set, baslangic 1 km. Yurt disi fikirler etkilenmez, hep en altta
+  const [dkm, setDkm] = useState<number>(MESAFE_KM[0])
   const [belirsiz, setBelirsiz] = useState<{ bilgi: DikkatBilgi; kaynak: string; neIcin: string } | null>(null)
   const etiket = sp.get('etiket') ?? ''
   const [girdi, setGirdi] = useState('')
@@ -348,7 +353,13 @@ export default function Dikkat() {
   }
   const gorunen = liste
     .filter((x) => (!cip || x.kategori === cip) && (!etiket || x.etiketler.includes(etiket)) && (!(cip === 'fikir' && isYeri) || x.isYerinde === true))
-    .sort((a, b) => (km(a) ?? 1e9) - (km(b) ?? 1e9) || b.createdAt - a.createdAt) // yakindan uzaga
+    .filter((x) => !isaret || (isaret === 'is' ? x.alaka === 'is' : x.guven === isaret))
+    .filter((x) => {
+      const k = km(x)
+      return yurtDisi(x) || k === undefined || k <= dkm // konumu bilinmeyen uydurulmaz, elenmez; yurt disi hep gorunur
+    })
+    // Turkiye'dekiler yakindan uzaga; yurt disi en altta
+    .sort((a, b) => Number(yurtDisi(a)) - Number(yurtDisi(b)) || (km(a) ?? 1e9) - (km(b) ?? 1e9) || b.createdAt - a.createdAt)
 
   return (
     <div>
@@ -361,6 +372,20 @@ export default function Dikkat() {
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-1.5" data-dikkat-isaret>
+          {(
+            [
+              ['is', 'İşimizle Alakalı'],
+              ['guvenilir', 'Güvenilir'],
+              ['supheli', 'Şüpheli - Kötü']
+            ] as const
+          ).map(([k, ad]) => (
+            <button key={k} className={`lz-chip !min-h-[48px] text-[13.5px] ${isaret === k ? 'lz-chip-on' : ''}`} onClick={() => setIsaret(isaret === k ? '' : k)}>
+              {ad}
+            </button>
+          ))}
+        </div>
+        <MesafeCipleri km={dkm} sec={setDkm} />
         {/* Fikir listesinde: İş yerinde yapılabilir suzgeci (acilinca yalnizca Evet olanlar) */}
         {cip === 'fikir' && (
           <button className={`lz-chip !min-h-[48px] text-[13.5px] ${isYeri ? 'lz-chip-on' : ''}`} onClick={() => setIsYeri(!isYeri)} data-isyeri-suzgec>
@@ -406,7 +431,7 @@ export default function Dikkat() {
                 </div>
               ) : (
                 <div className={`text-[12px] ${T_SOLUK}`}>
-                  {[x.sehir || YOK, km(x) !== undefined ? mesafeYaz(km(x)!) : ''].filter(Boolean).join(' · ')}
+                  {[x.sehir || YOK, yurtDisi(x) ? 'Yurt dışı' : km(x) !== undefined ? mesafeYaz(km(x)!) : ''].filter(Boolean).join(' · ')}
                 </div>
               )}
               {yurtDisi(x) && <div className="text-[12px] font-semibold text-lz-600">{x.kategori === 'fikir' ? 'Yurt dışı fikir' : 'Yurt dışı'}</div>}

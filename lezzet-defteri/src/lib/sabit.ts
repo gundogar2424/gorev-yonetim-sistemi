@@ -42,7 +42,12 @@ export interface SabitYer {
 export const OLANAKLAR = ['Otopark', 'WC', 'Kafe', 'Hediyelik Dükkanı', 'Engelli Girişi', 'Bebek Arabası Uygun', 'Rehber', 'Çocuk Uygun'] as const
 export type Olanak = (typeof OLANAKLAR)[number]
 export const YOK = 'Belirtilmemiş'
-export const SABIT_CIPLER = ['Tümü', 'Müze', 'Ören Yeri', 'Tarihi Yer', 'Milli Park', 'Tabiat Parkı', 'Mesire Alanı', 'MüzeKart Geçerli', 'Ücretsiz', 'Şu An Açık', 'Gitmek İstediklerim', 'Gittiklerim'] as const
+// Filtre cipleri: tur cipleri tek (birine basinca oteki soner); MüzeKart Geçerli / Ücretsiz / Şu An Açık turle birlikte secilebilir;
+// Gitmek İstediklerim / Gittiklerim / Favoriler tek
+export const SABIT_TURLER = ['Müze', 'Ören Yeri', 'Tarihi Yer', 'Milli Park', 'Tabiat Parkı', 'Mesire Alanı', 'Kale', 'Cami', 'Kilise', 'Kültür Merkezi', 'Galeri', 'Antik Kent', 'Anıt'] as const
+export const SABIT_EK = ['MüzeKart Geçerli', 'Ücretsiz', 'Şu An Açık'] as const
+export const SABIT_KISISEL = ['Gitmek İstediklerim', 'Gittiklerim', 'Favoriler'] as const
+export const SABIT_CIPLER = ['Tümü', ...SABIT_TURLER, ...SABIT_EK, ...SABIT_KISISEL] as const
 export type SabitCip = (typeof SABIT_CIPLER)[number]
 
 let bellek: SabitYer[] | null = null

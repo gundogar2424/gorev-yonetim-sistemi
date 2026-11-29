@@ -216,7 +216,8 @@ function BiletKaynagi({ e }: { e: Etkinlik }) {
   )
 }
 
-export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; gun: number; biletlerimAc: () => void }) {
+// isimKutusu=false: Kültürel yerler'de arama kutusu olmaz (isim aramasi oradaki sohbet kutusundan calisir); Yenile kalir
+export function EtkinlikListesi({ sehir, gun, biletlerimAc, isimKutusu = true }: { sehir: string; gun: number; biletlerimAc: () => void; isimKutusu?: boolean }) {
   useDakika()
   const biletler = useLiveQuery(() => lzDb.biletler.toArray(), [], [] as LzBilet[]) ?? []
   const sira = useRef(0)
@@ -349,6 +350,8 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
         <button className="lz-btn-soft !min-h-[48px] !px-3 text-[13.5px] flex-shrink-0" disabled={!!durum} onClick={() => void yukle(sehir, true)} data-etk-yenile>
           ↻ Yenile
         </button>
+        {isimKutusu && (
+          <>
         <input
           className="lz-input !min-h-[48px] flex-1 min-w-0 text-[14px]"
           placeholder="İsme göre ara"
@@ -360,6 +363,8 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc }: { sehir: string; g
         <button className="lz-btn-soft !min-h-[48px] !px-3 text-[13.5px] flex-shrink-0" disabled={isim.trim().length < 3 || !!durum} onClick={() => void isimleAra()} data-etk-isim-ara>
           Ara
         </button>
+          </>
+        )}
       </div>
       {isimSonuc && (
         <button

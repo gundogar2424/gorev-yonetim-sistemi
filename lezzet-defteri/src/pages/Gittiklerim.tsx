@@ -5,7 +5,7 @@ import { lzDb } from '../db'
 import type { LzMekan } from '../types'
 import { Header, T_BASLIK, T_GOVDE, T_SOLUK, Thumb } from '../components/ui'
 import { tlYaz } from '../lib/harcama'
-import { useSabitYerler } from '../lib/sabit'
+import { useSabitYerler, type SabitYer } from '../lib/sabit'
 import { SabitKapak } from '../components/SabitYerler'
 
 const benimPuanim = (m: LzMekan) => {
@@ -27,7 +27,10 @@ export default function Gittiklerim() {
     .map((x) => ({ x, y: sabitler.find((y) => y.id === x.id) }))
     .filter((o) => o.y)
     .sort((a, b) => (b.x.gittimTarih ?? '').localeCompare(a.x.gittimTarih ?? ''))
-  const sehirler = Array.from(new Set(gidilen.map(sehirAdi))).sort((a, b) => a.localeCompare(b, 'tr'))
+  // Sabit yerin sehri / ilcesi (Gittiklerim'de sehir ve ilceye gore, mekanlarla ayni gruplarda)
+  const sSehir = (y: SabitYer) => y.il || y.sehir
+  const sIlce = (y: SabitYer) => y.ilce?.trim() || 'Semt yok'
+  const sehirler = Array.from(new Set([...gidilen.map(sehirAdi), ...sabitGidilen.map((o) => sSehir(o.y!))])).sort((a, b) => a.localeCompare(b, 'tr'))
   const [sehir, setSehir] = useState('')
   const secili = gidilen.filter((m) => !sehir || sehirAdi(m) === sehir)
   const sirala = (l: LzMekan[]) => [...l].sort((a, b) => benimPuanim(b) - benimPuanim(a) || sonGidis(b).localeCompare(sonGidis(a)))
@@ -35,15 +38,17 @@ export default function Gittiklerim() {
   // sehir -> semt -> mekanlar
   const gruplar = (sehir ? [sehir] : sehirler).map((s) => {
     const l = secili.filter((m) => sehirAdi(m) === s)
-    const semtler = Array.from(new Set(l.map(semtAdi)))
-      .map((t) => ({ ad: t, mekanlar: sirala(l.filter((m) => semtAdi(m) === t)) }))
-      .sort((a, b) => benimPuanim(b.mekanlar[0]) - benimPuanim(a.mekanlar[0]) || a.ad.localeCompare(b.ad, 'tr'))
-    return { ad: s, adet: l.length, semtler }
+    const sl = sabitGidilen.filter((o) => sSehir(o.y!) === s)
+    const pu = (m?: LzMekan) => (m ? benimPuanim(m) : 0)
+    const semtler = Array.from(new Set([...l.map(semtAdi), ...sl.map((o) => sIlce(o.y!))]))
+      .map((t) => ({ ad: t, mekanlar: sirala(l.filter((m) => semtAdi(m) === t)), sabit: sl.filter((o) => sIlce(o.y!) === t) }))
+      .sort((a, b) => pu(b.mekanlar[0]) - pu(a.mekanlar[0]) || a.ad.localeCompare(b.ad, 'tr'))
+    return { ad: s, adet: l.length + sl.length, semtler }
   })
 
   return (
     <div>
-      <Header title="Gittiklerim" subtitle={gidilen.length ? `${gidilen.length} mekan · ${sehirler.length} şehir` : 'Ziyaret ettiğin mekanlar'} back />
+      <Header title="Gittiklerim" subtitle={gidilen.length || sabitGidilen.length ? `${gidilen.length} mekan${sabitGidilen.length ? ` · ${sabitGidilen.length} sabit yer` : ''} · ${sehirler.length} şehir` : 'Ziyaret ettiğin mekanlar'} back />
       <div className="px-4 space-y-3 pb-8">
         {!gidilen.length && !sabitGidilen.length && (
           <div className={`lz-card p-5 text-[13.5px] ${T_GOVDE}`}>
@@ -89,26 +94,23 @@ export default function Gittiklerim() {
                     </Link>
                   )
                 })}
+                {/* Sabit kulturel yerler: ayni sehir ve ilcede (harcama yazildiysa Harcamalarım'a girer) */}
+                {t.sabit.map(({ x, y }) => (
+                  <Link key={x.id} to={`/sabit/${x.id}`} className="flex items-center gap-3 py-1.5" data-gittim-sabit>
+                    <span className={`w-5 text-center text-[13px] font-bold ${T_SOLUK}`}>•</span>
+                    <SabitKapak y={y!} className="w-11 h-11 rounded-xl" />
+                    <span className="flex-1 min-w-0">
+                      <span className={`block font-semibold text-[14.5px] truncate ${T_BASLIK}`}>{y!.ad}</span>
+                      <span className={`block text-[12px] truncate ${T_SOLUK}`}>
+                        {[y!.tur, 'Sabit yer', x.gittimTarih && `son ${x.gittimTarih.split('-').reverse().join('.')}`].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
               </div>
             ))}
           </div>
         ))}
-        {sabitGidilen.length > 0 && (
-          <div className="lz-card p-3.5 space-y-1" data-gittim-sabit>
-            <div className="lz-label mb-1">Sabit kültürel yerler · {sabitGidilen.length}</div>
-            {sabitGidilen.map(({ x, y }) => (
-              <Link key={x.id} to={`/sabit/${x.id}`} className="flex items-center gap-3 py-1.5">
-                <SabitKapak y={y!} className="w-11 h-11 rounded-xl" />
-                <span className="flex-1 min-w-0">
-                  <span className={`block font-semibold text-[14.5px] truncate ${T_BASLIK}`}>{y!.ad}</span>
-                  <span className={`block text-[12px] truncate ${T_SOLUK}`}>
-                    {[y!.tur, y!.sehir, x.gittimTarih && x.gittimTarih.split('-').reverse().join('.')].filter(Boolean).join(' · ')}
-                  </span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   )

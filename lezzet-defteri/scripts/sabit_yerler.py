@@ -19,8 +19,8 @@ ENDPOINT = 'https://query.wikidata.org/sparql'
 # Tur -> Wikidata siniflari (alt siniflariyla). Sira onemli: bir yer birden cok turdeyse ilk tur gecerli.
 TURLER = [
     ('Müze', ['Q33506'], False),
+    ('Antik Kent', ['Q15661340'], False),  # Ören Yeri'nden once: antik kentler kendi turunde kalsin
     ('Ören Yeri', ['Q839954'], False),
-    ('Antik Kent', ['Q15661340'], False),
     ('Milli Park', ['Q46169'], False),
     ('Kale', ['Q23413', 'Q57821'], False),
     ('Tarihi Yer', ['Q16560', 'Q1081138'], False),

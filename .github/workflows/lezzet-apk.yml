@@ -750,6 +750,7 @@ jobs:
               }
 
               static String baslikYaz(JSONObject m) {
+                  if (!m.optString("baslik", "").isEmpty()) return m.optString("baslik"); // sabit yer
                   return m.optBoolean("favori") ? "★ Favori mekanın yakınında" : "Gitmek istediğin mekan yakınında";
               }
 
@@ -760,14 +761,14 @@ jobs:
                   String kanalId = kanal(c, nm, mod);
                   boolean yumusak = "yumusak".equals(mod);
                   int id = m.getInt("id");
-                  int no = 7000 + (id % 1000);
+                  int no = 7000 + (Math.abs(id) % 1000);
                   String baslik = baslikYaz(m);
                   String puan = m.optString("puan", "");
                   String metin = Math.max(10, Math.round(metre / 10f) * 10) + " m ileride " + m.optString("ad") + " var" + (puan.isEmpty() ? "" : " · " + puan);
                   int f = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
                   Intent ac = new Intent(c, MainActivity.class);
                   ac.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                  ac.putExtra("lz_ac", "/mekan/" + id);
+                  ac.putExtra("lz_ac", m.optString("ac", "/mekan/" + id));
                   PendingIntent goster = PendingIntent.getActivity(c, no, ac, f);
                   Intent yol = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination="
                       + m.getDouble("lat") + "," + m.getDouble("lon") + "&travelmode=" + (araba ? "driving" : "walking")));
