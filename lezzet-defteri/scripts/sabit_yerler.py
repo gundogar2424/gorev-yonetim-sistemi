@@ -187,7 +187,7 @@ OSM_ANAHTAR = 'Mesire|Piknik|Rekreasyon|Millet Bahçesi|Kent Ormanı|Tabiat Park
 
 def osm_sorgu(il):
     ad = '^(Hakkari|Hakkâri)$' if il == 'Hakkari' else f'^{il}$'
-    return f"""[out:json][timeout:240];
+    return f"""[out:json][timeout:180];
 area["boundary"="administrative"]["admin_level"="4"]["name"~"{ad}"]["ISO3166-2"~"^TR-"]->.il;
 rel(area.il)["boundary"="administrative"]["admin_level"="6"];
 map_to_area->.ilceler;
@@ -201,16 +201,33 @@ foreach.ilceler->.i(
 );"""
 
 
+OSM_SON = [0.0]  # OpenStreetMap adiminin bitmesi gereken an (toplam sure siniri)
+
+
+def _getir(url, q, kutu):
+    try:
+        req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': UA})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            kutu['el'] = json.load(r).get('elements', [])
+    except Exception as e:  # noqa: BLE001
+        kutu['hata'] = e
+
+
 def osm_calistir(q):
-    for deneme in range(3):
-        url = OVERPASS[deneme % len(OVERPASS)]
-        try:
-            req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': UA})
-            with urllib.request.urlopen(req, timeout=300) as r:
-                return json.load(r).get('elements', [])
-        except Exception as e:  # noqa: BLE001
-            print(f'  overpass hatasi ({deneme + 1}/3): {e}', file=sys.stderr)
-            time.sleep(15 * (deneme + 1))
+    # Her istek en fazla 4 dakika surer (yavas akan cevap da kesilir); toplam sure dolunca hic denenmez
+    import threading
+    for deneme in range(2):
+        kalan = OSM_SON[0] - time.time()
+        if kalan < 30:
+            return None
+        kutu = {}
+        t = threading.Thread(target=_getir, args=(OVERPASS[deneme % len(OVERPASS)], q, kutu), daemon=True)
+        t.start()
+        t.join(min(240, kalan))
+        if 'el' in kutu:
+            return kutu['el']
+        print(f'  overpass hatasi ({deneme + 1}/2): {kutu.get("hata", "süre doldu")}', file=sys.stderr)
+        time.sleep(10)
     return None
 
 
@@ -240,7 +257,11 @@ def osm_ekle(yerler):
     for y in yerler.values():
         il_index.setdefault(y['il'], []).append((sade(y['ad']), (y['lat'], y['lon'])))
     eklenen = 0
+    OSM_SON[0] = time.time() + 20 * 60  # OpenStreetMap icin toplam 20 dakika; dolarsa gelenlerle devam edilir
     for il in [x for x in ILLER if x != 'Hakkâri']:
+        if time.time() > OSM_SON[0]:
+            print(f'  OpenStreetMap süre sınırı doldu, {il} ve sonrası atlandı', file=sys.stderr)
+            break
         el = osm_calistir(osm_sorgu(il))
         if el is None:
             print(f'  {il}: OpenStreetMap alınamadı', file=sys.stderr)

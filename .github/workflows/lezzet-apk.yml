@@ -42,7 +42,12 @@ jobs:
 
       - name: Sabit kültürel yerler verisi (Wikidata, bir kez gömülür)
         # Ag ya da sorgu sorunu derlemeyi durdurmaz: veri alinamazsa bos liste gomulur
+        timeout-minutes: 60
+        continue-on-error: true
         run: python3 scripts/sabit_yerler.py public/sabit-yerler.json || echo '{"yerler":[]}' > public/sabit-yerler.json
+
+      - name: Sabit yer verisi yoksa boş liste
+        run: test -s public/sabit-yerler.json || echo '{"yerler":[]}' > public/sabit-yerler.json
 
       - name: Web derlemesi
         run: npm run build
