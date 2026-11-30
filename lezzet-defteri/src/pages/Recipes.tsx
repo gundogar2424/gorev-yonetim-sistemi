@@ -218,7 +218,8 @@ export default function Recipes() {
               ['/harita', 'pin', 'Harita'],
               ['/takip', 'users', 'Influencer'],
               ['/diyet', 'leaf', 'Diyetim'],
-              ['/sira', 'inbox', 'Sıra']
+              ['/sira', 'inbox', 'Sıra'],
+              ['/dikkat', 'bookmark', 'Dikkatimi Çeken']
             ] as const
           ).map(([to, ikon, ad]) => (
             <Link
