@@ -508,6 +508,8 @@ export default function Harita() {
             <span className="w-11 h-1.5 rounded-full bg-[#c4c4c8] dark:bg-[#3A3228]" />
           </div>
           )}
+          {/* Suzgecler ve liste birlikte kayar: panel ortadayken de liste sonuna kadar inilir */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" data-panel-kaydir>
           <div className="px-4 pb-2 space-y-2">
             <div className="flex items-center gap-2">
               <span className={`flex-1 text-[13px] font-semibold ${T_BASLIK}`}>
@@ -540,7 +542,7 @@ export default function Harita() {
               </p>
             )}
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 space-y-2" style={{ paddingBottom: 'calc(4rem + 68px + 24px + env(safe-area-inset-bottom))' }}>
+          <div className="px-4 space-y-2" style={{ paddingBottom: 'calc(4rem + 68px + 24px + env(safe-area-inset-bottom))' }}>
             {/* Sabit Yerler suzgecinde panelde de ayni ayri kategori basliklari */}
             {suzgec === 'sabit' ? (
               <KategoriBasliklari yerler={satirlar.map((x) => x.sabit!).filter(Boolean)} kart={(y) => <SabitKart key={y.id} y={y} km={satirlar.find((x) => x.sabit === y)?.km} />} />
@@ -611,6 +613,7 @@ export default function Harita() {
                 Mekanlarım’a dön
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>
