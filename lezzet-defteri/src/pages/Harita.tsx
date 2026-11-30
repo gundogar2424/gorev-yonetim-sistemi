@@ -94,7 +94,16 @@ export default function Harita() {
   // HAFIF MOD: harita kapali acilir; "Haritayı Göster"e basilmadan karo, pin, cevre servisi calismaz (Normal'de acik acilir)
   // "Haritada göster" (?ac=1) ile gelindiyse harita acik acilir; kisayol kartlarindan gelindiyse Hafif'te kapali
   const [params] = useSearchParams()
-  const [haritaAcik, setHaritaAcik] = useState(() => params.get('ac') === '1' || haritaModu() === 'normal')
+  // Once secim: Yemek mekanları mı, Kültürel yerler mi? Secilmeden hicbir sey listelenmez.
+  // Mekanlarım'daki "Haritada göster" (?ac=1) ile gelindiyse Yemek mekanları secili gelir.
+  const [ne, setNe] = useState<'' | 'yemek' | 'kultur'>(() => (params.get('ac') === '1' ? 'yemek' : ''))
+  const [haritaAcik, setHaritaAcik] = useState(() => params.get('ac') === '1')
+  const neSec = (x: 'yemek' | 'kultur') => {
+    setNe(x)
+    setSecili('')
+    setSuzgec(x === 'kultur' ? 'sabit' : 'hepsi')
+    if (haritaModu() === 'normal') setHaritaAcik(true)
+  }
   const [alanNo, setAlanNo] = useState(0) // harita her durdugunda artar: gorunen alandaki pinler yeniden secilir
   const uyariOldu = useRef(false) // "Harita servisine ulaşılamadı" yalnizca bir kez
   const kutu = useRef<HTMLDivElement>(null)
@@ -252,7 +261,8 @@ export default function Harita() {
       }
     }
     // Sabit yerler: Yakınında'da secili mesafe icinde, sehir secilince o sehirde (en yakin 300)
-    if (suzgec === 'hepsi' || suzgec === 'sabit') {
+    // Yalnizca Kültürel yerler seciliyken (yemek mekanlariyla karismaz)
+    if (suzgec === 'sabit') {
       const sl: Satir[] = []
       for (const y of sabitHepsi) {
         if (sehir && sehir !== TUMU) {
@@ -382,7 +392,7 @@ export default function Harita() {
   const sonraki = YARICAPLAR[adim + 1]
   // Ust baslik ve panel ayni toplami yazar: "3 mekan · 28 sabit yer · Sakarya"
   const sabitSayi = satirlar.filter((x) => x.sabit).length
-  const sayiYazi = [suzgec === 'sabit' ? '' : `${satirlar.length - sabitSayi} mekan`, sabitSayi || suzgec === 'sabit' ? `${sabitSayi} sabit yer` : '', sehir === TUMU ? 'Tümü' : sehir || `${yaricap / 1000} km içinde`]
+  const sayiYazi = !ne ? 'Ne arıyorsun? Önce seç' : [suzgec === 'sabit' ? '' : `${satirlar.length - sabitSayi} mekan`, sabitSayi || suzgec === 'sabit' ? `${sabitSayi} sabit yer` : '', sehir === TUMU ? 'Tümü' : sehir || `${yaricap / 1000} km içinde`]
     .filter(Boolean)
     .join(' · ')
   const adimSec = (km: number) => setAdim(Math.max(0, YARICAPLAR.indexOf(km * 1000)))
@@ -467,24 +477,6 @@ export default function Harita() {
           style={{ height: !haritaAcik || panel === 'buyuk' ? '100%' : `calc(${PANEL_H[panel]} + 4rem + env(safe-area-inset-bottom))` }}
           data-panel={haritaAcik ? panel : 'tam'}
         >
-          {/* Harita kapaliyken panel yok: liste tam ekran; ustte tek dugme "Haritayı Göster" */}
-          {!haritaAcik && (
-            <div className="px-4 pt-3 pb-1 grid grid-cols-2 gap-2">
-              <button
-                className="lz-btn-primary w-full !min-h-[48px] text-[14px]"
-                onClick={() => {
-                  setPanel('orta')
-                  setHaritaAcik(true)
-                }}
-                data-harita-goster
-              >
-                Haritayı Göster
-              </button>
-              <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => navigate('/cevre-hype')} data-cevre-hype-ust>
-                ★ Çevremdeki Hype
-              </button>
-            </div>
-          )}
           {haritaAcik && (
           <div
             className="pt-2 pb-1 flex justify-center cursor-grab touch-none select-none"
@@ -508,7 +500,37 @@ export default function Harita() {
             <span className="w-11 h-1.5 rounded-full bg-[#c4c4c8] dark:bg-[#3A3228]" />
           </div>
           )}
+          {/* En ustte secim: Yemek mekanları / Kültürel yerler */}
+          <div className={`px-4 ${haritaAcik ? 'pt-1' : 'pt-3'} pb-1`}>
+            {!ne && <p className={`text-[14px] font-semibold mb-2 ${T_BASLIK}`}>Ne arıyorsun?</p>}
+            <div className="grid grid-cols-2 gap-2" data-ne-sec>
+              {([['yemek', '🍽 Yemek mekanları'], ['kultur', '🏛 Kültürel yerler']] as const).map(([k, ad]) => (
+                <button key={k} className={`lz-chip w-full justify-center !min-h-[48px] text-[14px] ${ne === k ? 'lz-chip-on' : ''}`} onClick={() => neSec(k)} data-ne={k}>
+                  {ad}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* Harita kapaliyken panel yok: liste tam ekran; ustte tek dugme "Haritayı Göster" */}
+          {ne && !haritaAcik && (
+            <div className="px-4 pt-3 pb-1 grid grid-cols-2 gap-2">
+              <button
+                className="lz-btn-primary w-full !min-h-[48px] text-[14px]"
+                onClick={() => {
+                  setPanel('orta')
+                  setHaritaAcik(true)
+                }}
+                data-harita-goster
+              >
+                Haritayı Göster
+              </button>
+              <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => navigate('/cevre-hype')} data-cevre-hype-ust>
+                ★ Çevremdeki Hype
+              </button>
+            </div>
+          )}
           {/* Suzgecler ve liste birlikte kayar: panel ortadayken de liste sonuna kadar inilir */}
+          {ne && (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain" data-panel-kaydir>
           <div className="px-4 pb-2 space-y-2">
             <div className="flex items-center gap-2">
@@ -529,7 +551,7 @@ export default function Harita() {
             {/* Mesafe cipleri yalnizca Yakınında / GPS modunda; sehir secilince gizlenir, liste o sehrin tamamidir */}
             {!sehir && <MesafeCipleri km={yaricap / 1000} sec={adimSec} />}
             <div className="flex flex-wrap gap-1.5">
-              {SUZGEC.map(([k, ad]) => (
+              {ne === 'yemek' && SUZGEC.filter(([k]) => k !== 'sabit').map(([k, ad]) => (
                 <button key={k} className={`lz-chip !min-h-[48px] text-[12.5px] ${suzgec === k ? 'lz-chip-on' : ''}`} onClick={() => setSuzgec(k)}>
                   {ad}
                 </button>
@@ -615,6 +637,7 @@ export default function Harita() {
             )}
           </div>
           </div>
+          )}
         </div>
       </div>
     </div>
