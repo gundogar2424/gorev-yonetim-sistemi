@@ -58,7 +58,32 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   // Ad bulunamazsa bos kalir ("İsimsiz fikir" diye kilitlenmez); hesap adi ipucu olarak gosterilir, sen duzenlersin
   b.ad = String(b.ad ?? '').trim()
   // Firma bulunamazsa ya da Türkiye adresi yoksa: Fikir (adres, semt, telefon, site aranmaz, uydurulmaz)
-  const turkiyeAdresi = turkiyeMi(b.ulke) && !!(String(b.adres ?? '').trim() || String(b.sehir ?? '').trim())
+  const adresVar = (x: DikkatBilgi) => turkiyeMi(x.ulke) && !!(String(x.adres ?? '').trim() || String(x.sehir ?? '').trim())
+  let turkiyeAdresi = adresVar(b)
+  // Firma videosu (fikir degil) ama ilk aramada adres cikmadiysa: mekanlardaki gibi firmanin adresi bir kez daha, ozel olarak aranir.
+  // Bulunursa Firma olarak kaydedilir; bulunamazsa eskisi gibi Fikir (adres uydurulmaz).
+  // Fikir sayildi ama yapilis adimi hic yoksa (video bir yapilis degil, buyuk olasilikla firma tanitimi) o da firma olarak aranir
+  const adimsizFikir = b.kategori === 'fikir' && !(Array.isArray(b.adimlar) && b.adimlar.some((x) => String(x).trim()))
+  if ((adimsizFikir || (b.kategori !== 'fikir' && b.kategori !== 'emin_degil')) && !turkiyeAdresi && turkiyeMi(b.ulke)) {
+    durum('Firma adresi aranıyor…')
+    try {
+      const b2 = await aiDikkatBul(kaynak, neIcin.trim(), true)
+      if (b2 && adresVar(b2)) {
+        const ad = b.ad
+        for (const [k, v] of Object.entries(b2)) {
+          if (k === 'kategori' || k === 'ad') continue
+          const dolu = Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : typeof v === 'number' ? v !== 0 : !!v
+          if (dolu) (b as unknown as Record<string, unknown>)[k] = v
+        }
+        // Fikirden firmaya donduyse fikir adi yerine firmanin adi (bulunduysa)
+        b.ad = b.kategori === 'fikir' ? String(b2.ad ?? '').trim() || ad : ad || String(b2.ad ?? '').trim()
+        turkiyeAdresi = true
+        if (b.kategori === 'fikir') b.kategori = b2.kategori === 'kulturel' ? 'kulturel' : 'urun'
+      }
+    } catch {
+      /* ikinci arama olmazsa eskisi gibi Fikir */
+    }
+  }
   if (b.kategori !== 'fikir' && !turkiyeAdresi) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
   if (b.kategori === 'emin_degil') return { belirsiz: b, kaynak, neIcin }
   return dikkatTamamla(b, kaynak, neIcin, b.kategori, durum)
