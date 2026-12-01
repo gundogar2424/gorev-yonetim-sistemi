@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # sabit yer verisinin ilk kopyasi 1.0.296 derlemesinden alinir
 
 defaults:
   run:
@@ -40,11 +41,27 @@ jobs:
           npm ci --ignore-scripts
           npm rebuild sharp
 
-      - name: Sabit kültürel yerler verisi (Wikidata, bir kez gömülür)
+      - name: Sabit kültürel yerler verisi (bir kez toplanır, sonra sabit kalır)
+        # Veri her derlemede yeniden cekilmez: "lezzet-sabit-veri" surumunde saklanan dosya aynen kullanilir.
+        # Ilk kez: 1.0.296'nin verisi (12.422 yer) alinir; o da olmazsa bir kez toplanir ve saklanir.
         # Ag ya da sorgu sorunu derlemeyi durdurmaz: veri alinamazsa bos liste gomulur
         timeout-minutes: 60
         continue-on-error: true
-        run: python3 scripts/sabit_yerler.py public/sabit-yerler.json || echo '{"yerler":[]}' > public/sabit-yerler.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          if gh release download lezzet-sabit-veri -p sabit-yerler.json -D public --clobber && [ -s public/sabit-yerler.json ]; then
+            echo "Saklanan sabit yer verisi kullanıldı"; exit 0
+          fi
+          mkdir -p /tmp/s296 && gh run download 46521446658 -n lezzet-defteri-apk -D /tmp/s296 && unzip -o -j /tmp/s296/*.apk assets/public/sabit-yerler.json -d public
+          if [ ! -s public/sabit-yerler.json ]; then python3 scripts/sabit_yerler.py public/sabit-yerler.json; fi
+          if [ -s public/sabit-yerler.json ]; then
+            python3 -c "import json;print('sabit yer sayısı', len(json.load(open('public/sabit-yerler.json'))['yerler']))"
+            gh release view lezzet-sabit-veri >/dev/null 2>&1 || gh release create lezzet-sabit-veri --title "My Life sabit yer verisi" --notes "Sabit kültürel yerler verisi; her derlemede yeniden çekilmez." --prerelease --target "${{ github.sha }}"
+            gh release upload lezzet-sabit-veri public/sabit-yerler.json --clobber
+          fi
+          exit 0
 
       - name: Sabit yer verisi yoksa boş liste
         run: test -s public/sabit-yerler.json || echo '{"yerler":[]}' > public/sabit-yerler.json
