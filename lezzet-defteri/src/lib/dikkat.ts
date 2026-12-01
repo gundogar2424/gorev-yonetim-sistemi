@@ -146,6 +146,43 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
   return { id: await lzDb.dikkat.add(kayit), yeni: true }
 }
 
+// Fikir Detayı > "Firmanın adresini ara": kullanicinin istegiyle tek Gemini aramasi.
+// Türkiye adresi bulunursa kayit Firma olur (adres, iletisim, urunler eklenir); ad, fotograf, Ne için, İşimizle alakalı, Güven aynen kalir.
+// Bulunamazsa hicbir sey degismez, uydurulmaz.
+export async function fikirdenFirmaAra(x: LzDikkat): Promise<boolean> {
+  const b = (await aiDikkatBul(x.kaynak, x.neIcin, true)) ?? ({} as DikkatBilgi)
+  const adres = String(b.adres ?? '').trim()
+  const sehir = String(b.sehir ?? '').trim()
+  if (!turkiyeMi(b.ulke || 'Türkiye') || !(adres || sehir)) return false
+  const tur = (['Üretici', 'Atölye', 'İthalatçı', 'Satıcı'] as const).find((t) => t === String(b.firma_turu ?? '').trim()) ?? ''
+  const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : []).map((t) => String(t).trim()).filter(Boolean))].slice(0, n)
+  const etiketler = temiz(b.etiketler, 10)
+  await lzDb.dikkat.update(x.id!, {
+    kategori: b.kategori === 'kulturel' ? 'kulturel' : 'urun',
+    ad: x.ad.trim() || String(b.ad ?? '').trim(),
+    ulke: String(b.ulke ?? '').trim() || x.ulke || 'Türkiye',
+    sehir,
+    ilce: String(b.ilce ?? '').trim(),
+    adres,
+    ...(b.enlem && b.boylam ? { lat: Number(b.enlem), lon: Number(b.boylam) } : {}),
+    fiyat: String(b.fiyat ?? '').trim(),
+    firmaTuru: tur,
+    kargo: String(b.kargo ?? '').trim(),
+    toptan: String(b.toptan ?? '').trim(),
+    instagram: hesap(b.instagram, 'https://www.instagram.com/'),
+    tiktok: hesap(b.tiktok, 'https://www.tiktok.com/', '@'),
+    youtube: hesap(b.youtube, 'https://www.youtube.com/', '@'),
+    facebook: hesap(b.facebook, 'https://www.facebook.com/'),
+    web: /^https?:\/\//i.test(String(b.web ?? '').trim()) ? String(b.web).trim() : String(b.web ?? '').trim() ? `https://${String(b.web).trim()}` : '',
+    mail: String(b.mail ?? '').trim(),
+    telefon: String(b.telefon ?? '').trim(),
+    yalnizInstagram: b.yalniz_instagram === true,
+    urunler: temiz(b.urunler, 12),
+    ...(etiketler.length ? { etiketler } : {})
+  })
+  return true
+}
+
 export const dikkatKonum = (x: LzDikkat) => (x.lat !== undefined && x.lon !== undefined ? { lat: x.lat, lon: x.lon } : undefined)
 export function dikkatHarita(x: LzDikkat): string {
   const q = [x.ad, x.adres || x.ilce, x.sehir].filter(Boolean).join(' ')

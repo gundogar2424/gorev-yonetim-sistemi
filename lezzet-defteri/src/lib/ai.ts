@@ -2203,7 +2203,8 @@ export interface DikkatBilgi {
   etiketler: string[]
   foto_url: string
 }
-export async function aiDikkatBul(girdi: string, neIcin: string): Promise<DikkatBilgi> {
+// firmaAra: Fikir Detayı'ndaki "Firmanın adresini ara" ile kullanici bunun bir firma oldugunu soyler; adres ve iletisim aranir (uydurulmaz)
+export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = false): Promise<DikkatBilgi> {
   if (saglayici() !== 'gemini') throw new Error('Dikkatimi Çeken Yer kaydı Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
   const metin = { type: 'string' }
   const v = await jsonCagri<DikkatBilgi>(
@@ -2226,7 +2227,8 @@ export async function aiDikkatBul(girdi: string, neIcin: string): Promise<Dikkat
       'yalniz_instagram: yalnızca Instagram üzerinden satış yapıyorsa (site ve mail yok, "DM’den yazın") true. ' +
       'urunler: firmanın yaptığı iş ve sattığı ürünler (kısa maddeler, en fazla 12). etiketler: firmanın KENDİ ürünlerinden çıkarılmış en fazla 10 kısa etiket (ör. "Seramik Vazo", "El Yapımı", "Toptan", "Ev Dekorasyonu"); UYDURMA. ' +
       'foto_url: firmaya / ürüne ait bir görselin doğrudan https linki; bulamazsan boş. Hiçbir bilgiyi UYDURMA. Türkçe yaz.',
-    `Kaydedilen: ${girdi}${neIcin ? `\nNe için dikkatimi çekti: ${neIcin}` : ''}`,
+    `Kaydedilen: ${girdi}${neIcin ? `\nNe için dikkatimi çekti: ${neIcin}` : ''}` +
+      (firmaAra ? '\nKULLANICI BUNUN BİR FİRMA OLDUĞUNU SÖYLÜYOR: kategori "urun" (kültürel yerse "kulturel") olsun. Videoyu paylaşan hesabı, videodaki tabela / logo / ürünleri ve açıklamayı kullanarak firmanın Türkiye adresini, şehrini, ilçesini ve iletişim bilgilerini Google’da ARA. Bulamazsan adres, şehir, iletişim boş kalsın, UYDURMA.' : ''),
     {
       type: 'object',
       additionalProperties: false,

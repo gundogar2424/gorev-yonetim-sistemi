@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
 import { apiAnahtari, saglayici } from '../lib/ai'
-import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi, dikkatAdi, dikkatLinki } from '../lib/dikkat'
+import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi, dikkatAdi, dikkatLinki, fikirdenFirmaAra } from '../lib/dikkat'
 import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
 import { fotoOku } from '../lib/image'
@@ -641,6 +641,16 @@ export function DikkatDetay() {
 function FikirDetay({ x }: { x: LzDikkat }) {
   const navigate = useNavigate()
   const [silSor, setSilSor] = useState(false)
+  // "Firmanın adresini ara": kullanicinin istegiyle tek arama; bulunursa kayit Firma Detayı'na doner
+  const [firmaDurum, setFirmaDurum] = useState('')
+  const firmaAra = async () => {
+    setFirmaDurum('Firma aranıyor…')
+    try {
+      setFirmaDurum((await fikirdenFirmaAra(x)) ? '' : 'Firmanın Türkiye adresi bulunamadı. Fikir olarak kaldı, hiçbir bilgi değişmedi.')
+    } catch (e) {
+      setFirmaDurum(e instanceof Error ? e.message : 'Arama yapılamadı.')
+    }
+  }
   const Satir = ({ ad, deger }: { ad: string; deger: string }) => (
     <div className="flex items-start gap-2 text-[14px]">
       <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
@@ -664,6 +674,16 @@ function FikirDetay({ x }: { x: LzDikkat }) {
             {x.neIcin ? <span className="lz-not text-[17px] leading-tight flex-1">{x.neIcin}</span> : <span className={`flex-1 ${T_SOLUK}`}>{YOK}</span>}
           </div>
         </section>
+        {!yurtDisi(x) && (
+          <div className="space-y-1.5">
+            <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" disabled={firmaDurum === 'Firma aranıyor…'} onClick={() => void firmaAra()} data-firma-ara>
+              📍 Firmanın adresini ara
+            </button>
+            <p className={`text-[12.5px] ${firmaDurum ? T_GOVDE : T_SOLUK}`}>
+              {firmaDurum || 'Videodaki bir firmaysa adresi ve iletişimi aranır; bulunursa Firma Detayı olur. Bulunamazsa hiçbir şey değişmez.'}
+            </p>
+          </div>
+        )}
         <section className="lz-card p-4 space-y-2" data-bolum="nasil">
           <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Nasıl Yapılıyor</h2>
           {x.adimlar?.length ? (
