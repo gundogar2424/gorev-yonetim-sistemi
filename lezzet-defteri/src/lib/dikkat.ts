@@ -4,6 +4,7 @@ import type { LzDikkat, LzHesap } from '../types'
 import { aiDikkatBul, type DikkatBilgi } from './ai'
 import { uzaktanFotoIndir } from './image'
 import { linktenTarif } from './importer'
+import type { IgProfil } from './video'
 
 export const DIKKAT_CIPLER: ['' | 'kulturel' | 'urun' | 'fikir', string][] = [
   ['', 'Tümü'],
@@ -47,19 +48,82 @@ function hesap(ham: string, taban: string, onEk = ''): LzHesap | undefined {
 // Kaydet: tek Gemini aramasi ile firma adi, sehir, iletisim, urunler ve etiketler. Ayni link varsa yeniden eklenmez.
 // Tur emin degilse kayit yapilmaz; arama sonucu (bilgi) ile "Bu fikir mi, firma mı?" sorulur, secimle dikkatTamamla cagrilir (ikinci arama yok)
 export type KaydetSonuc = { id: number; yeni: boolean; belirsiz?: undefined } | { belirsiz: DikkatBilgi; kaynak: string; neIcin: string }
+// Paylasan hesabin sayfasi: Instagram reel'inin sahibi (ya da dogrudan profil linki) bulunur, profilindeki
+// adres / telefon / mail / site alinir. Yalnizca Instagram ve yalnizca telefonda; olmazsa bos (kayit yine yapilir).
+async function hesapSayfasi(kaynak: string): Promise<IgProfil | undefined> {
+  try {
+    const link = kaynak.match(/https?:\/\/\S+/)?.[0] ?? ''
+    if (!/instagram\.com\//i.test(link)) return undefined
+    const { instagramProfilBilgi, instagramVeri } = await import('./video')
+    const kod = link.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([\w-]+)/)?.[1]
+    const kullanici = kod ? (await instagramVeri(kod)).yazar : (link.match(/instagram\.com\/([\w.]+)\/?(?:[?#]|$)/)?.[1] ?? '')
+    return kullanici ? await instagramProfilBilgi(kullanici) : undefined
+  } catch {
+    return undefined
+  }
+}
+// Hesap sayfasinda web sitesi varsa siteye de gidilir: telefon, mail, adres oradan alinir
+async function siteyeBak(p: IgProfil | undefined, durum: (s: string) => void): Promise<void> {
+  if (!p?.web || /instagram\.com/i.test(p.web)) return
+  try {
+    durum('Web sitesine bakılıyor…')
+    const { siteIletisim } = await import('./video')
+    const s = await siteIletisim(p.web)
+    if (!s) return
+    if (!p.telefon && s.telefonlar[0]) p.telefon = s.telefonlar[0]
+    if (!p.mail && s.mailler[0]) p.mail = s.mailler[0]
+    if (!p.adres && s.adresSatirlari[0]) p.adres = s.adresSatirlari[0]
+    if (s.metin) p.site = s.metin
+  } catch {
+    /* site acilmazsa hesap sayfasi yeter */
+  }
+}
+const profilYazi = (p?: IgProfil) =>
+  !p
+    ? ''
+    : [`@${p.kullanici}`, p.ad && `Ad: ${p.ad}`, p.kategori && `Kategori: ${p.kategori}`, p.bio && `Biyografi: ${p.bio}`, p.adres && `Adres: ${p.adres}`, p.telefon && `Telefon: ${p.telefon}`, p.mail && `Mail: ${p.mail}`, p.web && `Site: ${p.web}`, p.site && `Web sitesindeki iletişim bilgileri: ${p.site}`]
+        .filter(Boolean)
+        .join(' · ')
+// Hesap sayfasinda yazan gercek bilgi, yapay zekanin bos biraktigi alanlari doldurur (uzerine yazmaz)
+function profildenDoldur(b: DikkatBilgi, p?: IgProfil): void {
+  if (!p) return
+  if (p.adres && !String(b.adres ?? '').trim()) {
+    b.adres = p.adres
+    if (p.lat && p.lon && !(b.enlem && b.boylam)) {
+      b.enlem = p.lat
+      b.boylam = p.lon
+    }
+  }
+  if (p.sehir && !String(b.sehir ?? '').trim()) b.sehir = p.sehir
+  if (p.telefon && !String(b.telefon ?? '').trim()) b.telefon = p.telefon
+  if (p.mail && !String(b.mail ?? '').trim()) b.mail = p.mail
+  if (p.web && !String(b.web ?? '').trim() && !/instagram\.com/i.test(p.web)) b.web = p.web
+  if (!String(b.instagram ?? '').trim()) b.instagram = p.kullanici
+}
+
 export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: string) => void = () => undefined): Promise<KaydetSonuc> {
   const kaynak = girdi.trim()
   if (!kaynak) throw new Error('Link yapıştır ya da ad + semt yaz.')
   const eski = await dikkatVarMi(kaynak)
   if (eski) return { id: eski.id!, yeni: false }
+  durum('Hesap sayfasına bakılıyor…')
+  const prof = await hesapSayfasi(kaynak)
+  await siteyeBak(prof, durum)
   durum('Araştırılıyor…')
-  const b = (await aiDikkatBul(kaynak, neIcin.trim())) ?? ({} as DikkatBilgi)
+  const b = (await aiDikkatBul(kaynak, neIcin.trim(), false, profilYazi(prof))) ?? ({} as DikkatBilgi)
+  // Hesap sayfasinda adres / iletisim yaziyorsa ve video yapilis degilse: firma (sayfadaki bilgiler eklenir)
+  if (b.kategori !== 'fikir' || !(Array.isArray(b.adimlar) && b.adimlar.some((x) => String(x).trim()))) {
+    if (prof?.adres && b.kategori === 'fikir') b.kategori = 'urun'
+    if (b.kategori !== 'fikir') profildenDoldur(b, prof)
+  }
   // Firma / yer bulunamazsa hata verilmez, kayit atilmaz: Fikir olarak kaydedilir (ad bulunamadiysa yer tutucu ad)
   // Ad bulunamazsa bos kalir ("İsimsiz fikir" diye kilitlenmez); hesap adi ipucu olarak gosterilir, sen duzenlersin
   b.ad = String(b.ad ?? '').trim()
   // Firma bulunamazsa ya da Türkiye adresi yoksa: Fikir (adres, semt, telefon, site aranmaz, uydurulmaz)
   const adresVar = (x: DikkatBilgi) => turkiyeMi(x.ulke) && !!(String(x.adres ?? '').trim() || String(x.sehir ?? '').trim())
   let turkiyeAdresi = adresVar(b)
+  // Hesap sayfasinda telefon ya da mail varsa adres tam olmasa da firmadir (iletisim bilgisi gercek, uydurulmadi)
+  const profilIletisim = turkiyeMi(b.ulke) && !!(prof?.telefon || prof?.mail)
   // Firma videosu (fikir degil) ama ilk aramada adres cikmadiysa: mekanlardaki gibi firmanin adresi bir kez daha, ozel olarak aranir.
   // Bulunursa Firma olarak kaydedilir; bulunamazsa eskisi gibi Fikir (adres uydurulmaz).
   // Fikir sayildi ama yapilis adimi hic yoksa (video bir yapilis degil, buyuk olasilikla firma tanitimi) o da firma olarak aranir
@@ -67,7 +131,7 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   if ((adimsizFikir || (b.kategori !== 'fikir' && b.kategori !== 'emin_degil')) && !turkiyeAdresi && turkiyeMi(b.ulke)) {
     durum('Firma adresi aranıyor…')
     try {
-      const b2 = await aiDikkatBul(kaynak, neIcin.trim(), true)
+      const b2 = await aiDikkatBul(kaynak, neIcin.trim(), true, profilYazi(prof))
       if (b2 && adresVar(b2)) {
         const ad = b.ad
         for (const [k, v] of Object.entries(b2)) {
@@ -83,6 +147,11 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
     } catch {
       /* ikinci arama olmazsa eskisi gibi Fikir */
     }
+  }
+  if (!turkiyeAdresi && profilIletisim && (adimsizFikir || b.kategori !== 'fikir')) {
+    if (b.kategori === 'fikir' || b.kategori === 'emin_degil') b.kategori = 'urun'
+    profildenDoldur(b, prof)
+    turkiyeAdresi = true
   }
   if (b.kategori !== 'fikir' && !turkiyeAdresi) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
   if (b.kategori === 'emin_degil') return { belirsiz: b, kaynak, neIcin }
@@ -175,10 +244,13 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
 // Türkiye adresi bulunursa kayit Firma olur (adres, iletisim, urunler eklenir); ad, fotograf, Ne için, İşimizle alakalı, Güven aynen kalir.
 // Bulunamazsa hicbir sey degismez, uydurulmaz.
 export async function fikirdenFirmaAra(x: LzDikkat): Promise<boolean> {
-  const b = (await aiDikkatBul(x.kaynak, x.neIcin, true)) ?? ({} as DikkatBilgi)
+  const prof = await hesapSayfasi(x.kaynak)
+  await siteyeBak(prof, () => undefined)
+  const b = (await aiDikkatBul(x.kaynak, x.neIcin, true, profilYazi(prof))) ?? ({} as DikkatBilgi)
+  profildenDoldur(b, prof)
   const adres = String(b.adres ?? '').trim()
   const sehir = String(b.sehir ?? '').trim()
-  if (!turkiyeMi(b.ulke || 'Türkiye') || !(adres || sehir)) return false
+  if (!turkiyeMi(b.ulke || 'Türkiye') || !(adres || sehir || String(b.telefon ?? '').trim() || String(b.mail ?? '').trim())) return false
   const tur = (['Üretici', 'Atölye', 'İthalatçı', 'Satıcı'] as const).find((t) => t === String(b.firma_turu ?? '').trim()) ?? ''
   const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : []).map((t) => String(t).trim()).filter(Boolean))].slice(0, n)
   const etiketler = temiz(b.etiketler, 10)

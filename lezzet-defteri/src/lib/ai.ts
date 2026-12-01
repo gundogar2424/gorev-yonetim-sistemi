@@ -2204,7 +2204,8 @@ export interface DikkatBilgi {
   foto_url: string
 }
 // firmaAra: Fikir Detayı'ndaki "Firmanın adresini ara" ile kullanici bunun bir firma oldugunu soyler; adres ve iletisim aranir (uydurulmaz)
-export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = false): Promise<DikkatBilgi> {
+// profil: paylasan hesabin sayfasindan (Instagram profili) alinan gercek bilgiler; adres / iletisim varsa once bunlar kullanilir
+export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = false, profil = ''): Promise<DikkatBilgi> {
   if (saglayici() !== 'gemini') throw new Error('Dikkatimi Çeken Yer kaydı Google araması gerektirir; yalnızca Gemini anahtarıyla çalışır (Ayarlar › Yapay zeka).')
   const metin = { type: 'string' }
   const v = await jsonCagri<DikkatBilgi>(
@@ -2228,6 +2229,7 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
       'urunler: firmanın yaptığı iş ve sattığı ürünler (kısa maddeler, en fazla 12). etiketler: firmanın KENDİ ürünlerinden çıkarılmış en fazla 10 kısa etiket (ör. "Seramik Vazo", "El Yapımı", "Toptan", "Ev Dekorasyonu"); UYDURMA. ' +
       'foto_url: firmaya / ürüne ait bir görselin doğrudan https linki; bulamazsan boş. Hiçbir bilgiyi UYDURMA. Türkçe yaz.',
     `Kaydedilen: ${girdi}${neIcin ? `\nNe için dikkatimi çekti: ${neIcin}` : ''}` +
+      (profil ? `\nPAYLAŞAN HESABIN SAYFASI (Instagram profilinden alındı, gerçek bilgi): ${profil}\nFirmanın adresi, telefonu, maili, sitesi burada yazıyorsa AYNEN kullan; hesap bir işletmeyse (mağaza, atölye, üretici) kategori "urun" olsun. Burada olmayan bilgiyi Google’da ara, bulamazsan boş bırak, UYDURMA.` : '') +
       (firmaAra ? '\nKULLANICI BUNUN BİR FİRMA OLDUĞUNU SÖYLÜYOR: kategori "urun" (kültürel yerse "kulturel") olsun. Videoyu paylaşan hesabı, videodaki tabela / logo / ürünleri ve açıklamayı kullanarak firmanın Türkiye adresini, şehrini, ilçesini ve iletişim bilgilerini Google’da ARA. Bulamazsan adres, şehir, iletişim boş kalsın, UYDURMA.' : ''),
     {
       type: 'object',

@@ -149,6 +149,122 @@ export async function instagramProfilFoto(kullanici: string): Promise<string> {
   }
 }
 
+// Instagram hesap sayfasi (profil): biyografi ve isletme iletisim bilgileri (adres, telefon, mail, site).
+// Girissiz web_profile_info; yalnizca telefonda calisir. Hesapta yazmayan bilgi bos doner (uydurulmaz).
+export interface IgProfil {
+  kullanici: string
+  ad: string
+  bio: string
+  kategori: string
+  adres: string
+  sehir: string
+  lat?: number
+  lon?: number
+  telefon: string
+  mail: string
+  web: string
+  site?: string // web sitesinden alinan iletisim satirlari (baglam)
+}
+export async function instagramProfilBilgi(kullanici: string): Promise<IgProfil | undefined> {
+  const { Capacitor, CapacitorHttp } = await import('@capacitor/core')
+  if (!Capacitor.isNativePlatform() || !kullanici.trim()) return undefined
+  try {
+    const r = await CapacitorHttp.get({
+      url: `https://i.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(kullanici.trim())}`,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+        'X-IG-App-ID': '936619743392459'
+      }
+    })
+    const j = (typeof r.data === 'string' ? JSON.parse(r.data) : r.data) as { data?: { user?: Record<string, unknown> } }
+    const u = j?.data?.user
+    if (!u) return undefined
+    const yazi = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
+    let adr: Record<string, unknown> = {}
+    try {
+      adr = JSON.parse(yazi(u.business_address_json) || '{}') as Record<string, unknown>
+    } catch {
+      adr = {}
+    }
+    const sokak = yazi(adr.street_address)
+    const sehir = yazi(adr.city_name)
+    const lat = Number(adr.latitude)
+    const lon = Number(adr.longitude)
+    const tel = yazi(u.business_phone_number) || (yazi(u.public_phone_number) ? `+${yazi(u.public_phone_country_code)}${yazi(u.public_phone_number)}` : '')
+    const bio = yazi(u.biography)
+    // Biyografide yazan telefon / WhatsApp (ör. "WhatsApp: 0537 479 67 36") ve "Adres: ..." satiri
+    const bioTel = bio.match(/(?:\+?90[\s.-]?)?\(?0?[2-5]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/)?.[0]?.trim() ?? ''
+    const bioAdres = bio.match(/adres\s*[:：-]\s*([^\n]{3,120})/i)?.[1]?.trim() ?? ''
+    return {
+      kullanici: kullanici.trim(),
+      ad: yazi(u.full_name),
+      bio,
+      kategori: yazi(u.business_category_name) || yazi(u.category_name),
+      adres: [sokak, yazi(adr.zip_code), sehir].filter(Boolean).join(', ') || bioAdres,
+      sehir: sehir.split(',').map((x) => x.trim()).filter(Boolean).pop() ?? (bioAdres.split('/').pop()?.trim() || ''),
+      ...(lat && lon ? { lat, lon } : {}),
+      telefon: tel || bioTel,
+      mail: yazi(u.business_email) || yazi(u.public_email),
+      web: yazi(u.external_url)
+    }
+  } catch {
+    return undefined
+  }
+}
+
+// Firmanin web sitesi: ana sayfa ve (varsa) iletisim sayfasindan telefon, mail ve adres satirlari.
+// Yalnizca telefonda (tarayici CORS'a takilir); sitede yazmayan bilgi bos doner (uydurulmaz).
+export interface SiteBilgi {
+  telefonlar: string[]
+  mailler: string[]
+  adresSatirlari: string[]
+  metin: string // yapay zekaya baglam (kisa)
+}
+export async function siteIletisim(adres: string): Promise<SiteBilgi | undefined> {
+  const { Capacitor, CapacitorHttp } = await import('@capacitor/core')
+  if (!Capacitor.isNativePlatform()) return undefined
+  let kok: URL
+  try {
+    kok = new URL(/^https?:\/\//i.test(adres.trim()) ? adres.trim() : `https://${adres.trim()}`)
+  } catch {
+    return undefined
+  }
+  if (/instagram\.com|tiktok\.com|youtube\.com|facebook\.com|linktr\.ee|wa\.me/i.test(kok.hostname) && !/linktr\.ee/i.test(kok.hostname)) return undefined
+  const getir = async (u: string) => {
+    try {
+      const r = await CapacitorHttp.get({ url: u, headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36' }, connectTimeout: 8000, readTimeout: 8000 })
+      return typeof r.data === 'string' ? r.data.slice(0, 600000) : ''
+    } catch {
+      return ''
+    }
+  }
+  const sayfalar: string[] = []
+  const ana = await getir(kok.href)
+  if (!ana) return undefined
+  sayfalar.push(ana)
+  // Iletisim sayfasi: ana sayfadaki "iletisim / contact" linki
+  const il = [...ana.matchAll(/href=["']([^"'#]+)["'][^>]*>([^<]{0,40})/gi)].find((m) => /ileti[sş]im|contact|bize ula[sş]/i.test(m[1] + ' ' + m[2]))?.[1]
+  if (il) {
+    try {
+      const h = await getir(new URL(il, kok).href)
+      if (h) sayfalar.push(h)
+    } catch {
+      /* iletisim sayfasi yoksa ana sayfa yeter */
+    }
+  }
+  const html = sayfalar.join('\n')
+  const coz = (x: string) => x.replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ')
+  const telefonlar = [...new Set([...html.matchAll(/href=["']tel:([^"']+)["']/gi)].map((m) => decodeURIComponent(m[1]).replace(/\s+/g, ' ').trim()))].slice(0, 3)
+  const wa = [...html.matchAll(/wa\.me\/(\d{10,15})/gi)].map((m) => `+${m[1]}`)
+  const mailler = [...new Set([...html.matchAll(/mailto:([^"'?\s>]+)/gi)].map((m) => decodeURIComponent(m[1]).trim().toLowerCase()))].slice(0, 3)
+  const duz = coz(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, '\n')).split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  // JSON-LD adresi (schema.org PostalAddress)
+  const ld = [...html.matchAll(/"streetAddress"\s*:\s*"([^"]+)"[\s\S]{0,300}?"addressLocality"\s*:\s*"([^"]+)"/gi)].map((m) => `${coz(m[1])}, ${coz(m[2])}`)
+  const adresSatirlari = [...new Set([...ld, ...duz.filter((x) => x.length < 200 && /(mah\.|mahallesi|cad\.|caddesi|sok\.|sokak|bulvar|no\s*:|osb|sanayi sitesi|\d{5}\s*\/?\s*[A-ZÇĞİÖŞÜ][a-zçğıöşü]+)/i.test(x))])].slice(0, 4)
+  const metin = [...duz.filter((x) => /adres|telefon|tel|e-?posta|mail|ileti[sş]im|whatsapp/i.test(x)).slice(0, 12), ...adresSatirlari].join(' | ').slice(0, 1500)
+  return { telefonlar: telefonlar.length ? telefonlar : [...new Set(wa)].slice(0, 2), mailler, adresSatirlari, metin }
+}
+
 // YouTube kanal fotografi: kanal aramasindaki ilk kanalin resmi (yalnizca telefonda; tarayici CORS'a takilir)
 export async function youtubeKanalFoto(ad: string): Promise<string> {
   try {
