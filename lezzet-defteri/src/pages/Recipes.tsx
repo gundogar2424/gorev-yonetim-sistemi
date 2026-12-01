@@ -215,7 +215,6 @@ export default function Recipes() {
               ['/ne-pisirsem', 'sparkle', 'Ne pişirsem'],
               ['/hype', 'star', 'Hype tarifler'],
               ['/mekanlar', 'pin', 'Mekanlar'],
-              ['/harita', 'pin', 'Harita'],
               ['/takip', 'users', 'Influencer'],
               ['/diyet', 'leaf', 'Diyetim'],
               ['/sira', 'inbox', 'Sıra'],
