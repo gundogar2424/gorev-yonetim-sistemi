@@ -127,7 +127,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       malzemeler: (x.malzemeler ?? []).join('\n'),
       aletler: (x.aletler ?? []).join('\n'),
       magaza: x.magaza ?? '',
-      haul: (x.haul ?? []).map((u) => (u.fiyat ? `${u.ad} — ${u.fiyat}` : u.ad)).join('\n'),
+      haul: (x.haul ?? []).map((u) => [u.ad, u.fiyat || (u.not ? YOK : ''), u.not].filter(Boolean).join(' — ')).join('\n'),
       urunler: x.urunler.join('\n'),
       etiketler: x.etiketler.join(', '),
       neden: x.guvenNot ?? '',
@@ -177,10 +177,12 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       ? {
           magaza: (f.magaza ?? '').trim(),
           // Her satir bir urun; fiyat varsa " — " ile ayrilir
+          // "Ürün — fiyat — not"; fiyat Belirtilmemiş ise bos tutulur (uydurulmaz)
           haul: satirlar(f.haul ?? '').map((t) => {
-            const [ad, ...fy] = t.split(/\s+[—–-]\s+/)
-            const fiyat = fy.join(' - ').trim()
-            return fiyat ? { ad: ad.trim(), fiyat } : { ad: ad.trim() }
+            const [ad, fy = '', ...nt] = t.split(/\s+—\s+/)
+            const fiyat = fy.trim() === YOK ? '' : fy.trim()
+            const not = nt.join(' — ').trim()
+            return { ad: ad.trim(), ...(fiyat ? { fiyat } : {}), ...(not ? { not } : {}) }
           })
         }
       : fikir
@@ -264,7 +266,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
           {alisveris ? (
             <>
               {kutu('Mağaza', 'magaza', false, 'örnek: Metro')}
-              {kutu('Ürünler (her satıra bir ürün; fiyat varsa " — " ile)', 'haul', true, 'Pınar Labne 400 g — 89,90 TL')}
+              {kutu('Ürünler (her satıra bir ürün: Ürün — fiyat — not)', 'haul', true, 'Metro Chef Churros — 285 TL — 32 adet')}
             </>
           ) : fikir ? (
             <>
@@ -700,10 +702,10 @@ function AlisverisDetay({ x }: { x: LzDikkat }) {
           </div>
         </section>
         <section className="lz-card p-4 space-y-2" data-bolum="urunler">
-          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Ürünler ({urunler.length})</h2>
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Ürün Listesi ({urunler.length})</h2>
           {urunler.length > 0 && (
             <button className="lz-btn-primary w-full !min-h-[48px] text-[14px]" disabled={!eksik.length} onClick={() => void ekle(eksik.map((u) => u.ad))} data-tumunu-ekle>
-              {eksik.length ? 'Tümünü Ekle' : '✓ Hepsi listede'}
+              {eksik.length ? 'Tümünü Alışveriş Listesine Ekle' : '✓ Hepsi listede'}
             </button>
           )}
           {urunler.length ? (
@@ -714,7 +716,7 @@ function AlisverisDetay({ x }: { x: LzDikkat }) {
                   <li key={i} className="flex items-center gap-2 py-1.5">
                     <div className="flex-1 min-w-0">
                       <div className={`text-[14.5px] [overflow-wrap:anywhere] ${T_BASLIK}`}>{u.ad}</div>
-                      {u.fiyat && <div className={`text-[12.5px] ${T_SOLUK}`}>{u.fiyat}</div>}
+                      <div className={`text-[12.5px] ${T_SOLUK}`}>{[u.fiyat || YOK, u.not].filter(Boolean).join(' · ')}</div>
                     </div>
                     <button
                       className={`flex-shrink-0 w-12 h-12 rounded-xl text-[22px] font-bold ${var_ ? 'lz-btn-soft' : 'lz-btn-primary'}`}

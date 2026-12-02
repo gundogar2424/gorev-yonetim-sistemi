@@ -2183,7 +2183,7 @@ export interface DikkatBilgi {
   malzemeler: string[]
   aletler: string[]
   magaza: string
-  haul: { ad: string; fiyat: string }[]
+  haul: { ad: string; fiyat: string; not: string }[]
   is_yerinde: '' | 'evet' | 'hayir'
   sehir: string
   ilce: string
@@ -2214,10 +2214,10 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
   const v = await jsonCagri<DikkatBilgi>(
     'Kullanıcı dikkatini çeken bir yeri kaydediyor: ya kültürel bir yer (etkinlik mekanı, sahne, müze…) ya da ürün satan bir mağaza / atölye / firma (vazo, duvar kağıdı, esnek taş, traverten panel…). ' +
       'Verilen link (Instagram Reel, TikTok, YouTube, web sitesi) ya da "ad + semt" için Google’da araştır ve firmanın / yerin HERKESE AÇIK bilgilerini bul. Reel’deki profil, açıklama ve web sitesini de kullan. ' +
-      'ad: firma / yer adı ya da fikrin kısa adı. TÜR (kategori): ' +
+      'ad: firma / yer adı ya da fikrin kısa adı. TÜR (kategori) - ÖNCE ALIŞVERİŞE BAK: market / mağaza içinde ürünler tek tek gösteriliyorsa, "her gittiğimde aldığım ürünler" gibi bir şey deniyorsa ya da ürün fiyatları söyleniyorsa tür "alisveris" olur, bunu fikir SANMA. Fikir ancak bir şeyin yapılışı, tekniği, kesimi, montajı varsa olur. ' +
       '"urun" (FİRMA): videoda / açıklamada / hesapta dükkan, tabela, fiyat, adres, satış linki, "sipariş için DM", "web sitemiz", "toptan", "kargo" varsa (ürün satan mağaza / atölye / firma). ' +
       '"kulturel": etkinlik mekanı, sahne, müze gibi kültürel yer. ' +
-      '"alisveris": bir market / mağaza alışverişi ya da ürün tanıtım videosu (haul, ör. Metro, A101, IKEA alışverişi): videoda birden çok ürün tek tek gösteriliyor, adı ya da fiyatı söyleniyor / yazıyorsa. Alışverişte: haul: videodaki HER ürün ayrı satır (ad: ürünün adı, varsa markası ve gramajı, ör. "Pınar Labne 400 g"; fiyat: videoda söylenen ya da yazan fiyat, yoksa boş), videoda olmayan ürünü UYDURMA; magaza: videodaki mağaza adı (ör. "Metro"), anlaşılmıyorsa boş; ad: kısa başlık (ör. "Metro alışverişi"). Alışverişte adres, telefon, firma iletişim bilgisi ARAMA. Alışveriş değilse haul boş liste, magaza boş. ' +
+      '"alisveris": bir market / mağaza alışverişi ya da ürün tanıtım videosu (haul, ör. Metro, A101, IKEA alışverişi): videoda birden çok ürün tek tek gösteriliyor, adı ya da fiyatı söyleniyor / yazıyorsa. Alışverişte: haul: videodaki HER ürün ayrı satır (ad: ürünün adı, varsa markası ve gramajı, ör. "Metro Chef Churros"; fiyat: videoda söylenen ya da yazan fiyat, ör. "285 TL" ya da "619,90 TL / 1 kg", yoksa boş, fiyat UYDURMA; not: videoda söylenen kısa bilgi, ör. "32 adet", "her geldiğinde alıyor", "buzlukta sürekli", yoksa boş), videoda olmayan ürünü UYDURMA; magaza: videodaki mağaza adı (ör. "Metro"), anlaşılmıyorsa boş; ad: kısa başlık (ör. "Metro alışverişi"). Alışverişte adres, telefon, firma iletişim bilgisi ARAMA. Alışveriş değilse haul boş liste, magaza boş. ' +
       '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı, CNC, kesim, montaj, boya varsa ve dükkan / adres / satış YOKSA. Sağlık videoları da fikirdir: hareket, kür, egzersiz yapılışı varsa "fikir" (firma ARAMA). ' +
       'Fikirde ad: videodaki işin adı (ör. "CNC ile MDF Duvar Paneli"); ülke: videoyu paylaşan hesaptan anlaşılan ülke, anlaşılmıyorsa boş. ' +
       '"emin_degil": firma mı fikir mi gerçekten anlaşılmıyorsa. ' +
@@ -2247,7 +2247,7 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
         malzemeler: { type: 'array', items: metin },
         aletler: { type: 'array', items: metin },
         magaza: metin,
-        haul: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ad', 'fiyat'], properties: { ad: metin, fiyat: metin } } },
+        haul: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ad', 'fiyat', 'not'], properties: { ad: metin, fiyat: metin, not: metin } } },
         is_yerinde: { type: 'string', enum: ['', 'evet', 'hayir'] },
         sehir: metin,
         ilce: metin,

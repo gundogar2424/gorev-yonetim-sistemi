@@ -117,6 +117,7 @@ export default function LzApp() {
     const fotoT = setTimeout(() => void buyukFotolariSikistir().catch(() => undefined), 45000)
     // Ayni videodan kaydedilip paylasani bos kalan mekanlar tamamlanir (yapay zekasiz)
     void paylasanTamamla()
+    void import('./lib/dikkat').then((m) => m.metroHaulDuzelt()).catch(() => undefined) // 1.0.304: bos Fikir kaydi Alışveriş'e
     // Begeni puanlari yeni araliklara gore (bir kez, sayilar degismez)
     void puanlariYenile().catch(() => undefined)
     const gorunur = () => document.visibilityState === 'visible' && void siraBekci()

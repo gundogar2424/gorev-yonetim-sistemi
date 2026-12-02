@@ -124,7 +124,11 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   // Firma / yer bulunamazsa hata verilmez, kayit atilmaz: Fikir olarak kaydedilir (ad bulunamadiysa yer tutucu ad)
   // Ad bulunamazsa bos kalir ("İsimsiz fikir" diye kilitlenmez); hesap adi ipucu olarak gosterilir, sen duzenlersin
   b.ad = String(b.ad ?? '').trim()
-  // Alışveriş (haul): videodaki ürünler satir satir; adres / iletisim aranmaz
+  // Alışveriş (haul): videodaki ürünler satir satir; adres / iletisim aranmaz.
+  // Once alisverise bakilir: yapilis adimi olmayan "fikir" ama videoda en az 2 urun cikmissa Alışveriş'tir
+  const urunSayisi = (Array.isArray(b.haul) ? b.haul : []).filter((u) => String(u?.ad ?? '').trim()).length
+  const adimYok = !(Array.isArray(b.adimlar) && b.adimlar.some((x) => String(x).trim()))
+  if (b.kategori !== 'alisveris' && urunSayisi >= 2 && (b.kategori === 'emin_degil' || (b.kategori === 'fikir' && adimYok))) b.kategori = 'alisveris'
   if (b.kategori === 'alisveris') return dikkatTamamla(b, kaynak, neIcin, 'alisveris', durum)
   // Firma: profil, web sitesi ve TEK aramada Türkiye adresi, telefon ya da mail bulunduysa. Bulunamazsa Fikir (uydurulmaz, ikinci arama yok)
   const firmaBilgisi = (x: DikkatBilgi) => turkiyeMi(x.ulke) && ['adres', 'sehir', 'telefon', 'mail'].some((k) => String((x as unknown as Record<string, unknown>)[k] ?? '').trim())
@@ -198,10 +202,10 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
       ? {
           magaza: String(b.magaza ?? '').trim(),
           haul: (Array.isArray(b.haul) ? b.haul : [])
-            .map((u) => ({ ad: String(u?.ad ?? '').trim(), fiyat: String(u?.fiyat ?? '').trim() }))
+            .map((u) => ({ ad: String(u?.ad ?? '').trim(), fiyat: String(u?.fiyat ?? '').trim(), not: String(u?.not ?? '').trim() }))
             .filter((u) => u.ad)
             .slice(0, 80)
-            .map((u) => (u.fiyat ? u : { ad: u.ad }))
+            .map((u) => ({ ad: u.ad, ...(u.fiyat ? { fiyat: u.fiyat } : {}), ...(u.not ? { not: u.not } : {}) }))
         }
       : {}),
     ...(fikir && !alisveris
@@ -312,4 +316,33 @@ export const guvenYazi = (x: Pick<LzDikkat, 'guven'>) => GUVEN.find(([k]) => k =
 // Kayit linki (video): kapaga dokununca disarida acilir
 export const dikkatLinki = (x: Pick<LzDikkat, 'kaynak'>) => x.kaynak.match(/https?:\/\/\S+/)?.[0] ?? ''
 // Gosterilen ad: bossa hesap ipucu (sen duzenleyene kadar)
-export const dikkatAdi = (x: Pick<LzDikkat, 'ad' | 'hesapIpucu'>) => x.ad || (x.hesapIpucu ? `Ad yok · @${x.hesapIpucu}` : 'Ad yok')
+// Alışverişte ad yoksa "Ad yok" yazmaz: magaza adindan baslik (ör. "Metro alışverişi") ya da "Alışveriş"
+export const dikkatAdi = (x: Pick<LzDikkat, 'ad' | 'hesapIpucu'> & Partial<Pick<LzDikkat, 'kategori' | 'magaza'>>) =>
+  x.ad || (x.kategori === 'alisveris' ? (x.magaza ? `${x.magaza} alışverişi` : 'Alışveriş') : x.hesapIpucu ? `Ad yok · @${x.hesapIpucu}` : 'Ad yok')
+
+// 1.0.304 - Metro haul duzeltmesi: bu linkteki bos Fikir kaydi silinmez, Alışveriş'e cevrilir (bir kez; fotograf,
+// Ne için, İşimizle alakalı, Güven aynen kalir). Kayit zaten Alışveriş ise ya da sen duzenlediysen dokunulmaz.
+export async function metroHaulDuzelt(): Promise<void> {
+  const kayitlar = (await lzDb.dikkat.toArray()).filter((x) => /DfXlDZGts3R/.test(x.kaynak) && x.kategori === 'fikir' && !x.elle)
+  for (const x of kayitlar) {
+    await lzDb.dikkat.update(x.id!, {
+      kategori: 'alisveris',
+      ad: 'Metro Market Alışverişi',
+      magaza: 'Metro',
+      haul: [
+        { ad: 'Metro Chef Churros', fiyat: '285 TL', not: '32 adet - kızgın yağda 2 dk, dışı çıtır içi yumuşak' },
+        { ad: 'Patlıcan aromalı kahvaltılık sos', not: 'her geldiğinde alıyor' },
+        { ad: 'Metro Chef Cajun Baharatı' },
+        { ad: 'Metro Chef Patates Çeşnisi' },
+        { ad: 'Dana Kıyma', fiyat: '619,90 TL / 1 kg', not: 'stok yapıyor' },
+        { ad: 'Kuru Sele Zeytin', not: 'başka yerde zor bulunuyor' },
+        { ad: 'Metro Chef Peynirli Mini Rulo Börek', not: 'buzlukta sürekli' },
+        { ad: 'Tam Buğday Lavaş', not: '18 adet, lif kaynağı' }
+      ],
+      adimlar: [],
+      malzemeler: [],
+      aletler: [],
+      isYerinde: undefined
+    })
+  }
+}

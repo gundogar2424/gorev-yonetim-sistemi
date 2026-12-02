@@ -250,7 +250,7 @@ export interface LzDikkat {
   malzemeler?: string[] // Fikir: Malzeme listesi
   aletler?: string[] // Fikir: Makine / Alet (ör. CNC, testere, matkap)
   magaza?: string // Alışveriş: videodaki mağaza (ör. Metro)
-  haul?: { ad: string; fiyat?: string }[] // Alışveriş: videodaki her ürün ayrı satır
+  haul?: { ad: string; fiyat?: string; not?: string }[] // Alışveriş: videodaki her ürün ayrı satır (fiyat yoksa Belirtilmemiş; not: adet, kullanım vb.)
   isYerinde?: boolean // Fikir: İş yerinde yapılabilir mi (undefined = belirtilmemiş)
   alaka?: 'is' | 'alisveris' | 'kisisel' // İşimizle alakalı mı? Yalnizca kullanicinin dokunusuyla (undefined = belirtilmemiş)
   guven?: 'bilinmiyor' | 'guvenilir' | 'supheli' // Güven? Yalnizca kullanicinin dokunusuyla
