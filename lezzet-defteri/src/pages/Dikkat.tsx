@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { lzDb } from '../db'
+import { addToShopping, lzDb } from '../db'
 import type { LzDikkat, LzHesap } from '../types'
 import { apiAnahtari, saglayici } from '../lib/ai'
 import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, dikkatKaydet, dikkatKonum, dikkatTamamla, dikkatYol, whatsappLinki, yurtDisi, dikkatAdi, dikkatLinki, fikirdenFirmaAra } from '../lib/dikkat'
@@ -116,6 +116,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
   const [guven, setGuven] = useState(x.guven)
   const [foto, setFoto] = useState(x.foto) // Düzenle: fotoğraf da degisir
   const fikir = kategori === 'fikir'
+  const alisveris = kategori === 'alisveris'
   const baslat = () => {
     setF({
       ad: x.ad,
@@ -125,6 +126,8 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       adimlar: (x.adimlar ?? []).join('\n'),
       malzemeler: (x.malzemeler ?? []).join('\n'),
       aletler: (x.aletler ?? []).join('\n'),
+      magaza: x.magaza ?? '',
+      haul: (x.haul ?? []).map((u) => (u.fiyat ? `${u.ad} — ${u.fiyat}` : u.ad)).join('\n'),
       urunler: x.urunler.join('\n'),
       etiketler: x.etiketler.join(', '),
       neden: x.guvenNot ?? '',
@@ -170,7 +173,17 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       guvenNot: guven === 'supheli' ? (f.neden ?? '').trim().slice(0, 300) : '',
       elle: true // senin secimin gecerli kalir; yapay zeka tekrar uzerine yazmaz
     }
-    const ozel: Partial<LzDikkat> = fikir
+    const ozel: Partial<LzDikkat> = alisveris
+      ? {
+          magaza: (f.magaza ?? '').trim(),
+          // Her satir bir urun; fiyat varsa " — " ile ayrilir
+          haul: satirlar(f.haul ?? '').map((t) => {
+            const [ad, ...fy] = t.split(/\s+[—–-]\s+/)
+            const fiyat = fy.join(' - ').trim()
+            return fiyat ? { ad: ad.trim(), fiyat } : { ad: ad.trim() }
+          })
+        }
+      : fikir
       ? { adimlar: satirlar(f.adimlar ?? ''), malzemeler: satirlar(f.malzemeler ?? ''), aletler: satirlar(f.aletler ?? ''), isYerinde: isYerinde === '' ? undefined : isYerinde === 'evet' }
       : {
           urunler: satirlar(f.urunler ?? ''),
@@ -200,18 +213,19 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
           Düzenle
         </button>
         {/* Paylaş: mekan paylasimi gibi tek HTML dosyasi */}
-        <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" onClick={() => void (async () => dosyaPaylas(dikkatAdi(x), await dikkatHtml(x), '', x.kategori === 'fikir' ? 'Fikri paylaş' : 'Firmayı paylaş'))()} data-dikkat-paylas>
+        <button className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]" onClick={() => void (async () => dosyaPaylas(dikkatAdi(x), await dikkatHtml(x), '', x.kategori === 'fikir' ? 'Fikri paylaş' : x.kategori === 'alisveris' ? 'Alışverişi paylaş' : 'Firmayı paylaş'))()} data-dikkat-paylas>
           Paylaş
         </button>
       </div>
       <Sheet open={ac} onClose={() => setAc(false)} title="Düzenle">
         <div className="space-y-3" data-tam-duzenle>
-          {kutu(fikir ? 'Fikir adı' : 'Firma adı', 'ad', false, x.hesapIpucu ? `İpucu: @${x.hesapIpucu}` : 'Adını yaz')}
+          {kutu(alisveris ? 'Alışveriş adı' : fikir ? 'Fikir adı' : 'Firma adı', 'ad', false, x.hesapIpucu ? `İpucu: @${x.hesapIpucu}` : 'Adını yaz')}
           <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Tür</div>
           <div className="grid grid-cols-3 gap-1.5" data-duzenle-tur>
             {turCip('kulturel', 'Kültürel')}
             {turCip('urun', 'Ürün / Mağaza')}
             {turCip('fikir', 'Fikir')}
+            {turCip('alisveris', 'Alışveriş')}
           </div>
           {kutu('Ülke', 'ulke', false, 'örnek: Türkiye, Hindistan')}
           {kutu('Video linki', 'kaynak', false, 'https://…')}
@@ -247,7 +261,12 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
             </>
           )}
           {kutu('Ne için', 'neIcin')}
-          {fikir ? (
+          {alisveris ? (
+            <>
+              {kutu('Mağaza', 'magaza', false, 'örnek: Metro')}
+              {kutu('Ürünler (her satıra bir ürün; fiyat varsa " — " ile)', 'haul', true, 'Pınar Labne 400 g — 89,90 TL')}
+            </>
+          ) : fikir ? (
             <>
               {kutu('Nasıl yapılıyor (her satıra bir adım)', 'adimlar', true)}
               {kutu('Malzeme (her satıra bir malzeme)', 'malzemeler', true)}
@@ -299,7 +318,7 @@ export default function Dikkat() {
   const [sp, setSp] = useSearchParams()
   const liste = useLiveQuery(() => lzDb.dikkat.toArray(), [], [] as LzDikkat[]) ?? []
   const mz = useMerkez()
-  const [cip, setCip] = useState<'' | 'kulturel' | 'urun' | 'fikir'>('')
+  const [cip, setCip] = useState<'' | LzDikkat['kategori']>('')
   const [isYeri, setIsYeri] = useState(false) // Fikir: yalnizca İş yerinde yapılabilir = Evet
   // 3 suzgec: İşimizle Alakalı / Güvenilir / Şüpheli - Kötü (secili olana yeniden basinca kapanir)
   const [isaret, setIsaret] = useState<'' | 'is' | 'guvenilir' | 'supheli'>('')
@@ -453,7 +472,11 @@ export default function Dikkat() {
             <Link key={x.id} to={`/dikkat/${x.id}`} className="lz-card p-2.5 flex flex-col gap-1.5 min-w-0" data-dikkat-kart>
               <KapakOynat x={x} className="aspect-[4/3] rounded-[10px]" />
               <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${x.ad ? T_BASLIK : T_SOLUK}`}>{dikkatAdi(x)}</div>
-              {x.kategori === 'fikir' ? (
+              {x.kategori === 'alisveris' ? (
+                <div className={`text-[12px] ${T_SOLUK}`}>
+                  Alışveriş · {x.magaza || YOK} · {(x.haul ?? []).length} ürün
+                </div>
+              ) : x.kategori === 'fikir' ? (
                 <div className={`text-[12px] ${T_SOLUK}`}>
                   Fikir · {x.ulke || YOK} · İş yerinde yapılabilir: {x.isYerinde === undefined ? YOK : x.isYerinde ? 'Evet' : 'Hayır'}
                 </div>
@@ -521,6 +544,7 @@ export function DikkatDetay() {
   }, [])
   if (!x) return <Header title="Firma Detayı" back />
   if (x.kategori === 'fikir') return <FikirDetay x={x} />
+  if (x.kategori === 'alisveris') return <AlisverisDetay x={x} />
   const k = dikkatKonum(x)
   const uzak = mz.konum && k ? mesafeYaz(mesafeKm(mz.konum, k)) : YOK
   const ac = (u: string) => void disariAc(u) // linkler disarida acilir, uygulama icinde acilmaz
@@ -640,6 +664,114 @@ export function DikkatDetay() {
 }
 
 // FIKIR DETAYI: Genel + Nasıl Yapılıyor + Malzeme (İletişim yok; adres, telefon, site aranmaz)
+// ALIŞVERİŞ DETAYI: videodaki her urun ayri satir, yaninda +; ustte Tümünü Ekle. Alışveriş listesine eklenir
+// (listede zaten olan ikinci kez eklenmez). Grup adi alisverisin adi olur.
+function AlisverisDetay({ x }: { x: LzDikkat }) {
+  const navigate = useNavigate()
+  const [silSor, setSilSor] = useState(false)
+  const [toast, goster] = useToast()
+  const urunler = x.haul ?? []
+  const listede = useLiveQuery(async () => new Set((await lzDb.shopping.where('done').equals(0).toArray()).map((i) => i.text.trim().toLocaleLowerCase('tr'))), []) ?? new Set<string>()
+  const grup = dikkatAdi(x)
+  const ekle = async (adlar: string[]) => {
+    const n = await addToShopping(adlar, 0, grup)
+    goster(n ? `${n} ürün Alışveriş listesine eklendi` : 'Hepsi zaten listede')
+  }
+  const eksik = urunler.filter((u) => !listede.has(u.ad.trim().toLocaleLowerCase('tr')))
+  const Satir = ({ ad, deger }: { ad: string; deger: string }) => (
+    <div className="flex items-start gap-2 text-[14px]">
+      <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
+      <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${deger ? T_GOVDE : T_SOLUK}`}>{deger || YOK}</span>
+    </div>
+  )
+  return (
+    <div>
+      <Header title="Alışveriş Detayı" subtitle="Alışveriş" back />
+      <div className="px-4 pt-3 space-y-3">
+        <section className="lz-card p-4 space-y-2.5" data-bolum="genel">
+          <KapakOynat x={x} className="aspect-[16/10] rounded-[10px]" />
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Genel</h2>
+          <div className={`lz-baslik font-semibold text-[19px] leading-snug ${x.ad ? T_BASLIK : T_SOLUK}`}>{dikkatAdi(x)}</div>
+          <Satir ad="Mağaza" deger={x.magaza ?? ''} />
+          <SecimDetay x={x} />
+          <div className="flex items-start gap-2 text-[14px]">
+            <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>Ne için</b>
+            {x.neIcin ? <span className="lz-not text-[17px] leading-tight flex-1">{x.neIcin}</span> : <span className={`flex-1 ${T_SOLUK}`}>{YOK}</span>}
+          </div>
+        </section>
+        <section className="lz-card p-4 space-y-2" data-bolum="urunler">
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Ürünler ({urunler.length})</h2>
+          {urunler.length > 0 && (
+            <button className="lz-btn-primary w-full !min-h-[48px] text-[14px]" disabled={!eksik.length} onClick={() => void ekle(eksik.map((u) => u.ad))} data-tumunu-ekle>
+              {eksik.length ? 'Tümünü Ekle' : '✓ Hepsi listede'}
+            </button>
+          )}
+          {urunler.length ? (
+            <ul className="divide-y divide-black/10 dark:divide-white/10" data-haul>
+              {urunler.map((u, i) => {
+                const var_ = listede.has(u.ad.trim().toLocaleLowerCase('tr'))
+                return (
+                  <li key={i} className="flex items-center gap-2 py-1.5">
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-[14.5px] [overflow-wrap:anywhere] ${T_BASLIK}`}>{u.ad}</div>
+                      {u.fiyat && <div className={`text-[12.5px] ${T_SOLUK}`}>{u.fiyat}</div>}
+                    </div>
+                    <button
+                      className={`flex-shrink-0 w-12 h-12 rounded-xl text-[22px] font-bold ${var_ ? 'lz-btn-soft' : 'lz-btn-primary'}`}
+                      aria-label={var_ ? `${u.ad} listede` : `${u.ad} Alışveriş listesine ekle`}
+                      disabled={var_}
+                      onClick={() => void ekle([u.ad])}
+                      data-urun-ekle
+                    >
+                      {var_ ? '✓' : '+'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className={`text-[14px] ${T_SOLUK}`}>{YOK}</p>
+          )}
+          {x.etiketler.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-1" data-etiketler>
+              {x.etiketler.map((e) => (
+                <button key={e} className="lz-chip !min-h-[48px] text-[13.5px]" onClick={() => navigate(`/dikkat?etiket=${encodeURIComponent(e)}`)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+        {!silSor ? (
+          <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => setSilSor(true)}>
+            Sil
+          </button>
+        ) : (
+          <div className="rounded-xl bg-amber-50 dark:bg-[#33270f] px-3 py-2 space-y-2">
+            <p className="text-[13.5px] text-amber-900 dark:text-amber-200">Bu alışveriş silinsin mi? Alışveriş listesine eklenenler silinmez.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => setSilSor(false)}>
+                Vazgeç
+              </button>
+              <button
+                className="lz-btn-primary !min-h-[48px] text-[13.5px]"
+                onClick={async () => {
+                  await lzDb.dikkat.delete(x.id!)
+                  navigate('/dikkat', { replace: true })
+                }}
+              >
+                Sil
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="h-28" />
+      </div>
+      <Toast text={toast} />
+    </div>
+  )
+}
+
 function FikirDetay({ x }: { x: LzDikkat }) {
   const navigate = useNavigate()
   const [silSor, setSilSor] = useState(false)

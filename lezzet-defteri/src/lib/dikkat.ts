@@ -6,11 +6,12 @@ import { uzaktanFotoIndir } from './image'
 import { linktenTarif } from './importer'
 import type { IgProfil } from './video'
 
-export const DIKKAT_CIPLER: ['' | 'kulturel' | 'urun' | 'fikir', string][] = [
+export const DIKKAT_CIPLER: ['' | LzDikkat['kategori'], string][] = [
   ['', 'Tümü'],
   ['kulturel', 'Kültürel'],
   ['urun', 'Ürün / Mağaza'],
-  ['fikir', 'Fikir']
+  ['fikir', 'Fikir'],
+  ['alisveris', 'Alışveriş']
 ]
 const turkiyeMi = (u: string | undefined) => !u || /^t[uü]rk/i.test(u.trim())
 export const yurtDisi = (x: Pick<LzDikkat, 'ulke'>) => !turkiyeMi(x.ulke)
@@ -123,6 +124,8 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   // Firma / yer bulunamazsa hata verilmez, kayit atilmaz: Fikir olarak kaydedilir (ad bulunamadiysa yer tutucu ad)
   // Ad bulunamazsa bos kalir ("İsimsiz fikir" diye kilitlenmez); hesap adi ipucu olarak gosterilir, sen duzenlersin
   b.ad = String(b.ad ?? '').trim()
+  // Alışveriş (haul): videodaki ürünler satir satir; adres / iletisim aranmaz
+  if (b.kategori === 'alisveris') return dikkatTamamla(b, kaynak, neIcin, 'alisveris', durum)
   // Firma: profil, web sitesi ve TEK aramada Türkiye adresi, telefon ya da mail bulunduysa. Bulunamazsa Fikir (uydurulmaz, ikinci arama yok)
   const firmaBilgisi = (x: DikkatBilgi) => turkiyeMi(x.ulke) && ['adres', 'sehir', 'telefon', 'mail'].some((k) => String((x as unknown as Record<string, unknown>)[k] ?? '').trim())
   // Hesap sayfasinda telefon ya da mail varsa adres tam olmasa da firmadir (iletisim bilgisi gercek, uydurulmadi)
@@ -145,10 +148,12 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
 }
 // Kaydi tamamlar. tur: arama sonucu ya da kullanicinin tek dokunusla secimi (kayitta saklanir, bir daha sorulmaz)
 export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: string, secilenTur: string, durum: (s: string) => void = () => undefined): Promise<{ id: number; yeni: boolean }> {
-  const kategori: LzDikkat['kategori'] = secilenTur === 'fikir' ? 'fikir' : secilenTur === 'kulturel' ? 'kulturel' : 'urun'
-  const fikir = kategori === 'fikir'
+  const kategori: LzDikkat['kategori'] = secilenTur === 'fikir' ? 'fikir' : secilenTur === 'kulturel' ? 'kulturel' : secilenTur === 'alisveris' ? 'alisveris' : 'urun'
+  const alisveris = kategori === 'alisveris'
+  const fikir = kategori === 'fikir' || alisveris // alisveriste de adres / iletisim tutulmaz
   // Ayni ad + sehir (baska linkten) de yeniden eklenmez
-  const ayni = !b.ad.trim() ? undefined : (await lzDb.dikkat.toArray()).find(
+  // Alışverişte ad ("Metro alışverişi") tekrar edebilir: yalnizca ayni link ikinci kez eklenmez
+  const ayni = !b.ad.trim() || alisveris ? undefined : (await lzDb.dikkat.toArray()).find(
     // Fikirde sehir yok: ayni ad yeterli
     (x) => (fikir && !!b.ad.trim() ? x.kategori === 'fikir' && x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') : false)
   ) ?? (await lzDb.dikkat.toArray()).find((x) => x.ad.toLocaleLowerCase('tr') === b.ad.trim().toLocaleLowerCase('tr') && x.sehir.toLocaleLowerCase('tr') === String(b.sehir ?? '').trim().toLocaleLowerCase('tr'))
@@ -189,7 +194,17 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
     ad: b.ad.trim(),
     kategori,
     ulke: String(b.ulke ?? '').trim(),
-    ...(fikir
+    ...(alisveris
+      ? {
+          magaza: String(b.magaza ?? '').trim(),
+          haul: (Array.isArray(b.haul) ? b.haul : [])
+            .map((u) => ({ ad: String(u?.ad ?? '').trim(), fiyat: String(u?.fiyat ?? '').trim() }))
+            .filter((u) => u.ad)
+            .slice(0, 80)
+            .map((u) => (u.fiyat ? u : { ad: u.ad }))
+        }
+      : {}),
+    ...(fikir && !alisveris
       ? {
           adimlar: temiz(b.adimlar, 12),
           malzemeler: temiz(b.malzemeler, 15),

@@ -244,11 +244,13 @@ export interface LzHesap {
 export interface LzDikkat {
   id?: number
   ad: string
-  kategori: 'kulturel' | 'urun' | 'fikir' // Kültürel / Ürün-Mağaza / Fikir
+  kategori: 'kulturel' | 'urun' | 'fikir' | 'alisveris' // Kültürel / Ürün-Mağaza / Fikir / Alışveriş
   ulke?: string // firmanin ya da fikrin ulkesi (Türkiye degilse "Yurt dışı")
   adimlar?: string[] // Fikir: Nasıl yapılıyor (kisa adimlar)
   malzemeler?: string[] // Fikir: Malzeme listesi
   aletler?: string[] // Fikir: Makine / Alet (ör. CNC, testere, matkap)
+  magaza?: string // Alışveriş: videodaki mağaza (ör. Metro)
+  haul?: { ad: string; fiyat?: string }[] // Alışveriş: videodaki her ürün ayrı satır
   isYerinde?: boolean // Fikir: İş yerinde yapılabilir mi (undefined = belirtilmemiş)
   alaka?: 'is' | 'alisveris' | 'kisisel' // İşimizle alakalı mı? Yalnizca kullanicinin dokunusuyla (undefined = belirtilmemiş)
   guven?: 'bilinmiyor' | 'guvenilir' | 'supheli' // Güven? Yalnizca kullanicinin dokunusuyla

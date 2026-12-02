@@ -2177,11 +2177,13 @@ export async function aiGeziDegistir(
 // Bulunamayan bilgi bos doner (uydurulmaz).
 export interface DikkatBilgi {
   ad: string
-  kategori: 'kulturel' | 'urun' | 'fikir' | 'emin_degil'
+  kategori: 'kulturel' | 'urun' | 'fikir' | 'alisveris' | 'emin_degil'
   ulke: string
   adimlar: string[]
   malzemeler: string[]
   aletler: string[]
+  magaza: string
+  haul: { ad: string; fiyat: string }[]
   is_yerinde: '' | 'evet' | 'hayir'
   sehir: string
   ilce: string
@@ -2215,6 +2217,7 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
       'ad: firma / yer adı ya da fikrin kısa adı. TÜR (kategori): ' +
       '"urun" (FİRMA): videoda / açıklamada / hesapta dükkan, tabela, fiyat, adres, satış linki, "sipariş için DM", "web sitemiz", "toptan", "kargo" varsa (ürün satan mağaza / atölye / firma). ' +
       '"kulturel": etkinlik mekanı, sahne, müze gibi kültürel yer. ' +
+      '"alisveris": bir market / mağaza alışverişi ya da ürün tanıtım videosu (haul, ör. Metro, A101, IKEA alışverişi): videoda birden çok ürün tek tek gösteriliyor, adı ya da fiyatı söyleniyor / yazıyorsa. Alışverişte: haul: videodaki HER ürün ayrı satır (ad: ürünün adı, varsa markası ve gramajı, ör. "Pınar Labne 400 g"; fiyat: videoda söylenen ya da yazan fiyat, yoksa boş), videoda olmayan ürünü UYDURMA; magaza: videodaki mağaza adı (ör. "Metro"), anlaşılmıyorsa boş; ad: kısa başlık (ör. "Metro alışverişi"). Alışverişte adres, telefon, firma iletişim bilgisi ARAMA. Alışveriş değilse haul boş liste, magaza boş. ' +
       '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı, CNC, kesim, montaj, boya varsa ve dükkan / adres / satış YOKSA. Sağlık videoları da fikirdir: hareket, kür, egzersiz yapılışı varsa "fikir" (firma ARAMA). ' +
       'Fikirde ad: videodaki işin adı (ör. "CNC ile MDF Duvar Paneli"); ülke: videoyu paylaşan hesaptan anlaşılan ülke, anlaşılmıyorsa boş. ' +
       '"emin_degil": firma mı fikir mi gerçekten anlaşılmıyorsa. ' +
@@ -2235,14 +2238,16 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
     {
       type: 'object',
       additionalProperties: false,
-      required: ['ad', 'kategori', 'ulke', 'adimlar', 'malzemeler', 'aletler', 'is_yerinde', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
+      required: ['ad', 'kategori', 'ulke', 'adimlar', 'malzemeler', 'aletler', 'magaza', 'haul', 'is_yerinde', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
       properties: {
         ad: metin,
-        kategori: { type: 'string', enum: ['kulturel', 'urun', 'fikir', 'emin_degil'] },
+        kategori: { type: 'string', enum: ['kulturel', 'urun', 'fikir', 'alisveris', 'emin_degil'] },
         ulke: metin,
         adimlar: { type: 'array', items: metin },
         malzemeler: { type: 'array', items: metin },
         aletler: { type: 'array', items: metin },
+        magaza: metin,
+        haul: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['ad', 'fiyat'], properties: { ad: metin, fiyat: metin } } },
         is_yerinde: { type: 'string', enum: ['', 'evet', 'hayir'] },
         sehir: metin,
         ilce: metin,
