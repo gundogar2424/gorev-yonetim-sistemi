@@ -49,15 +49,19 @@ function hesap(ham: string, taban: string, onEk = ''): LzHesap | undefined {
 // Tur emin degilse kayit yapilmaz; arama sonucu (bilgi) ile "Bu fikir mi, firma mı?" sorulur, secimle dikkatTamamla cagrilir (ikinci arama yok)
 export type KaydetSonuc = { id: number; yeni: boolean; belirsiz?: undefined } | { belirsiz: DikkatBilgi; kaynak: string; neIcin: string }
 // Paylasan hesabin sayfasi: Instagram reel'inin sahibi (ya da dogrudan profil linki) bulunur, profilindeki
-// adres / telefon / mail / site alinir. Yalnizca Instagram ve yalnizca telefonda; olmazsa bos (kayit yine yapilir).
+// adres / telefon / mail / site alinir (TikTok ve YouTube'da hesap sayfasi da okunur). Yalnizca telefonda; olmazsa bos (kayit yine yapilir).
 async function hesapSayfasi(kaynak: string): Promise<IgProfil | undefined> {
   try {
     const link = kaynak.match(/https?:\/\/\S+/)?.[0] ?? ''
-    if (!/instagram\.com\//i.test(link)) return undefined
-    const { instagramProfilBilgi, instagramVeri } = await import('./video')
+    const { instagramProfilBilgi, instagramVeri, digerHesapProfili } = await import('./video')
+    // TikTok: biyografi + biyografideki link; YouTube: kanalin Hakkinda bolumu
+    if (!/instagram\.com\//i.test(link)) return await digerHesapProfili(link)
     const kod = link.match(/instagram\.com\/(?:[^/]+\/)?(?:reel|reels|p|tv)\/([\w-]+)/)?.[1]
-    const kullanici = kod ? (await instagramVeri(kod)).yazar : (link.match(/instagram\.com\/([\w.]+)\/?(?:[?#]|$)/)?.[1] ?? '')
-    return kullanici ? await instagramProfilBilgi(kullanici) : undefined
+    const v = kod ? await instagramVeri(kod) : undefined
+    const kullanici = v ? v.yazar : (link.match(/instagram\.com\/([\w.]+)\/?(?:[?#]|$)/)?.[1] ?? '')
+    const p = kullanici ? await instagramProfilBilgi(kullanici) : undefined
+    if (p && v?.aciklama) p.videoAciklama = v.aciklama.slice(0, 1200)
+    return p
   } catch {
     return undefined
   }
@@ -81,7 +85,7 @@ async function siteyeBak(p: IgProfil | undefined, durum: (s: string) => void): P
 const profilYazi = (p?: IgProfil) =>
   !p
     ? ''
-    : [`@${p.kullanici}`, p.ad && `Ad: ${p.ad}`, p.kategori && `Kategori: ${p.kategori}`, p.bio && `Biyografi: ${p.bio}`, p.adres && `Adres: ${p.adres}`, p.telefon && `Telefon: ${p.telefon}`, p.mail && `Mail: ${p.mail}`, p.web && `Site: ${p.web}`, p.site && `Web sitesindeki iletişim bilgileri: ${p.site}`]
+    : [`@${p.kullanici}`, p.ad && `Ad: ${p.ad}`, p.kategori && `Kategori: ${p.kategori}`, p.bio && `Biyografi: ${p.bio}`, p.adres && `Adres: ${p.adres}`, p.telefon && `Telefon: ${p.telefon}`, p.mail && `Mail: ${p.mail}`, p.web && `Site: ${p.web}`, p.site && `Web sitesindeki iletişim bilgileri: ${p.site}`, p.videoAciklama && `Videonun açıklaması: ${p.videoAciklama}`]
         .filter(Boolean)
         .join(' · ')
 // Hesap sayfasinda yazan gercek bilgi, yapay zekanin bos biraktigi alanlari doldurur (uzerine yazmaz)
@@ -98,7 +102,7 @@ function profildenDoldur(b: DikkatBilgi, p?: IgProfil): void {
   if (p.telefon && !String(b.telefon ?? '').trim()) b.telefon = p.telefon
   if (p.mail && !String(b.mail ?? '').trim()) b.mail = p.mail
   if (p.web && !String(b.web ?? '').trim() && !/instagram\.com/i.test(p.web)) b.web = p.web
-  if (!String(b.instagram ?? '').trim()) b.instagram = p.kullanici
+  if (!String(b.instagram ?? '').trim() && p.platform !== 'diger') b.instagram = p.kullanici
 }
 
 export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: string) => void = () => undefined): Promise<KaydetSonuc> {
@@ -119,42 +123,24 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
   // Firma / yer bulunamazsa hata verilmez, kayit atilmaz: Fikir olarak kaydedilir (ad bulunamadiysa yer tutucu ad)
   // Ad bulunamazsa bos kalir ("İsimsiz fikir" diye kilitlenmez); hesap adi ipucu olarak gosterilir, sen duzenlersin
   b.ad = String(b.ad ?? '').trim()
-  // Firma bulunamazsa ya da Türkiye adresi yoksa: Fikir (adres, semt, telefon, site aranmaz, uydurulmaz)
-  const adresVar = (x: DikkatBilgi) => turkiyeMi(x.ulke) && !!(String(x.adres ?? '').trim() || String(x.sehir ?? '').trim())
-  let turkiyeAdresi = adresVar(b)
+  // Firma: profil, web sitesi ve TEK aramada Türkiye adresi, telefon ya da mail bulunduysa. Bulunamazsa Fikir (uydurulmaz, ikinci arama yok)
+  const firmaBilgisi = (x: DikkatBilgi) => turkiyeMi(x.ulke) && ['adres', 'sehir', 'telefon', 'mail'].some((k) => String((x as unknown as Record<string, unknown>)[k] ?? '').trim())
   // Hesap sayfasinda telefon ya da mail varsa adres tam olmasa da firmadir (iletisim bilgisi gercek, uydurulmadi)
   const profilIletisim = turkiyeMi(b.ulke) && !!(prof?.telefon || prof?.mail)
-  // Firma videosu (fikir degil) ama ilk aramada adres cikmadiysa: mekanlardaki gibi firmanin adresi bir kez daha, ozel olarak aranir.
-  // Bulunursa Firma olarak kaydedilir; bulunamazsa eskisi gibi Fikir (adres uydurulmaz).
-  // Fikir sayildi ama yapilis adimi hic yoksa (video bir yapilis degil, buyuk olasilikla firma tanitimi) o da firma olarak aranir
+  // Fikir sayildi ama yapilis adimi hic yoksa (video bir yapilis degil, firma tanitimi) ve hesapta iletisim varsa firma
   const adimsizFikir = b.kategori === 'fikir' && !(Array.isArray(b.adimlar) && b.adimlar.some((x) => String(x).trim()))
-  if ((adimsizFikir || (b.kategori !== 'fikir' && b.kategori !== 'emin_degil')) && !turkiyeAdresi && turkiyeMi(b.ulke)) {
-    durum('Firma adresi aranıyor…')
-    try {
-      const b2 = await aiDikkatBul(kaynak, neIcin.trim(), true, profilYazi(prof))
-      if (b2 && adresVar(b2)) {
-        const ad = b.ad
-        for (const [k, v] of Object.entries(b2)) {
-          if (k === 'kategori' || k === 'ad') continue
-          const dolu = Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : typeof v === 'number' ? v !== 0 : !!v
-          if (dolu) (b as unknown as Record<string, unknown>)[k] = v
-        }
-        // Fikirden firmaya donduyse fikir adi yerine firmanin adi (bulunduysa)
-        b.ad = b.kategori === 'fikir' ? String(b2.ad ?? '').trim() || ad : ad || String(b2.ad ?? '').trim()
-        turkiyeAdresi = true
-        if (b.kategori === 'fikir') b.kategori = b2.kategori === 'kulturel' ? 'kulturel' : 'urun'
-      }
-    } catch {
-      /* ikinci arama olmazsa eskisi gibi Fikir */
-    }
-  }
-  if (!turkiyeAdresi && profilIletisim && (adimsizFikir || b.kategori !== 'fikir')) {
-    if (b.kategori === 'fikir' || b.kategori === 'emin_degil') b.kategori = 'urun'
+  let turkiyeAdresi = firmaBilgisi(b)
+  if (!turkiyeAdresi && profilIletisim && (adimsizFikir || b.kategori === 'urun' || b.kategori === 'kulturel')) {
+    if (b.kategori === 'fikir') b.kategori = 'urun'
     profildenDoldur(b, prof)
     turkiyeAdresi = true
   }
+  // Ikisi de net degilse tek soru: "Bu fikir mi, firma mı?" (secim hatirlanir, bir daha sorulmaz)
+  if (b.kategori === 'emin_degil') {
+    profildenDoldur(b, prof)
+    return { belirsiz: b, kaynak, neIcin }
+  }
   if (b.kategori !== 'fikir' && !turkiyeAdresi) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
-  if (b.kategori === 'emin_degil') return { belirsiz: b, kaynak, neIcin }
   return dikkatTamamla(b, kaynak, neIcin, b.kategori, durum)
 }
 // Kaydi tamamlar. tur: arama sonucu ya da kullanicinin tek dokunusla secimi (kayitta saklanir, bir daha sorulmaz)
@@ -207,6 +193,7 @@ export async function dikkatTamamla(b: DikkatBilgi, kaynak: string, neIcin: stri
       ? {
           adimlar: temiz(b.adimlar, 12),
           malzemeler: temiz(b.malzemeler, 15),
+          aletler: temiz(b.aletler, 10),
           ...(b.is_yerinde === 'evet' ? { isYerinde: true } : b.is_yerinde === 'hayir' ? { isYerinde: false } : {})
         }
       : {}),
@@ -275,7 +262,8 @@ export async function fikirdenFirmaAra(x: LzDikkat): Promise<boolean> {
     telefon: String(b.telefon ?? '').trim(),
     yalnizInstagram: b.yalniz_instagram === true,
     urunler: temiz(b.urunler, 12),
-    ...(etiketler.length ? { etiketler } : {})
+    // Senin duzenledigin etiketler korunur (yapay zeka uzerine yazmaz)
+    ...(etiketler.length && !x.elle ? { etiketler } : {})
   })
   return true
 }

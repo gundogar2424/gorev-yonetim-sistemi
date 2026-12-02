@@ -248,6 +248,7 @@ export interface LzDikkat {
   ulke?: string // firmanin ya da fikrin ulkesi (Türkiye degilse "Yurt dışı")
   adimlar?: string[] // Fikir: Nasıl yapılıyor (kisa adimlar)
   malzemeler?: string[] // Fikir: Malzeme listesi
+  aletler?: string[] // Fikir: Makine / Alet (ör. CNC, testere, matkap)
   isYerinde?: boolean // Fikir: İş yerinde yapılabilir mi (undefined = belirtilmemiş)
   alaka?: 'is' | 'alisveris' | 'kisisel' // İşimizle alakalı mı? Yalnizca kullanicinin dokunusuyla (undefined = belirtilmemiş)
   guven?: 'bilinmiyor' | 'guvenilir' | 'supheli' // Güven? Yalnizca kullanicinin dokunusuyla

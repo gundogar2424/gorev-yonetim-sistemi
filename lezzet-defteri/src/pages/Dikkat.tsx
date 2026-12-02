@@ -124,6 +124,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       kaynak: x.kaynak,
       adimlar: (x.adimlar ?? []).join('\n'),
       malzemeler: (x.malzemeler ?? []).join('\n'),
+      aletler: (x.aletler ?? []).join('\n'),
       urunler: x.urunler.join('\n'),
       etiketler: x.etiketler.join(', '),
       neden: x.guvenNot ?? '',
@@ -170,7 +171,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
       elle: true // senin secimin gecerli kalir; yapay zeka tekrar uzerine yazmaz
     }
     const ozel: Partial<LzDikkat> = fikir
-      ? { adimlar: satirlar(f.adimlar ?? ''), malzemeler: satirlar(f.malzemeler ?? ''), isYerinde: isYerinde === '' ? undefined : isYerinde === 'evet' }
+      ? { adimlar: satirlar(f.adimlar ?? ''), malzemeler: satirlar(f.malzemeler ?? ''), aletler: satirlar(f.aletler ?? ''), isYerinde: isYerinde === '' ? undefined : isYerinde === 'evet' }
       : {
           urunler: satirlar(f.urunler ?? ''),
           sehir: (f.sehir ?? '').trim(),
@@ -250,6 +251,7 @@ function TamDuzenle({ x }: { x: LzDikkat }) {
             <>
               {kutu('Nasıl yapılıyor (her satıra bir adım)', 'adimlar', true)}
               {kutu('Malzeme (her satıra bir malzeme)', 'malzemeler', true)}
+              {kutu('Makine / Alet (her satıra bir tane)', 'aletler', true)}
             </>
           ) : (
             <>
@@ -692,6 +694,18 @@ function FikirDetay({ x }: { x: LzDikkat }) {
                 <li key={i}>{a}</li>
               ))}
             </ol>
+          ) : (
+            <p className={`text-[14px] ${T_SOLUK}`}>{YOK}</p>
+          )}
+        </section>
+        <section className="lz-card p-4 space-y-2" data-bolum="alet">
+          <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Makine / Alet</h2>
+          {x.aletler?.length ? (
+            <ul className={`list-disc pl-5 text-[14px] space-y-0.5 ${T_GOVDE}`}>
+              {x.aletler.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
           ) : (
             <p className={`text-[14px] ${T_SOLUK}`}>{YOK}</p>
           )}

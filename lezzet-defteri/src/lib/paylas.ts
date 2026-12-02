@@ -390,7 +390,7 @@ export async function dikkatHtml(x: LzDikkat): Promise<string> {
 <h1>${k(ad)}</h1><div class="meta">${k(fikir ? ['Fikir', x.ulke].filter(Boolean).join(' · ') : [x.firmaTuru, x.ilce, x.sehir].filter(Boolean).join(' · '))}</div>
 ${x.neIcin ? `<div style="margin-top:8px"><span class="pill">Ne için: ${k(x.neIcin)}</span></div>` : ''}
 <div class="kart" style="display:grid;gap:8px">${link(x.kaynak && /^https?:/.test(x.kaynak) ? x.kaynak : '', 'Videoyu aç')}${!fikir && nokta ? link(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(nokta)}`, 'Yol tarifi') : ''}${link(x.web, 'Web sitesi')}</div>
-${fikir ? liste('Nasıl yapılıyor', x.adimlar) + liste('Malzeme', x.malzemeler) + `<div class="kart"><ul class="m">${satir('İş yerinde yapılabilir', x.isYerinde === undefined ? 'Belirtilmemiş' : x.isYerinde ? 'Evet' : 'Hayır')}</ul></div>` : `<div class="kart"><h2>İletişim</h2><ul class="m">${satir('Adres', x.adres)}${satir('Telefon', x.telefon)}${satir('Mail', x.mail)}${satir('Instagram', x.instagram ? `@${x.instagram.ad}` : '')}${satir('Fiyat', x.fiyat)}</ul></div>` + liste('Ürünler', x.urunler)}
+${fikir ? liste('Nasıl yapılıyor', x.adimlar) + liste('Malzeme', x.malzemeler) + liste('Makine / Alet', x.aletler) + `<div class="kart"><ul class="m">${satir('İş yerinde yapılabilir', x.isYerinde === undefined ? 'Belirtilmemiş' : x.isYerinde ? 'Evet' : 'Hayır')}</ul></div>` : `<div class="kart"><h2>İletişim</h2><ul class="m">${satir('Adres', x.adres)}${satir('Telefon', x.telefon)}${satir('Mail', x.mail)}${satir('Instagram', x.instagram ? `@${x.instagram.ad}` : '')}${satir('Fiyat', x.fiyat)}</ul></div>` + liste('Ürünler', x.urunler)}
 <div class="alt">My Life ile paylaşıldı</div>`
   return sayfa(ad, govde, '{}')
 }

@@ -2181,6 +2181,7 @@ export interface DikkatBilgi {
   ulke: string
   adimlar: string[]
   malzemeler: string[]
+  aletler: string[]
   is_yerinde: '' | 'evet' | 'hayir'
   sehir: string
   ilce: string
@@ -2212,35 +2213,36 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
     'Kullanıcı dikkatini çeken bir yeri kaydediyor: ya kültürel bir yer (etkinlik mekanı, sahne, müze…) ya da ürün satan bir mağaza / atölye / firma (vazo, duvar kağıdı, esnek taş, traverten panel…). ' +
       'Verilen link (Instagram Reel, TikTok, YouTube, web sitesi) ya da "ad + semt" için Google’da araştır ve firmanın / yerin HERKESE AÇIK bilgilerini bul. Reel’deki profil, açıklama ve web sitesini de kullan. ' +
       'ad: firma / yer adı ya da fikrin kısa adı. TÜR (kategori): ' +
-      '"urun": videoda dükkan, tabela, fiyat, adres ya da satış linki varsa (ürün satan mağaza / atölye / firma). ' +
+      '"urun" (FİRMA): videoda / açıklamada / hesapta dükkan, tabela, fiyat, adres, satış linki, "sipariş için DM", "web sitemiz", "toptan", "kargo" varsa (ürün satan mağaza / atölye / firma). ' +
       '"kulturel": etkinlik mekanı, sahne, müze gibi kültürel yer. ' +
-      '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı varsa ve dükkan / adres YOKSA. Sağlık videoları da fikirdir: hareket, kür, egzersiz yapılışı varsa "fikir" (firma ARAMA). ' +
-      'Fikirde ad: fikrin kısa adı (ör. "Kapsül duvar paneli"); ülke: videoyu paylaşan hesaptan anlaşılan ülke. ' +
+      '"fikir": videoda bir şeyin YAPILIŞI, tekniği, el işi, duvar / mobilya / dekor yapımı, CNC, kesim, montaj, boya varsa ve dükkan / adres / satış YOKSA. Sağlık videoları da fikirdir: hareket, kür, egzersiz yapılışı varsa "fikir" (firma ARAMA). ' +
+      'Fikirde ad: videodaki işin adı (ör. "CNC ile MDF Duvar Paneli"); ülke: videoyu paylaşan hesaptan anlaşılan ülke, anlaşılmıyorsa boş. ' +
       '"emin_degil": firma mı fikir mi gerçekten anlaşılmıyorsa. ' +
       'ulke: firmanın ya da fikrin (videonun) ülkesi, Türkçe adıyla (ör. "Türkiye", "Hindistan"); bulamazsan boş. ' +
-      'FİKİR ise: adres, telefon, web sitesi, mail ve firma iletişim bilgisi ARAMA, hepsini boş bırak, UYDURMA. adimlar: nasıl yapıldığı, kısa adımlar (ör. "MDF kes", "Duvara yapıştır", "Macun çek", "Rulo ile boya"); malzemeler: malzeme listesi (ör. "MDF", "Macun", "Zeytin yeşili boya"). ' +
-      'is_yerinde: MDF, ahşap, kesim, boya, montaj gibi iş yerinde yapılabilen bir işse "evet", değilse "hayir"; anlaşılmıyorsa boş, UYDURMA. Fikir değilse adimlar, malzemeler boş liste, is_yerinde boş. ' +
+      'FİKİR ise: adres, telefon, web sitesi, mail ve firma iletişim bilgisi ARAMA, hepsini boş bırak, UYDURMA. adimlar: nasıl yapıldığı, 3-6 kısa adım (ör. "MDF kes", "Duvara yapıştır", "Macun çek", "Rulo ile boya"); malzemeler: malzeme listesi (ör. "MDF", "Macun", "Zeytin yeşili boya"); aletler: videoda kullanılan makine / alet (ör. "CNC", "Testere", "Matkap"), görünmüyorsa boş. ' +
+      'is_yerinde: MDF, ahşap, kesim, boya, montaj gibi iş yerinde yapılabilen bir işse "evet", değilse "hayir"; anlaşılmıyorsa boş, UYDURMA. Fikir değilse adimlar, malzemeler, aletler boş liste, is_yerinde boş. ' +
       'YURT DIŞI: ülke Türkiye değilse Türkiye’de adres ARAMA, Türkiye adresi UYDURMA; yurt dışı firmaysa adresi o ülkeden yaz. ' +
       'sehir, ilce, adres: adres satırından; bulamazsan boş. enlem / boylam: doğru koordinat; bulamazsan 0. fiyat: yazıyorsa ürün / bilet fiyatı; yoksa boş. ' +
       'firma_turu: videodaki üretim görüntüsünden ya da sitedeki açıklamadan ANLAŞILIYORSA "Üretici", "Atölye", "İthalatçı" ya da "Satıcı"; anlaşılmıyorsa boş bırak, UYDURMA. ' +
       'kargo: kargo / gönderim bilgisi (ör. "Türkiye geneli kargo var"); toptan: toptan satış bilgisi (ör. "Toptan satış var"); bulamazsan boş. ' +
       'instagram, tiktok, youtube, facebook: RESMİ hesap adı (@ olmadan) ya da tam link; emin değilsen boş. web: web sitesi; mail: e-posta; telefon: telefon / WhatsApp numarası; bulamazsan boş, UYDURMA. ' +
       'yalniz_instagram: yalnızca Instagram üzerinden satış yapıyorsa (site ve mail yok, "DM’den yazın") true. ' +
-      'urunler: firmanın yaptığı iş ve sattığı ürünler (kısa maddeler, en fazla 12). etiketler: firmanın KENDİ ürünlerinden çıkarılmış en fazla 10 kısa etiket (ör. "Seramik Vazo", "El Yapımı", "Toptan", "Ev Dekorasyonu"); UYDURMA. ' +
+      'urunler: firmanın yaptığı iş ve sattığı ürünler (kısa maddeler, en fazla 12). etiketler: FİRMADA firmanın KENDİ ürünlerinden / işinden çıkarılmış en fazla 10 kısa etiket (ör. "Seramik Vazo", "El Yapımı", "Toptan", "Perakende", "Ev Dekorasyonu", "Üretici", "Atölye"); FİKİRDE videodaki işten çıkarılmış en fazla 10 kısa etiket (ör. "CNC", "MDF Kesim", "Lazer Kesim", "Ahşap", "Mobilya", "Duvar Paneli", "Dekor", "Boya", "Montaj", "Atölye İşi", "El İşi"); videoda / sitede geçmeyen etiketi UYDURMA. ' +
       'foto_url: firmaya / ürüne ait bir görselin doğrudan https linki; bulamazsan boş. Hiçbir bilgiyi UYDURMA. Türkçe yaz.',
     `Kaydedilen: ${girdi}${neIcin ? `\nNe için dikkatimi çekti: ${neIcin}` : ''}` +
-      (profil ? `\nPAYLAŞAN HESABIN SAYFASI (Instagram profilinden alındı, gerçek bilgi): ${profil}\nFirmanın adresi, telefonu, maili, sitesi burada yazıyorsa AYNEN kullan; hesap bir işletmeyse (mağaza, atölye, üretici) kategori "urun" olsun. Burada olmayan bilgiyi Google’da ara, bulamazsan boş bırak, UYDURMA.` : '') +
+      (profil ? `\nPAYLAŞAN HESABIN SAYFASI VE WEB SİTESİ (hesabın kendi sayfasından alındı, gerçek bilgi): ${profil}\nFirmanın adresi, telefonu, maili, sitesi burada yazıyorsa AYNEN kullan; hesap bir işletmeyse (mağaza, atölye, üretici) kategori "urun" olsun. Burada olmayan bilgiyi Google’da ara (yalnızca bu firma için), bulamazsan boş bırak; başka firmanın bilgisini yazma, tahmin etme, UYDURMA.` : '') +
       (firmaAra ? '\nKULLANICI BUNUN BİR FİRMA OLDUĞUNU SÖYLÜYOR: kategori "urun" (kültürel yerse "kulturel") olsun. Videoyu paylaşan hesabı, videodaki tabela / logo / ürünleri ve açıklamayı kullanarak firmanın Türkiye adresini, şehrini, ilçesini ve iletişim bilgilerini Google’da ARA. Bulamazsan adres, şehir, iletişim boş kalsın, UYDURMA.' : ''),
     {
       type: 'object',
       additionalProperties: false,
-      required: ['ad', 'kategori', 'ulke', 'adimlar', 'malzemeler', 'is_yerinde', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
+      required: ['ad', 'kategori', 'ulke', 'adimlar', 'malzemeler', 'aletler', 'is_yerinde', 'sehir', 'ilce', 'adres', 'enlem', 'boylam', 'fiyat', 'firma_turu', 'kargo', 'toptan', 'instagram', 'tiktok', 'youtube', 'facebook', 'web', 'mail', 'telefon', 'yalniz_instagram', 'urunler', 'etiketler', 'foto_url'],
       properties: {
         ad: metin,
         kategori: { type: 'string', enum: ['kulturel', 'urun', 'fikir', 'emin_degil'] },
         ulke: metin,
         adimlar: { type: 'array', items: metin },
         malzemeler: { type: 'array', items: metin },
+        aletler: { type: 'array', items: metin },
         is_yerinde: { type: 'string', enum: ['', 'evet', 'hayir'] },
         sehir: metin,
         ilce: metin,

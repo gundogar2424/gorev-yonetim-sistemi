@@ -164,6 +164,8 @@ export interface IgProfil {
   mail: string
   web: string
   site?: string // web sitesinden alinan iletisim satirlari (baglam)
+  videoAciklama?: string // paylasilan videonun aciklamasi (tur sinyali)
+  platform?: 'instagram' | 'diger'
 }
 export async function instagramProfilBilgi(kullanici: string): Promise<IgProfil | undefined> {
   const { Capacitor, CapacitorHttp } = await import('@capacitor/core')
@@ -243,13 +245,16 @@ export async function siteIletisim(adres: string): Promise<SiteBilgi | undefined
   if (!ana) return undefined
   sayfalar.push(ana)
   // Iletisim sayfasi: ana sayfadaki "iletisim / contact" linki
-  const il = [...ana.matchAll(/href=["']([^"'#]+)["'][^>]*>([^<]{0,40})/gi)].find((m) => /ileti[sş]im|contact|bize ula[sş]/i.test(m[1] + ' ' + m[2]))?.[1]
-  if (il) {
+  // Iletisim ve Hakkimizda sayfalari: ana sayfadaki linklerden
+  const linkler = [...ana.matchAll(/href=["']([^"'#]+)["'][^>]*>([^<]{0,40})/gi)]
+  for (const desen of [/ileti[sş]im|contact|bize ula[sş]/i, /hakk[ıi]m[ıi]zda|about|kurumsal/i]) {
+    const il = linkler.find((m) => desen.test(m[1] + ' ' + m[2]))?.[1]
+    if (!il) continue
     try {
       const h = await getir(new URL(il, kok).href)
       if (h) sayfalar.push(h)
     } catch {
-      /* iletisim sayfasi yoksa ana sayfa yeter */
+      /* sayfa yoksa ana sayfa yeter */
     }
   }
   const html = sayfalar.join('\n')
@@ -263,6 +268,53 @@ export async function siteIletisim(adres: string): Promise<SiteBilgi | undefined
   const adresSatirlari = [...new Set([...ld, ...duz.filter((x) => x.length < 200 && /(mah\.|mahallesi|cad\.|caddesi|sok\.|sokak|bulvar|no\s*:|osb|sanayi sitesi|\d{5}\s*\/?\s*[A-ZÇĞİÖŞÜ][a-zçğıöşü]+)/i.test(x))])].slice(0, 4)
   const metin = [...duz.filter((x) => /adres|telefon|tel|e-?posta|mail|ileti[sş]im|whatsapp/i.test(x)).slice(0, 12), ...adresSatirlari].join(' | ').slice(0, 1500)
   return { telefonlar: telefonlar.length ? telefonlar : [...new Set(wa)].slice(0, 2), mailler, adresSatirlari, metin }
+}
+
+// TikTok / YouTube: videoyu paylasan hesabin sayfasi (oEmbed'deki hesap linkinden).
+// TikTok: biyografi ve biyografideki link. YouTube: kanalin Hakkinda bolumundeki aciklama ve linkler.
+// Yalnizca telefonda; okunamazsa bos (uydurulmaz). Bilgi IgProfil bicimine cevrilir.
+export async function digerHesapProfili(videoLinki: string): Promise<IgProfil | undefined> {
+  const { Capacitor, CapacitorHttp } = await import('@capacitor/core')
+  if (!Capacitor.isNativePlatform()) return undefined
+  const UA = { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36', 'Accept-Language': 'tr-TR,tr;q=0.9' }
+  const tiktok = /tiktok\.com/i.test(videoLinki)
+  const youtube = /youtube\.com|youtu\.be/i.test(videoLinki)
+  if (!tiktok && !youtube) return undefined
+  const yazi = async (u: string) => {
+    try {
+      const r = await CapacitorHttp.get({ url: u, headers: UA, connectTimeout: 8000, readTimeout: 8000 })
+      return typeof r.data === 'string' ? r.data : JSON.stringify(r.data ?? '')
+    } catch {
+      return ''
+    }
+  }
+  try {
+    const oe = tiktok ? `https://www.tiktok.com/oembed?url=${encodeURIComponent(videoLinki)}` : `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(videoLinki)}`
+    const j = JSON.parse((await yazi(oe)) || '{}') as { author_url?: string; author_name?: string }
+    const hesap = String(j.author_url ?? '').trim()
+    if (!hesap) return undefined
+    const kullanici = hesap.replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop()!.replace(/^@/, '')
+    const coz = (x: string) => { try { return JSON.parse(`"${x}"`) as string } catch { return x } }
+    let bio = ''
+    let web = ''
+    if (tiktok) {
+      const h = await yazi(hesap)
+      bio = coz(h.match(/"signature":"((?:[^"\\]|\\.)*)"/)?.[1] ?? '')
+      web = coz(h.match(/"bioLink":\{"link":"((?:[^"\\]|\\.)*)"/)?.[1] ?? '')
+    } else {
+      const h = await yazi(`${hesap.replace(/\/+$/, '')}/about`)
+      bio = coz(h.match(/"description":\{"simpleText":"((?:[^"\\]|\\.)*)"/)?.[1] ?? h.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '')
+      const linkler = [...h.matchAll(/"link":\{"content":"([^"]+)"/g)].map((m) => coz(m[1])).filter((x) => !/youtube\.com|youtu\.be/i.test(x))
+      web = linkler.find((x) => !/instagram|tiktok|facebook|twitter|x\.com/i.test(x)) ?? ''
+    }
+    if (web && !/^https?:\/\//i.test(web)) web = `https://${web}`
+    const tel = bio.match(/(?:\+?90[\s.-]?)?\(?0?[2-5]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}/)?.[0]?.trim() ?? ''
+    const mail = bio.match(/[\w.+-]+@[\w-]+\.[\w.]+/)?.[0] ?? ''
+    const adres = bio.match(/adres\s*[:：-]\s*([^\n]{3,120})/i)?.[1]?.trim() ?? ''
+    return { kullanici, ad: String(j.author_name ?? '').trim(), bio, kategori: '', adres, sehir: adres.split('/').pop()?.trim() ?? '', telefon: tel, mail, web, platform: 'diger' }
+  } catch {
+    return undefined
+  }
 }
 
 // YouTube kanal fotografi: kanal aramasindaki ilk kanalin resmi (yalnizca telefonda; tarayici CORS'a takilir)
