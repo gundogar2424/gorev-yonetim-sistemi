@@ -1,0 +1,230 @@
+package com.aktuelbrosur.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.AddShoppingCart
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aktuelbrosur.app.data.DateLabels
+import com.aktuelbrosur.app.data.ListItem
+import com.aktuelbrosur.app.data.Market
+import java.time.LocalDate
+import java.util.Locale
+
+/** Ürün kartlarındaki "＋ Listeme ekle / ✓ Listemde" tuşu. */
+@Composable
+fun ListButton(inList: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (inList) Color(0xFF16A34A) else Color(0xFFFEE2E2))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            if (inList) Icons.Filled.CheckCircle else Icons.Outlined.AddShoppingCart, null,
+            tint = if (inList) Color.White else Color(0xFFB91C1C), modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            if (inList) "Listemde" else "Listeme ekle",
+            color = if (inList) Color.White else Color(0xFFB91C1C), fontSize = 12.sp, fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+private fun money(v: Double) = String.format(Locale("tr", "TR"), "%,.2f ₺", v)
+
+/** Listem: seçilen ürünler gün ve markete göre. */
+@Composable
+fun ListScreen(state: UiState, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) {
+    val ctx = LocalContext.current
+    val today = DateLabels.today()
+    // Gün+market grupları: önce yaklaşanlar, sonra tarihsizler, en sonda geçmişler
+    val groups = state.list.groupBy { it.deal.market to it.deal.start }
+        .toList()
+        .sortedWith(
+            compareBy<Pair<Pair<Market, LocalDate?>, List<ListItem>>>(
+                { p -> p.first.second?.let { if (it.isBefore(today)) 2 else 0 } ?: 1 },
+                { p -> p.first.second?.toEpochDay() ?: 0L }
+            )
+        )
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            ScreenHeader(
+                "Listem",
+                if (state.list.isEmpty()) "Kataloglardan alacağın ürünleri seç"
+                else "${state.list.count { !it.bought }} ürün alınacak · ${state.list.count { it.bought }} alındı"
+            )
+        }
+
+        item { RemindSettings(state, vm) }
+
+        if (state.list.isEmpty()) {
+            item {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Listen boş.", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(
+                        "\"Bu Hafta\" sekmesinde ya da bir aktüel gününün içinde ürünlerin altındaki " +
+                            "\"Listeme ekle\" tuşuna bas. A101 için: Broşürler → A101 resmi site → " +
+                            "aktüel sayfasında \"Ürünleri listele\".",
+                        color = Color(0xFF6B7280)
+                    )
+                    Text(
+                        "O gün gelince sana tek bildirimle \"Bugün BİM'de alacakların…\" diye hatırlatırım.",
+                        color = Color(0xFF6B7280)
+                    )
+                }
+            }
+        }
+
+        groups.forEach { (k, items) ->
+            val (market, day) = k
+            item(key = "${market.name}|$day") { DayCard(market, day, items, today, vm, nav, onShare = { shareText(ctx, listShareText(market, day, items)) }) }
+        }
+
+        if (state.list.any { it.bought }) {
+            item {
+                TextButton(onClick = vm::clearBought, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("Alınanları listeden temizle")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemindSettings(state: UiState, vm: AppViewModel) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+            Text("🔔 Listem için otomatik hatırlatma", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Bir gün önce akşam 20:00", Modifier.weight(1f))
+                Switch(checked = state.remindEvening, onCheckedChange = { vm.setRemindPrefs(it, state.remindMorning) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("O gün sabah 08:30", Modifier.weight(1f))
+                Switch(checked = state.remindMorning, onCheckedChange = { vm.setRemindPrefs(state.remindEvening, it) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCard(
+    market: Market,
+    day: LocalDate?,
+    items: List<ListItem>,
+    today: LocalDate,
+    vm: AppViewModel,
+    nav: com.aktuelbrosur.app.Nav,
+    onShare: () -> Unit
+) {
+    val left = items.filter { !it.bought }
+    val total = left.mapNotNull { it.deal.priceValue }.sum()
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    RowSpaced {
+                        MarketBadge(market)
+                        if (day != null) {
+                            val passed = day.isBefore(today)
+                            Pill(
+                                DateLabels.relative(day, today),
+                                if (passed) Color(0xFFF3F4F6) else Color(0xFFFEE2E2),
+                                if (passed) Color(0xFF4B5563) else Color(0xFFB91C1C)
+                            )
+                        }
+                    }
+                    Text(
+                        day?.let { DateLabels.pretty(it) } ?: (items.first().deal.dateLabel.ifBlank { "Tarihsiz" }),
+                        fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Text(
+                        "${left.size} ürün alınacak" + if (total > 0) " · toplam ${money(total)}" else "",
+                        fontSize = 13.sp, color = Color(0xFF6B7280)
+                    )
+                    if (day == null) {
+                        Text("Bu ürünlerin tarihi okunamadı, hatırlatma kurulamaz.", fontSize = 12.sp, color = Color(0xFFB45309))
+                    }
+                }
+                IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, "Listeyi paylaş", tint = Color(0xFF6B7280)) }
+            }
+            items.sortedBy { it.bought }.forEach { item ->
+                val d = item.deal
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 6.dp).clickable { if (d.link.isNotEmpty()) nav.web(d.title, d.link) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = item.bought, onCheckedChange = { vm.setBought(item.key, it) })
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(Color.White)) {
+                        DealImage(d.image, Modifier.fillMaxSize())
+                    }
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(
+                            listOf(d.brand, d.title).filter { it.isNotBlank() }.joinToString(" "),
+                            fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            textDecoration = if (item.bought) TextDecoration.LineThrough else null,
+                            color = if (item.bought) Color(0xFF9CA3AF) else Color.Unspecified
+                        )
+                        if (d.size.isNotBlank()) Text(d.size, fontSize = 12.sp, color = Color(0xFF6B7280))
+                    }
+                    if (d.price.isNotBlank()) Text(d.price, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 14.sp)
+                    IconButton(onClick = { vm.removeFromList(item.key) }) {
+                        Icon(Icons.Outlined.Close, "Listeden çıkar", tint = Color(0xFF9CA3AF), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun listShareText(market: Market, day: LocalDate?, items: List<ListItem>): String {
+    val head = "${market.label} alışveriş listem" + (day?.let { " · ${DateLabels.pretty(it)}" } ?: "")
+    val lines = items.filter { !it.bought }.joinToString("\n") { i ->
+        val d = i.deal
+        "• " + listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" ") +
+            (if (d.price.isNotBlank()) " — ${d.price}" else "")
+    }
+    val total = items.filter { !it.bought }.mapNotNull { it.deal.priceValue }.sum()
+    return "$head\n\n$lines" + (if (total > 0) "\n\nToplam: ${money(total)}" else "")
+}

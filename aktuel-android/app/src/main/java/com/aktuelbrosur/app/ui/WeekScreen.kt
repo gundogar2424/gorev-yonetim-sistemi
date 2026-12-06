@@ -197,7 +197,14 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
             val list = g.products.ifEmpty { g.posters }
             items(list.take(12)) { d ->
                 val ctxNav = nav
-                DealCard(d, Modifier.width(if (g.market == Market.SOK) 220.dp else 150.dp)) {
+                DealCard(
+                    d, Modifier.width(if (g.market == Market.SOK) 220.dp else 150.dp),
+                    footer = {
+                        if (!d.posterOnly) {
+                            ListButton(state.inList(d), Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) { vm.toggleInList(d) }
+                        }
+                    }
+                ) {
                     if (d.link.isNotEmpty()) ctxNav.web(d.title, d.link) else ctxNav.group(g.key)
                 }
             }
@@ -315,8 +322,8 @@ fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, onBack:
                 DealCard(
                     d,
                     footer = {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.End) {
-                            if (canRemind) BellButton(RemindTarget.Product(d), state) { remindTarget = RemindTarget.Product(d) }
+                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 2.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ListButton(state.inList(d), Modifier.weight(1f)) { vm.toggleInList(d) }
                             IconButton(onClick = { shareText(ctx, dealShareText(d)) }) {
                                 Icon(Icons.Outlined.Share, "Paylaş", tint = Color(0xFF6B7280))
                             }

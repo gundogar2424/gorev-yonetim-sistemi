@@ -30,8 +30,8 @@ enum class Market(
     A101(
         "A101", 0xFF00A0DF, 0xFFFFFFFF, "A101",
         listOf(
-            "A101 broşürleri (Akakçe)" to "https://www.akakce.com/brosurler/a101",
-            "A101 resmi site" to "https://www.a101.com.tr/"
+            "A101 resmi site (Aldın Aldın aktüel)" to "https://www.a101.com.tr/",
+            "A101 broşürleri (Akakçe)" to "https://www.akakce.com/brosurler/a101"
         ),
         autoRead = false,
         schedule = "Perşembe \"Aldın Aldın\" aktüel, hafta sonu indirimleri"
@@ -57,7 +57,8 @@ enum class Market(
         "CarrefourSA", 0xFF1E4FA0, 0xFFFFFFFF, "CarrefourSA",
         listOf(
             "CarrefourSA broşürleri (Akakçe)" to "https://www.akakce.com/brosurler/carrefoursa",
-            "CarrefourSA broşürleri (Cimri)" to "https://www.cimri.com/brosur/carrefoursa"
+            "CarrefourSA broşürleri (Cimri)" to "https://www.cimri.com/brosur/carrefoursa",
+            "CarrefourSA resmi site" to "https://www.carrefoursa.com/"
         ),
         autoRead = false,
         schedule = "Haftalık broşür"
@@ -85,6 +86,9 @@ data class Deal(
     /** İndirim oranı (varsa), ör. "%7" */
     val discount: String = ""
 ) {
+    /** Ürünün kalıcı kimliği (listede tutmak için) */
+    val key: String get() = "${market.name}|$dateLabel|$brand|$title|$size"
+
     /** Fiyatın sayı karşılığı (sıralama için); yoksa null */
     val priceValue: Double?
         get() = price.replace("₺", "").replace(".", "").replace(",", ".").trim().toDoubleOrNull()

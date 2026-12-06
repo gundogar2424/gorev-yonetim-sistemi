@@ -1,6 +1,15 @@
 package com.aktuelbrosur.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Search
@@ -33,10 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aktuelbrosur.app.ui.AppViewModel
 import com.aktuelbrosur.app.ui.BrochuresScreen
 import com.aktuelbrosur.app.ui.GroupScreen
+import com.aktuelbrosur.app.ui.ListScreen
 import com.aktuelbrosur.app.ui.NearbyScreen
 import com.aktuelbrosur.app.ui.SearchScreen
 import com.aktuelbrosur.app.ui.WebScreen
@@ -81,6 +93,7 @@ private data class Tab(val title: String, val icon: ImageVector)
 
 private val tabs = listOf(
     Tab("Bu Hafta", Icons.Outlined.CalendarMonth),
+    Tab("Listem", Icons.Outlined.Checklist),
     Tab("Ara", Icons.Outlined.Search),
     Tab("Yakınımda", Icons.Outlined.NearMe),
     Tab("Broşürler", Icons.Outlined.MenuBook)
@@ -93,6 +106,19 @@ private fun App(vm: AppViewModel = viewModel()) {
     val stack = remember { mutableStateListOf<Route>() }
     val nav = remember { Nav { stack.add(it) } }
 
+    // Listeye ilk ürün eklenince bildirim izni iste (hatırlatmalar için, Android 13+)
+    val ctx = LocalContext.current
+    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var askedNotif by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.list.isNotEmpty()) {
+        if (state.list.isNotEmpty() && !askedNotif && Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askedNotif = true
+            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
     when (val top = stack.lastOrNull()) {
@@ -101,7 +127,7 @@ private fun App(vm: AppViewModel = viewModel()) {
             return
         }
         is Route.Web -> {
-            WebScreen(top.title, top.url, onBack = { stack.removeAt(stack.lastIndex) })
+            WebScreen(top.title, top.url, vm, nav, onBack = { stack.removeAt(stack.lastIndex) })
             return
         }
         null -> Unit
@@ -117,7 +143,7 @@ private fun App(vm: AppViewModel = viewModel()) {
                         selected = tab == i,
                         onClick = { tab = i },
                         icon = { Icon(t.icon, null) },
-                        label = { Text(t.title) },
+                        label = { Text(t.title, maxLines = 1, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFFEE2E2))
                     )
                 }
@@ -127,8 +153,9 @@ private fun App(vm: AppViewModel = viewModel()) {
         Box(Modifier.padding(pad)) {
             when (tab) {
                 0 -> WeekScreen(state, vm, nav)
-                1 -> SearchScreen(state, nav)
-                2 -> NearbyScreen(state, vm)
+                1 -> ListScreen(state, vm, nav)
+                2 -> SearchScreen(state, vm, nav)
+                3 -> NearbyScreen(state, vm)
                 else -> BrochuresScreen(nav)
             }
         }

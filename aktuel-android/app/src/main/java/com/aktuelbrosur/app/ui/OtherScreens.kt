@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
@@ -40,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,7 +76,14 @@ import com.aktuelbrosur.app.data.Deal
 import com.aktuelbrosur.app.data.Market
 import com.aktuelbrosur.app.data.Store
 import com.aktuelbrosur.app.data.StoreFinder
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
 import java.time.LocalDate
+import kotlin.coroutines.resume
 import java.util.Locale
 
 private val TR = Locale("tr", "TR")
@@ -79,7 +91,7 @@ private val TR = Locale("tr", "TR")
 // ---------------------------------------------------------------- Arama
 
 @Composable
-fun SearchScreen(state: UiState, nav: Nav) {
+fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     var query by rememberSaveable { mutableStateOf("") }
     val words = query.lowercase(TR).split(" ").filter { it.isNotBlank() }
     val results = if (words.isEmpty()) emptyList() else state.deals.filter { d ->
@@ -110,13 +122,13 @@ fun SearchScreen(state: UiState, nav: Nav) {
             )
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(results) { d -> SearchRow(d) { if (d.link.isNotEmpty()) nav.web(d.title, d.link) } }
+            items(results) { d -> SearchRow(d, state.inList(d), onToggle = { vm.toggleInList(d) }) { if (d.link.isNotEmpty()) nav.web(d.title, d.link) } }
         }
     }
 }
 
 @Composable
-private fun SearchRow(d: Deal, onClick: () -> Unit) {
+private fun SearchRow(d: Deal, inList: Boolean, onToggle: () -> Unit, onClick: () -> Unit) {
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = Color.White)
@@ -138,8 +150,11 @@ private fun SearchRow(d: Deal, onClick: () -> Unit) {
                 )
                 if (d.size.isNotBlank()) Text(d.size, fontSize = 12.sp, color = Color(0xFF6B7280))
             }
-            if (d.price.isNotBlank()) {
-                Text(d.price, fontWeight = FontWeight.ExtraBold, color = Color(0xFFDC2626), fontSize = 16.sp)
+            Column(horizontalAlignment = Alignment.End) {
+                if (d.price.isNotBlank()) {
+                    Text(d.price, fontWeight = FontWeight.ExtraBold, color = Color(0xFFDC2626), fontSize = 16.sp)
+                }
+                ListButton(inList, Modifier.padding(top = 6.dp), onClick = onToggle)
             }
         }
     }
@@ -281,13 +296,80 @@ private fun LinkRow(title: String, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------- Uygulama içi sayfa görüntüleyici
 
+/** Bu adres, ürünlerini sayfadan okuyabildiğimiz bir marketin mi? */
+fun marketForUrl(u: String?): Market? {
+    val host = runCatching { android.net.Uri.parse(u ?: "").host }.getOrNull()?.lowercase() ?: return null
+    return when {
+        host.endsWith("a101.com.tr") -> Market.A101
+        host.endsWith("migros.com.tr") -> Market.MIGROS
+        host.endsWith("carrefoursa.com") -> Market.CARREFOUR
+        else -> null
+    }
+}
+
+private suspend fun WebView.js(code: String): String? = suspendCancellableCoroutine { c ->
+    evaluateJavascript(code) { if (c.isActive) c.resume(it) }
+}
+
+/**
+ * Açık sayfada görünen ürünleri okur: önce sayfayı aşağı kaydırıp tüm ürünlerin
+ * yüklenmesini bekler, sonra assets/extract.js ile ürün kartlarını toplar.
+ */
+private suspend fun readProducts(w: WebView, ctx: android.content.Context, market: Market): Pair<String, List<Deal>> {
+    for (i in 0 until 40) {
+        val left = w.js(
+            "(function(){window.scrollBy(0, window.innerHeight*0.9);" +
+                "return document.documentElement.scrollHeight - window.scrollY - window.innerHeight;})()"
+        )?.toDoubleOrNull() ?: 0.0
+        delay(350)
+        if (left <= 5.0 && i > 2) break
+    }
+    delay(800)
+    w.js("window.scrollTo(0,0)")
+    val script = ctx.assets.open("extract.js").bufferedReader().use { it.readText() }
+    val raw = w.js(script) ?: return "" to emptyList()
+    val json = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull() ?: return "" to emptyList()
+    val root = JSONObject(json)
+    val pageLabel = root.optString("label").trim()
+    val (start, end) = if (pageLabel.isNotEmpty()) DateLabels.parse(pageLabel) else (null to null)
+    val label = if (pageLabel.isNotEmpty() && start != null) pageLabel else "Okundu: ${DateLabels.pretty(DateLabels.today())}"
+    val arr = root.optJSONArray("items") ?: JSONArray()
+    val deals = (0 until arr.length()).map { i ->
+        val o = arr.getJSONObject(i)
+        Deal(
+            market = market,
+            title = o.optString("title").toTitleCase(),
+            price = o.optString("price"),
+            oldPrice = o.optString("oldPrice"),
+            discount = o.optString("discount"),
+            image = o.optString("image"),
+            link = o.optString("link"),
+            dateLabel = label,
+            start = start,
+            end = end
+        )
+    }
+    return label to deals
+}
+
+/** "AYÇİÇEK YAĞI" -> "Ayçiçek Yağı" (yalnızca tamamı büyük harfse) */
+private fun String.toTitleCase(): String {
+    val letters = filter { it.isLetter() }
+    if (letters.isEmpty() || letters.any { it.isLowerCase() }) return this
+    return lowercase(TR).split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(TR) } }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun WebScreen(title: String, url: String, onBack: () -> Unit) {
+fun WebScreen(title: String, url: String, vm: AppViewModel, nav: Nav, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var canGoBack by remember { mutableStateOf(false) }
+    var currentUrl by remember { mutableStateOf(url) }
+    var reading by remember { mutableStateOf(false) }
+    val market = marketForUrl(currentUrl)
 
     BackHandler {
         val w = webView
@@ -314,39 +396,89 @@ fun WebScreen(title: String, url: String, onBack: () -> Unit) {
             }
             IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, "Kapat", tint = Color.White) }
         }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { c ->
-                WebView(c).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.loadWithOverviewMode = true
-                    settings.useWideViewPort = true
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                            val scheme = request.url.scheme ?: return false
-                            if (scheme == "http" || scheme == "https") return false
-                            // intent:, tel:, market: gibi bağlantıları telefona bırak
-                            openInBrowser(c, request.url.toString())
-                            return true
-                        }
+        if (loading || reading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (market != null) {
+            Text(
+                "İpucu: ${market.label}'in aktüel/indirim sayfasını aç, ürünler göründüğünde aşağıdaki " +
+                    "\"Ürünleri listele\" tuşuna bas. Ürünleri seçip Listem'e ekleyebilirsin.",
+                fontSize = 12.sp, color = Color(0xFF92400E),
+                modifier = Modifier.fillMaxWidth().background(Color(0xFFFEF3C7)).padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { c ->
+                    WebView(c).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                val scheme = request.url.scheme ?: return false
+                                if (scheme == "http" || scheme == "https") return false
+                                // intent:, tel:, market: gibi bağlantıları telefona bırak
+                                openInBrowser(c, request.url.toString())
+                                return true
+                            }
 
-                        override fun onPageStarted(view: WebView, u: String?, favicon: Bitmap?) {
-                            loading = true
-                        }
+                            override fun onPageStarted(view: WebView, u: String?, favicon: Bitmap?) {
+                                loading = true
+                                if (u != null) currentUrl = u
+                            }
 
-                        override fun onPageFinished(view: WebView, u: String?) {
-                            loading = false
-                            canGoBack = view.canGoBack()
+                            override fun onPageFinished(view: WebView, u: String?) {
+                                loading = false
+                                canGoBack = view.canGoBack()
+                                if (u != null) currentUrl = u
+                            }
+
+                            override fun doUpdateVisitedHistory(view: WebView, u: String?, isReload: Boolean) {
+                                // Tek sayfalık sitelerde adres değişimi buradan gelir
+                                if (u != null) currentUrl = u
+                                canGoBack = view.canGoBack()
+                            }
                         }
+                        loadUrl(url)
+                        webView = this
                     }
-                    loadUrl(url)
-                    webView = this
                 }
+            )
+            if (market != null) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        val w = webView
+                        if (w != null && !reading) {
+                            reading = true
+                            scope.launch {
+                                val (label, deals) = runCatching { readProducts(w, ctx, market) }.getOrDefault("" to emptyList())
+                                reading = false
+                                if (deals.isEmpty()) {
+                                    Toast.makeText(
+                                        ctx,
+                                        "Bu sayfada fiyatlı ürün bulunamadı. Ürünlerin fiyatlarıyla göründüğü aktüel sayfasını açıp tekrar dene.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } else {
+                                    Toast.makeText(ctx, "${deals.size} ürün listelendi", Toast.LENGTH_SHORT).show()
+                                    nav.group(vm.addPageDeals(market, label, deals))
+                                }
+                            }
+                        }
+                    },
+                    containerColor = Color(0xFFDC2626),
+                    contentColor = Color.White,
+                    icon = {
+                        if (reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        else Icon(Icons.AutoMirrored.Outlined.ListAlt, null)
+                    },
+                    text = { Text(if (reading) "Ürünler okunuyor…" else "Ürünleri listele", fontWeight = FontWeight.Bold) },
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
+                )
             }
-        )
+        }
     }
 }

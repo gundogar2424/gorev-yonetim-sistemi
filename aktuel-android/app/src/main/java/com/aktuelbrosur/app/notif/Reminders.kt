@@ -61,6 +61,13 @@ object Reminders {
         save(context, list.filter { it.id != id })
     }
 
+    /** Kimliği bu önekle başlayan tüm hatırlatmaları kaldır (ör. listenin otomatik hatırlatmaları). */
+    fun removeByPrefix(context: Context, prefix: String) {
+        val list = list(context)
+        list.filter { it.id.startsWith(prefix) }.forEach { cancel(context, it) }
+        save(context, list.filterNot { it.id.startsWith(prefix) })
+    }
+
     /** Zamanı geçenleri temizle, kalanları yeniden kur (açılışta ve telefon yeniden başlayınca). */
     fun rescheduleAll(context: Context) {
         val now = System.currentTimeMillis()
