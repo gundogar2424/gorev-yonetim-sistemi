@@ -75,7 +75,13 @@ private fun ImagePlaceholder() {
 
 /** Ürün kartı: resim, marka, ad, gramaj, fiyat. */
 @Composable
-fun DealCard(deal: Deal, modifier: Modifier = Modifier, showMarket: Boolean = false, onClick: () -> Unit = {}) {
+fun DealCard(
+    deal: Deal,
+    modifier: Modifier = Modifier,
+    showMarket: Boolean = false,
+    footer: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit = {}
+) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
@@ -118,6 +124,7 @@ fun DealCard(deal: Deal, modifier: Modifier = Modifier, showMarket: Boolean = fa
                     )
                 }
             }
+            if (footer != null) footer()
         }
     }
 }

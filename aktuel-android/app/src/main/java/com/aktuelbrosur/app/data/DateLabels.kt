@@ -16,7 +16,7 @@ object DateLabels {
     )
     private val tr = Locale("tr", "TR")
 
-    fun parse(label: String, today: LocalDate = LocalDate.now()): Pair<LocalDate?, LocalDate?> {
+    fun parse(label: String, today: LocalDate = DateLabels.today()): Pair<LocalDate?, LocalDate?> {
         // Sırayla sayıları ve ay adlarını topla
         val tokens = Regex("\\d{1,2}|[A-Za-zÇĞİÖŞÜçğıöşü]+").findAll(label).map { it.value }.toList()
         val numbers = mutableListOf<Pair<Int, Int?>>() // gün, ay (sonradan doldurulur)
@@ -58,15 +58,23 @@ object DateLabels {
 
     fun dayName(d: LocalDate): String = dayNames[d.dayOfWeek.value - 1]
 
-    /** "Bugün", "Yarın", "3 gün sonra", "Dün başladı", "5 gün önce başladı" */
-    fun relative(start: LocalDate, today: LocalDate = LocalDate.now()): String {
+    /**
+     * Uygulamanın "bugün"ü. Gece 05:00'e kadar önceki gün sayılır: Pazar gecesi
+     * saat 00:30'da bakan biri için Salı aktüeli hâlâ "2 gün sonra"dır (market
+     * sabah açılır), "yarın" değil.
+     */
+    fun today(): LocalDate = java.time.LocalDateTime.now().minusHours(5).toLocalDate()
+
+    /** "Yarın · Salı", "3 gün sonra · Perşembe", "Dün başladı · Pazar" */
+    fun relative(start: LocalDate, today: LocalDate = DateLabels.today()): String {
         val diff = ChronoUnit.DAYS.between(today, start)
-        return when {
+        val rel = when {
             diff == 0L -> "Bugün başlıyor"
             diff == 1L -> "Yarın"
             diff > 1 -> "$diff gün sonra"
             diff == -1L -> "Dün başladı"
             else -> "${-diff} gün önce başladı"
         }
+        return "$rel · ${dayName(start)}"
     }
 }

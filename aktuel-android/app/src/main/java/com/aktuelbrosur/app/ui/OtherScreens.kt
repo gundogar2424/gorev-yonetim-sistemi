@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -85,7 +86,7 @@ fun SearchScreen(state: UiState, nav: Nav) {
         if (d.posterOnly) return@filter false
         val text = "${d.brand} ${d.title} ${d.size} ${d.market.label}".lowercase(TR)
         words.all { text.contains(it) }
-    }.sortedWith(compareBy<Deal>({ it.start?.isBefore(LocalDate.now()) ?: false }, { it.priceValue ?: Double.MAX_VALUE }))
+    }.sortedWith(compareBy<Deal>({ it.start?.isBefore(DateLabels.today()) ?: false }, { it.priceValue ?: Double.MAX_VALUE }))
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Ürün ara", "Bu haftaki aktüellerde ara: yağ, deterjan, süpürge…")
@@ -305,6 +306,9 @@ fun WebScreen(title: String, url: String, onBack: () -> Unit) {
                 title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(onClick = { shareText(ctx, "$title\n${webView?.url ?: url}") }) {
+                Icon(Icons.Outlined.Share, "Paylaş", tint = Color.White)
+            }
             IconButton(onClick = { openInBrowser(ctx, webView?.url ?: url) }) {
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Tarayıcıda aç", tint = Color.White)
             }

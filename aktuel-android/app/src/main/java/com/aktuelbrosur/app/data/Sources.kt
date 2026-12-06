@@ -34,7 +34,7 @@ object Http {
 object BimSource {
     private const val BASE = "https://www.bim.com.tr/Categories/100/aktuel-urunler.aspx"
 
-    suspend fun fetch(today: LocalDate = LocalDate.now()): List<Deal> = withContext(Dispatchers.IO) {
+    suspend fun fetch(today: LocalDate = DateLabels.today()): List<Deal> = withContext(Dispatchers.IO) {
         val first = Http.get(BASE)
         // Sekmeleri topla: anahtar -> başlık
         val tabs = linkedMapOf<String, String>()

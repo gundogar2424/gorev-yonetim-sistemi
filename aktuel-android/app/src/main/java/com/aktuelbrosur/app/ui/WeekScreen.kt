@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,6 +78,8 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     ) {
         item { Header(state, onRefresh = vm::refresh) }
 
+        item { RemindersCard(state, vm) }
+
         if (state.errors.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -103,7 +106,7 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
             }
         }
 
-        items(groups, key = { it.key }) { g -> GroupBlock(g, state, nav) }
+        items(groups, key = { it.key }) { g -> GroupBlock(g, state, vm, nav) }
 
         item { OtherMarkets(nav) }
     }
@@ -121,7 +124,7 @@ private fun Header(state: UiState, onRefresh: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Aktüel Broşür", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Bugün: ${DateLabels.pretty(LocalDate.now())}", color = Color(0xFFFECACA), fontSize = 13.sp)
+                Text("Bugün: ${DateLabels.pretty(DateLabels.today())}", color = Color(0xFFFECACA), fontSize = 13.sp)
             }
             Button(
                 onClick = onRefresh,
@@ -158,8 +161,11 @@ fun ErrorRow(text: String) {
 
 /** Bir aktüel gününün başlığı + yatay ürün şeridi. */
 @Composable
-private fun GroupBlock(g: DealGroup, state: UiState, nav: Nav) {
-    val today = LocalDate.now()
+private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav) {
+    val today = DateLabels.today()
+    var remind by remember { mutableStateOf(false) }
+    val canRemind = g.start != null && !g.start.isBefore(today)
+    if (remind && canRemind) ReminderDialog(RemindTarget.Day(g), state, vm) { remind = false }
     Column {
         Row(Modifier.fillMaxWidth().clickable { nav.group(g.key) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -177,6 +183,7 @@ private fun GroupBlock(g: DealGroup, state: UiState, nav: Nav) {
                     fontSize = 13.sp, color = Color(0xFF6B7280)
                 )
             }
+            if (canRemind) BellButton(RemindTarget.Day(g), state) { remind = true }
             Icon(Icons.Outlined.ChevronRight, null, tint = Color(0xFF9CA3AF))
         }
         state.nearest(g.market)?.let { s ->
@@ -251,8 +258,13 @@ private fun OtherMarkets(nav: Nav) {
 
 /** Bir aktüel gününün tüm ürünleri (ızgara). */
 @Composable
-fun GroupScreen(state: UiState, key: String, nav: Nav, onBack: () -> Unit) {
+fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, onBack: () -> Unit) {
     val g = state.groups.firstOrNull { it.key == key }
+    val ctx = LocalContext.current
+    var remindTarget by remember { mutableStateOf<RemindTarget?>(null) }
+    remindTarget?.let { t -> ReminderDialog(t, state, vm) { remindTarget = null } }
+    val today = DateLabels.today()
+    val canRemind = g?.start != null && !g.start.isBefore(today)
     var sortByPrice by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -266,7 +278,13 @@ fun GroupScreen(state: UiState, key: String, nav: Nav, onBack: () -> Unit) {
             }
             if (g != null && g.products.any { it.priceValue != null }) {
                 TextButton(onClick = { sortByPrice = !sortByPrice }) {
-                    Text(if (sortByPrice) "Sıra: ucuzdan" else "Sırala: fiyat", color = Color.White)
+                    Text(if (sortByPrice) "Ucuzdan" else "Fiyat", color = Color.White)
+                }
+            }
+            if (g != null && canRemind) BellButton(RemindTarget.Day(g), state, tint = Color.White) { remindTarget = RemindTarget.Day(g) }
+            if (g != null) {
+                IconButton(onClick = { shareText(ctx, groupShareText(g)) }) {
+                    Icon(Icons.Outlined.Share, "Paylaş", tint = Color.White)
                 }
             }
         }
@@ -284,7 +302,7 @@ fun GroupScreen(state: UiState, key: String, nav: Nav, onBack: () -> Unit) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    StatusPill(g, LocalDate.now())
+                    StatusPill(g, DateLabels.today())
                     state.nearest(g.market)?.let { s -> NearestLine(s.name, s.distance, s.lat, s.lon) }
                 }
             }
@@ -294,7 +312,17 @@ fun GroupScreen(state: UiState, key: String, nav: Nav, onBack: () -> Unit) {
                 }
             }
             items(products) { d ->
-                DealCard(d) { if (d.link.isNotEmpty()) nav.web(d.title, d.link) }
+                DealCard(
+                    d,
+                    footer = {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), horizontalArrangement = Arrangement.End) {
+                            if (canRemind) BellButton(RemindTarget.Product(d), state) { remindTarget = RemindTarget.Product(d) }
+                            IconButton(onClick = { shareText(ctx, dealShareText(d)) }) {
+                                Icon(Icons.Outlined.Share, "Paylaş", tint = Color(0xFF6B7280))
+                            }
+                        }
+                    }
+                ) { if (d.link.isNotEmpty()) nav.web(d.title, d.link) }
             }
         }
     }

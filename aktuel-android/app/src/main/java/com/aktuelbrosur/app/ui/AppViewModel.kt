@@ -5,12 +5,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aktuelbrosur.app.data.BimSource
 import com.aktuelbrosur.app.data.Cache
+import com.aktuelbrosur.app.data.DateLabels
 import com.aktuelbrosur.app.data.Deal
 import com.aktuelbrosur.app.data.DealGroup
 import com.aktuelbrosur.app.data.Market
 import com.aktuelbrosur.app.data.SokSource
 import com.aktuelbrosur.app.data.Store
 import com.aktuelbrosur.app.data.StoreFinder
+import com.aktuelbrosur.app.notif.Reminder
+import com.aktuelbrosur.app.notif.Reminders
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,12 +31,14 @@ data class UiState(
     val locationError: String? = null,
     val myLat: Double? = null,
     val myLon: Double? = null,
-    val stores: List<Store> = emptyList()
+    val stores: List<Store> = emptyList(),
+    /** Kurulu hatırlatmalar */
+    val reminders: List<Reminder> = emptyList()
 ) {
     /** Aktüel grupları: önce gelecek/yakın tarihli olanlar, en sonda tarihsiz kampanyalar. */
     val groups: List<DealGroup>
         get() {
-            val today = LocalDate.now()
+            val today = DateLabels.today()
             return deals.groupBy { it.market to it.dateLabel }.map { (k, list) ->
                 DealGroup(k.first, k.second, list.first().start, list.first().end, list)
             }.sortedWith(
@@ -56,6 +61,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state
 
     init {
+        Reminders.rescheduleAll(app)
+        _state.update { it.copy(reminders = Reminders.list(app)) }
         cache.load()?.let { snap -> _state.update { it.copy(deals = snap.deals, fetchedAt = snap.fetchedAt) } }
         // Önbellek yoksa ya da 3 saatten eskiyse kendiliğinden güncelle
         if (System.currentTimeMillis() - _state.value.fetchedAt > 3 * 3600_000L) refresh()
@@ -95,6 +102,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    fun addReminder(r: Reminder) {
+        Reminders.add(getApplication(), r)
+        _state.update { it.copy(reminders = Reminders.list(getApplication())) }
+    }
+
+    fun removeReminder(id: String) {
+        Reminders.remove(getApplication(), id)
+        _state.update { it.copy(reminders = Reminders.list(getApplication())) }
     }
 
     fun locate() {

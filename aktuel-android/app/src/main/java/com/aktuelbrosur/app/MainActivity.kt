@@ -97,7 +97,7 @@ private fun App(vm: AppViewModel = viewModel()) {
 
     when (val top = stack.lastOrNull()) {
         is Route.Group -> {
-            GroupScreen(state, top.key, nav, onBack = { stack.removeAt(stack.lastIndex) })
+            GroupScreen(state, vm, top.key, nav, onBack = { stack.removeAt(stack.lastIndex) })
             return
         }
         is Route.Web -> {
