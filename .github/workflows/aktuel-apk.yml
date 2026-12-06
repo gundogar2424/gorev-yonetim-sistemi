@@ -1,0 +1,68 @@
+name: Aktüel Broşür APK Derle (native)
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main, 'ccr-*']
+    paths:
+      - 'aktuel-android/**'
+      - '.github/workflows/aktuel-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Gradle kurulumu
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: APK derle (debug, sabit imza)
+        working-directory: aktuel-android
+        env:
+          APP_BUILD: ${{ github.run_number }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: APK'yı yeniden adlandır ve ziple
+        run: |
+          cp aktuel-android/app/build/outputs/apk/debug/app-debug.apk aktuel-brosur.apk
+          zip -j aktuel-brosur-apk.zip aktuel-brosur.apk
+
+      - name: APK'yı artifact olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: aktuel-brosur-apk
+          path: aktuel-brosur.apk
+
+      - name: Sürüm olarak yayınla (indirilebilir bağlantı)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aktuel-latest
+          target_commitish: ${{ github.sha }}
+          name: Aktüel Broşür APK
+          body: |
+            En güncel Aktüel Broşür uygulaması (BİM, A101, ŞOK, Migros, CarrefourSA).
+            İndir, telefonda aç, "bilinmeyen kaynaklara izin ver" deyip kur.
+
+            Chrome APK indirmede %100'de takılıyorsa aktuel-brosur-apk.zip'i indir,
+            Dosyalarım'da çıkart, içindeki .apk'yı kur.
+          files: |
+            aktuel-brosur.apk
+            aktuel-brosur-apk.zip
+          make_latest: false

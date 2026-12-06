@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose kendi temasını yönetir; bu yalnızca açılış penceresi/durum çubuğu için. -->
+    <style name="Theme.AktuelBrosur" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#B91C1C</item>
+        <item name="android:windowBackground">#FFF7ED</item>
+    </style>
+</resources>
