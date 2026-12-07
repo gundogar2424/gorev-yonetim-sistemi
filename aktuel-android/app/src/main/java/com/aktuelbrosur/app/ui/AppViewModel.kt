@@ -3,7 +3,10 @@ package com.aktuelbrosur.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.aktuelbrosur.app.data.BimSource
+import com.aktuelbrosur.app.data.CatalogResult
 import com.aktuelbrosur.app.data.Cache
 import com.aktuelbrosur.app.data.DateLabels
 import com.aktuelbrosur.app.data.Deal
@@ -29,6 +32,12 @@ data class UiState(
     val loading: Boolean = false,
     /** Market -> hata mesajı (o market çekilemediyse) */
     val errors: Map<Market, String> = emptyMap(),
+    /** Grup anahtarı -> sitedeki ürün sayısı (sayım kanıtı) */
+    val counts: Map<String, Int> = emptyMap(),
+    /** Çekim sürerken: "Katalog eksik geldi, tekrar deneniyor: BİM 64 / 91 ürün" */
+    val progress: String? = null,
+    /** İnternet yok: son tam katalog gösteriliyor */
+    val offline: Boolean = false,
     val locating: Boolean = false,
     val locationError: String? = null,
     val myLat: Double? = null,
@@ -61,6 +70,9 @@ data class UiState(
             )
         }
 
+    /** Grubun sitedeki ürün sayısı (bilinmiyorsa kart sayısı). */
+    fun expected(g: DealGroup): Int = counts[g.key] ?: g.products.size
+
     fun nearest(market: Market): Store? = stores.firstOrNull { it.market == market }
 }
 
@@ -83,51 +95,88 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         cache.load()?.let { snap ->
-            // Sayfadan okunmuş eski (10 günden eski) A101/Migros/CarrefourSA ürünlerini at
-            val limit = DateLabels.today().minusDays(10)
-            val fresh = snap.deals.filter { d ->
-                if (d.market.autoRead) return@filter true
-                val day = d.end ?: d.start ?: DateLabels.parse(d.dateLabel.removePrefix("Okundu:")).first
-                day == null || !day.isBefore(limit)
-            }
-            _state.update { it.copy(deals = fresh, fetchedAt = snap.fetchedAt) }
+            _state.update { it.copy(deals = snap.deals, fetchedAt = snap.fetchedAt, counts = snap.counts) }
         }
-        // Önbellek yoksa ya da 3 saatten eskiyse kendiliğinden güncelle
+        // KURAL 0: her açılışta kataloğun TAMAMI yeniden çekilir
+        refresh()
+    }
+
+    /** Uygulamaya geri dönülünce: son tam katalog 3 saatten eskiyse yeniden çek. */
+    fun refreshIfStale() {
         if (System.currentTimeMillis() - _state.value.fetchedAt > 3 * 3600_000L) refresh()
+    }
+
+    private fun online(): Boolean {
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     fun refresh() {
         if (_state.value.loading) return
-        _state.update { it.copy(loading = true, errors = emptyMap()) }
+        if (!online()) {
+            // İnternet yok: son tam kataloğu göster, boş ekran yok
+            _state.update { it.copy(offline = true, progress = null, errors = emptyMap()) }
+            return
+        }
+        _state.update { it.copy(loading = true, errors = emptyMap(), progress = null, offline = false) }
         viewModelScope.launch {
-            val bim = async { runCatching { BimSource.fetch() } }
-            val sok = async { runCatching { SokSource.fetch() } }
-            val results = mapOf(Market.BIM to bim.await(), Market.SOK to sok.await())
+            val retrying = java.util.concurrent.ConcurrentHashMap<Market, String>()
+            val onRetry = { m: Market, got: Int, expected: Int, _: Int ->
+                retrying[m] = "${m.label} $got / ${if (expected > 0) expected else "?"} ürün"
+                _state.update { it.copy(progress = "Katalog eksik geldi, tekrar deneniyor: " + retrying.values.joinToString(", ")) }
+            }
+            val bim = async { BimSource.fetch(onRetry) }
+            val sok = async { SokSource.fetch(onRetry) }
+            val results: List<CatalogResult> = listOf(bim.await(), sok.await())
 
             val old = _state.value.deals
-            // Sayfadan okunan (A101, Migros, CarrefourSA) ürünler güncellemede korunur
-            val merged = old.filter { it.market !in results.keys }.toMutableList()
+            val oldCounts = _state.value.counts
+            val merged = mutableListOf<Deal>()
+            val counts = mutableMapOf<String, Int>()
             val errors = mutableMapOf<Market, String>()
-            for ((market, r) in results) {
-                val fresh = r.getOrNull()
-                if (fresh != null && fresh.isNotEmpty()) {
-                    merged += fresh
+            var allComplete = true
+            var allNetwork = true
+            var partialShown = false
+            for (r in results) {
+                if (!r.networkError) allNetwork = false
+                val oldOfMarket = old.filter { it.market == r.market }
+                if (r.complete) {
+                    merged += r.deals
+                    r.groups.forEach { counts["${r.market.name}|${it.label}"] = it.expected }
+                    continue
+                }
+                allComplete = false
+                val missing = r.groups.filter { !it.complete }.joinToString(", ") {
+                    "${it.label} ${it.got} / ${if (it.expected > 0) it.expected else "?"}"
+                }
+                if (oldOfMarket.isNotEmpty()) {
+                    // Yarım listeyi tam gibi gösterme: son TAM katalog kalır
+                    merged += oldOfMarket
+                    oldCounts.filterKeys { it.startsWith("${r.market.name}|") }.forEach { (k, v) -> counts[k] = v }
+                    errors[r.market] = if (r.networkError) "Bağlanılamadı, son tam katalog gösteriliyor."
+                    else "Katalog eksik geldi (3 kez denendi: $missing). Son tam katalog gösteriliyor."
                 } else {
-                    // Çekilemediyse eski veriyi koru
-                    merged += old.filter { it.market == market }
-                    errors[market] = r.exceptionOrNull()?.let { "Bağlanılamadı (${it.javaClass.simpleName})" }
-                        ?: "Sayfada ürün bulunamadı (site değişmiş olabilir)"
+                    // Hiç tam katalog yok: okunanı göster ama başlıkta "x / y · eksik" yazar
+                    partialShown = true
+                    merged += r.deals
+                    r.groups.forEach { counts["${r.market.name}|${it.label}"] = maxOf(it.expected, it.got) }
+                    errors[r.market] = if (r.networkError) "Bağlanılamadı."
+                    else "Katalog eksik geldi (3 kez denendi: $missing). Güncelle'ye tekrar basın."
                 }
             }
             val now = System.currentTimeMillis()
-            val anyFresh = results.values.any { (it.getOrNull()?.size ?: 0) > 0 }
-            if (anyFresh) runCatching { cache.save(merged, now) }
+            // Önbellekte yalnızca TAM kataloglar durur
+            if (!partialShown) runCatching { cache.save(merged, if (allComplete) now else _state.value.fetchedAt, counts) }
             _state.update {
                 it.copy(
                     deals = merged,
-                    fetchedAt = if (anyFresh) now else it.fetchedAt,
+                    counts = counts,
+                    fetchedAt = if (allComplete) now else it.fetchedAt,
                     loading = false,
-                    errors = errors
+                    progress = null,
+                    errors = if (allNetwork) emptyMap() else errors,
+                    offline = allNetwork
                 )
             }
         }
@@ -199,17 +248,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         _state.update { it.copy(reminders = Reminders.list(app)) }
-    }
-
-    // ------------------------------------------------------------ Sayfadan okunan ürünler
-
-    /** Uygulama içi tarayıcıda açılan sayfadan okunan ürünleri kaydeder; grubun anahtarını döner. */
-    fun addPageDeals(market: Market, label: String, deals: List<Deal>): String {
-        val others = _state.value.deals.filterNot { it.market == market && it.dateLabel == label }
-        val merged = others + deals
-        _state.update { it.copy(deals = merged) }
-        runCatching { cache.save(merged, _state.value.fetchedAt.takeIf { it > 0 } ?: System.currentTimeMillis()) }
-        return "${market.name}|$label"
     }
 
     fun addReminder(r: Reminder) {

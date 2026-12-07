@@ -10,21 +10,23 @@ import java.time.LocalDate
 class Cache(context: Context) {
     private val file = File(context.filesDir, "aktuel-cache.json")
 
-    data class Snapshot(val fetchedAt: Long, val deals: List<Deal>)
+    data class Snapshot(val fetchedAt: Long, val deals: List<Deal>, val counts: Map<String, Int> = emptyMap())
 
     fun load(): Snapshot? = runCatching {
         if (!file.exists()) return null
         val root = JSONObject(file.readText())
         val arr = root.getJSONArray("deals")
         val list = (0 until arr.length()).mapNotNull { i -> dealFromJson(arr.getJSONObject(i)) }
-        Snapshot(root.optLong("at"), list)
+        val c = root.optJSONObject("counts")
+        val counts = c?.keys()?.asSequence()?.associateWith { c.getInt(it) } ?: emptyMap()
+        Snapshot(root.optLong("at"), list, counts)
     }.getOrNull()
 
-    fun save(deals: List<Deal>, at: Long) {
+    fun save(deals: List<Deal>, at: Long, counts: Map<String, Int> = emptyMap()) {
         val arr = JSONArray()
         for (d in deals) arr.put(dealToJson(d))
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(JSONObject().put("at", at).put("deals", arr).toString())
+        tmp.writeText(JSONObject().put("at", at).put("deals", arr).put("counts", JSONObject(counts as Map<*, *>)).toString())
         tmp.renameTo(file)
     }
 }

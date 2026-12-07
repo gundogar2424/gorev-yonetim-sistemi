@@ -80,9 +80,11 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
 
         item { RemindersCard(state, vm) }
 
-        if (state.errors.isNotEmpty()) {
+        if (state.offline || state.progress != null || state.errors.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
+                    if (state.offline) ErrorRow("Eski katalog, internet yokken gösteriliyor")
+                    state.progress?.let { ErrorRow(it) }
                     state.errors.forEach { (m, msg) -> ErrorRow("${m.label}: $msg") }
                 }
             }
@@ -100,7 +102,11 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
         if (groups.isEmpty()) {
             item {
                 Text(
-                    if (state.loading) "Aktüeller yükleniyor…" else "Henüz veri yok. Yukarıdaki \"Güncelle\" tuşuna basın.",
+                    when {
+                        state.loading -> "Kataloğun tamamı yükleniyor…"
+                        state.offline -> "İnternet yok ve telefonda kayıtlı katalog yok. İnternete bağlanınca Güncelle'ye basın."
+                        else -> "Henüz veri yok. Yukarıdaki \"Güncelle\" tuşuna basın."
+                    },
                     color = Color(0xFF6B7280), modifier = Modifier.padding(24.dp)
                 )
             }
@@ -176,11 +182,7 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                     groupTitle(g), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 4.dp)
                 )
-                val count = g.products.size
-                Text(
-                    "$count ürün",
-                    fontSize = 13.sp, color = Color(0xFF6B7280)
-                )
+                CountLine(g, state)
             }
             if (canRemind) BellButton(RemindTarget.Day(g), state) { remind = true }
             Icon(Icons.Outlined.ChevronRight, null, tint = Color(0xFF9CA3AF))
@@ -215,6 +217,18 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                 }
             }
         }
+    }
+}
+
+/** "91 ürün" — kart sayısı sitedeki sayıyla tutmuyorsa "64 / 91 ürün · eksik" (kırmızı). */
+@Composable
+fun CountLine(g: DealGroup, state: UiState, color: Color = Color(0xFF6B7280)) {
+    val got = g.products.size
+    val expected = state.expected(g)
+    if (got == expected) {
+        Text("$got ürün", fontSize = 13.sp, color = color)
+    } else {
+        Text("$got / $expected ürün · eksik", fontSize = 13.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Bold)
     }
 }
 
@@ -257,7 +271,14 @@ fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, onBack:
         ) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Geri", tint = Color.White) }
             Column(Modifier.weight(1f)) {
-                Text(g?.market?.label ?: "", color = Color(0xFFFECACA), fontSize = 12.sp)
+                if (g != null) {
+                    val got = g.products.size
+                    val exp = state.expected(g)
+                    Text(
+                        "${g.market.label} · " + if (got == exp) "$got ürün" else "$got / $exp ürün · eksik",
+                        color = if (got == exp) Color(0xFFFECACA) else Color(0xFFFEF08A), fontSize = 12.sp
+                    )
+                }
                 Text(g?.let { groupTitle(it) } ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             if (g != null && g.products.any { it.priceValue != null }) {

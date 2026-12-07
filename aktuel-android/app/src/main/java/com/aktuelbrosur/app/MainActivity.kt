@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
@@ -43,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aktuelbrosur.app.ui.AppViewModel
 import com.aktuelbrosur.app.ui.GroupScreen
 import com.aktuelbrosur.app.ui.ListScreen
@@ -77,12 +77,20 @@ private val Colors = lightColorScheme(
 )
 
 class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+
+    override fun onResume() {
+        super.onResume()
+        // 3 saatten eski katalog, uygulamaya dönülünce kendiliğinden TAMAMEN yeniden çekilir
+        vm.refreshIfStale()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Kırmızı başlık durum çubuğunun altına uzansın, simgeler beyaz olsun
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = Colors) { App() }
+            MaterialTheme(colorScheme = Colors) { App(vm) }
         }
     }
 }
@@ -97,7 +105,7 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun App(vm: AppViewModel = viewModel()) {
+private fun App(vm: AppViewModel) {
     val state by vm.state.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val stack = remember { mutableStateListOf<Route>() }
