@@ -75,7 +75,9 @@ data class Deal(
     /** İndirimden önceki fiyat (varsa), ör. "179,00 ₺" */
     val oldPrice: String = "",
     /** İndirim oranı (varsa), ör. "%7" */
-    val discount: String = ""
+    val discount: String = "",
+    /** Tek kategori: sitede varsa sitenin kategorisi, yoksa ürün adından */
+    val category: Category = Categorizer.fromName(title, brand, size)
 ) {
     /** Ürünün kalıcı kimliği (listede tutmak için) */
     val key: String get() = "${market.name}|$dateLabel|$brand|$title|$size"

@@ -93,12 +93,16 @@ private val TR = Locale("tr", "TR")
 @Composable
 fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     var query by rememberSaveable { mutableStateOf("") }
+    var cat by rememberSaveable { mutableStateOf<com.aktuelbrosur.app.data.Category?>(null) }
     val words = query.lowercase(TR).split(" ").filter { it.isNotBlank() }
-    val results = if (words.isEmpty()) emptyList() else state.deals.filter { d ->
+    // Önce yazıya göre süz; kategori çiplerinin sayıları bu sonuçlardan çıkar
+    val matched = state.deals.filter { d ->
         if (d.posterOnly) return@filter false
         val text = "${d.brand} ${d.title} ${d.size} ${d.market.label}".lowercase(TR)
         words.all { text.contains(it) }
-    }.sortedWith(compareBy<Deal>({ it.start?.isBefore(DateLabels.today()) ?: false }, { it.priceValue ?: Double.MAX_VALUE }))
+    }
+    val results = if (words.isEmpty() && cat == null) emptyList() else matched.inCategory(cat)
+        .sortedWith(compareBy<Deal>({ it.start?.isBefore(DateLabels.today()) ?: false }, { it.priceValue ?: Double.MAX_VALUE }))
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Ürün ara", "Bu haftaki aktüellerde ara: yağ, deterjan, süpürge…")
@@ -115,7 +119,8 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
             colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
             modifier = Modifier.fillMaxWidth().padding(16.dp)
         )
-        if (words.isNotEmpty()) {
+        CategoryChips(matched, cat, { cat = it }, Modifier.padding(bottom = 6.dp))
+        if (words.isNotEmpty() || cat != null) {
             Text(
                 "${results.size} sonuç", color = Color(0xFF6B7280), fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -138,6 +143,7 @@ private fun SearchRow(d: Deal, inList: Boolean, onToggle: () -> Unit, onClick: (
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 RowSpaced {
                     MarketBadge(d.market)
+                    CategoryTag(d.category)
                     Text(
                         d.start?.let { DateLabels.pretty(it) } ?: d.dateLabel,
                         fontSize = 12.sp, color = Color(0xFF6B7280), maxLines = 1

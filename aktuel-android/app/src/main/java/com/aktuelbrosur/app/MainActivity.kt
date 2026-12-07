@@ -54,14 +54,14 @@ import com.aktuelbrosur.app.ui.WeekScreen
 
 /** Ekranlar arası geçiş (sekmelerin üstüne açılan sayfalar). */
 sealed interface Route {
-    data class Group(val key: String) : Route
+    data class Group(val key: String, val category: com.aktuelbrosur.app.data.Category? = null) : Route
     data class Web(val title: String, val url: String) : Route
 }
 
 /** Alt sekmeden açılan sayfaları açmak için ortak işlevler. */
 class Nav(val open: (Route) -> Unit) {
     fun web(title: String, url: String) = open(Route.Web(title, url))
-    fun group(key: String) = open(Route.Group(key))
+    fun group(key: String, category: com.aktuelbrosur.app.data.Category? = null) = open(Route.Group(key, category))
 }
 
 private val Colors = lightColorScheme(
@@ -128,7 +128,7 @@ private fun App(vm: AppViewModel) {
 
     when (val top = stack.lastOrNull()) {
         is Route.Group -> {
-            GroupScreen(state, vm, top.key, nav, onBack = { stack.removeAt(stack.lastIndex) })
+            GroupScreen(state, vm, top.key, nav, top.category, onBack = { stack.removeAt(stack.lastIndex) })
             return
         }
         is Route.Web -> {

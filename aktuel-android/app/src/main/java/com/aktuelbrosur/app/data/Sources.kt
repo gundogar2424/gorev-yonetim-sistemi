@@ -213,7 +213,20 @@ object SokSource {
         CatalogResult(Market.SOK, all, listOf(GroupCount(LABEL, all.size, expected)))
     }
 
+    /** Sayfanın içindeki ürün verisinden: ürün no -> sitenin kategori yolu (ör. Market > İçecek > Kola) */
+    private fun siteCategories(doc: Document): Map<String, List<String>> {
+        val html = doc.html()
+        val out = HashMap<String, List<String>>()
+        val re = Regex("breadCrumbs\\\\?\"\\s*:\\s*\\[(.*?)\\]\\s*,.*?\\\\?\"product\\\\?\"\\s*:\\s*\\{\\s*\\\\?\"id\\\\?\"\\s*:\\s*\\\\?\"(\\d+)")
+        for (m in re.findAll(html)) {
+            val labels = Regex("label\\\\?\"\\s*:\\s*\\\\?\"(.*?)\\\\?\"").findAll(m.groupValues[1]).map { it.groupValues[1] }.toList()
+            out.putIfAbsent(m.groupValues[2], labels)
+        }
+        return out
+    }
+
     private fun parse(doc: Document): List<Deal> {
+        val cats = siteCategories(doc)
         val out = mutableListOf<Deal>()
         for (a in doc.select("a[href*=-p-]")) {
             val title = a.selectFirst("h2")?.text()?.trim().orEmpty()
@@ -224,6 +237,8 @@ object SokSource {
             val old = if (discounted.isNotEmpty() && normal.isNotEmpty() && normal != discounted) fixPrice(normal) else ""
             val image = a.selectFirst("img")?.absUrl("src").orEmpty()
                 .replace(Regex("width=\\d+,height=\\d+"), "width=400,height=400")
+            val pid = Regex("-p-(\\d+)").find(a.attr("href"))?.groupValues?.get(1)
+            val category = pid?.let { cats[it] }?.let { Categorizer.fromSite(it) } ?: Categorizer.fromName(title)
             // Fiyatı okunamayan ürün de sayılır ve gösterilir (katalogdan ürün düşmesin)
             out += Deal(
                 Market.SOK, title,
@@ -232,7 +247,8 @@ object SokSource {
                 discount = percent(old, price),
                 image = image,
                 link = a.absUrl("href"),
-                dateLabel = LABEL
+                dateLabel = LABEL,
+                category = category
             )
         }
         return out

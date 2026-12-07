@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aktuelbrosur.app.Nav
+import com.aktuelbrosur.app.data.Category
 import com.aktuelbrosur.app.data.DateLabels
 import com.aktuelbrosur.app.data.DealGroup
 import com.aktuelbrosur.app.data.Market
@@ -168,11 +169,12 @@ fun ErrorRow(text: String) {
 @Composable
 private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav) {
     val today = DateLabels.today()
+    var cat by rememberSaveable(g.key) { mutableStateOf<Category?>(null) }
     var remind by remember { mutableStateOf(false) }
     val canRemind = g.start != null && !g.start.isBefore(today)
     if (remind && canRemind) ReminderDialog(RemindTarget.Day(g), state, vm) { remind = false }
     Column {
-        Row(Modifier.fillMaxWidth().clickable { nav.group(g.key) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { nav.group(g.key, cat) }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 RowSpaced {
                     MarketBadge(g.market)
@@ -193,9 +195,12 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                 Text(" En yakın ${g.market.label}: ${StoreFinder.formatDistance(s.distance)}", fontSize = 12.sp, color = Color(0xFF6B7280))
             }
         }
+        if (g.products.isNotEmpty()) {
+            CategoryChips(g.products, cat, { cat = it }, Modifier.padding(top = 6.dp))
+        }
         Spacer(Modifier.height(8.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val list = g.products.ifEmpty { g.posters }
+            val list = g.products.inCategory(cat).ifEmpty { g.posters }
             items(list.take(12)) { d ->
                 val ctxNav = nav
                 DealCard(
@@ -206,12 +211,12 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                         }
                     }
                 ) {
-                    if (d.link.isNotEmpty()) ctxNav.web(d.title, d.link) else ctxNav.group(g.key)
+                    if (d.link.isNotEmpty()) ctxNav.web(d.title, d.link) else ctxNav.group(g.key, cat)
                 }
             }
             if (list.size > 12) {
                 item {
-                    OutlinedButton(onClick = { nav.group(g.key) }, modifier = Modifier.padding(top = 60.dp)) {
+                    OutlinedButton(onClick = { nav.group(g.key, cat) }, modifier = Modifier.padding(top = 60.dp)) {
                         Text("Tümü (${list.size})")
                     }
                 }
@@ -256,7 +261,8 @@ fun StatusPill(g: DealGroup, today: LocalDate) {
 
 /** Bir aktüel gününün tüm ürünleri (ızgara). */
 @Composable
-fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, onBack: () -> Unit) {
+fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, initialCategory: Category? = null, onBack: () -> Unit) {
+    var cat by rememberSaveable(key) { mutableStateOf(initialCategory) }
     val g = state.groups.firstOrNull { it.key == key }
     val ctx = LocalContext.current
     var remindTarget by remember { mutableStateOf<RemindTarget?>(null) }
@@ -297,7 +303,11 @@ fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, onBack:
             Text("Bu aktüel artık listede yok.", Modifier.padding(24.dp))
             return
         }
-        val products = if (sortByPrice) g.products.sortedBy { it.priceValue ?: Double.MAX_VALUE } else g.products
+        if (g.products.isNotEmpty()) {
+            CategoryChips(g.products, cat, { cat = it }, Modifier.padding(top = 8.dp, bottom = 2.dp))
+        }
+        val shown = g.products.inCategory(cat)
+        val products = if (sortByPrice) shown.sortedBy { it.priceValue ?: Double.MAX_VALUE } else shown
         LazyVerticalGrid(
             columns = GridCells.Adaptive(155.dp),
             contentPadding = PaddingValues(12.dp),

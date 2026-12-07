@@ -91,7 +91,10 @@ fun DealCard(
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(1.15f).background(Color.White).padding(6.dp)) {
                 DealImage(deal.image, Modifier.fillMaxWidth())
-                if (showMarket) MarketBadge(deal.market, Modifier.align(Alignment.TopStart))
+                Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    if (showMarket) MarketBadge(deal.market)
+                    if (!deal.posterOnly) CategoryTag(deal.category)
+                }
                 if (deal.discount.isNotBlank()) {
                     Text(
                         deal.discount, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp,

@@ -36,7 +36,7 @@ fun dealToJson(d: Deal): JSONObject = JSONObject().apply {
     put("m", d.market.name); put("t", d.title); put("b", d.brand); put("s", d.size)
     put("p", d.price); put("i", d.image); put("l", d.link); put("d", d.dateLabel)
     put("st", d.start?.toString() ?: ""); put("en", d.end?.toString() ?: "")
-    put("po", d.posterOnly); put("op", d.oldPrice); put("dc", d.discount)
+    put("po", d.posterOnly); put("op", d.oldPrice); put("dc", d.discount); put("c", d.category.name)
 }
 
 fun dealFromJson(o: JSONObject): Deal? {
@@ -54,6 +54,8 @@ fun dealFromJson(o: JSONObject): Deal? {
         end = o.optString("en").takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
         posterOnly = o.optBoolean("po"),
         oldPrice = o.optString("op"),
-        discount = o.optString("dc")
+        discount = o.optString("dc"),
+        category = runCatching { Category.valueOf(o.getString("c")) }.getOrNull()
+            ?: Categorizer.fromName(o.optString("t"), o.optString("b"), o.optString("s"))
     )
 }

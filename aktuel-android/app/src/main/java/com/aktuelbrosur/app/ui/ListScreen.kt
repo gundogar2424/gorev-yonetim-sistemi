@@ -209,7 +209,10 @@ private fun DayCard(
                             textDecoration = if (item.bought) TextDecoration.LineThrough else null,
                             color = if (item.bought) Color(0xFF9CA3AF) else Color.Unspecified
                         )
-                        if (d.size.isNotBlank()) Text(d.size, fontSize = 12.sp, color = Color(0xFF6B7280))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                            CategoryTag(d.category)
+                            if (d.size.isNotBlank()) Text("  ${d.size}", fontSize = 12.sp, color = Color(0xFF6B7280), maxLines = 1)
+                        }
                     }
                     if (d.price.isNotBlank()) Text(d.price, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 14.sp)
                     IconButton(onClick = { vm.removeFromList(item.key) }) {
