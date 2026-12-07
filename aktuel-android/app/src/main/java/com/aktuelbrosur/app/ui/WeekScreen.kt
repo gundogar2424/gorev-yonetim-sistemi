@@ -108,7 +108,6 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
 
         items(groups, key = { it.key }) { g -> GroupBlock(g, state, vm, nav) }
 
-        item { OtherMarkets(nav) }
     }
 }
 
@@ -179,7 +178,7 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                 )
                 val count = g.products.size
                 Text(
-                    if (g.market == Market.SOK) "$count kampanya" else "$count ürün",
+                    "$count ürün",
                     fontSize = 13.sp, color = Color(0xFF6B7280)
                 )
             }
@@ -198,7 +197,7 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
             items(list.take(12)) { d ->
                 val ctxNav = nav
                 DealCard(
-                    d, Modifier.width(if (g.market == Market.SOK) 220.dp else 150.dp),
+                    d, Modifier.width(150.dp),
                     footer = {
                         if (!d.posterOnly) {
                             ListButton(state.inList(d), Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) { vm.toggleInList(d) }
@@ -226,40 +225,18 @@ fun groupTitle(g: DealGroup): String = when {
 
 @Composable
 fun StatusPill(g: DealGroup, today: LocalDate) {
-    val s = g.start ?: return
+    val s = g.start
+    if (s == null) {
+        // Tarihi olmayan haftalık fırsatlar (ŞOK) şu an mağazada geçerlidir
+        if (g.market == Market.SOK) Pill("Şu an geçerli · stoklarla sınırlı", Color(0xFFDCFCE7), Color(0xFF166534))
+        return
+    }
     val e = g.end
     when {
         e != null && !today.isBefore(s) && !today.isAfter(e) -> Pill("Şu an geçerli", Color(0xFFDCFCE7), Color(0xFF166534))
         s.isAfter(today) -> Pill(DateLabels.relative(s, today), Color(0xFFFEE2E2), Color(0xFFB91C1C))
         s == today -> Pill("Bugün başladı", Color(0xFFDCFCE7), Color(0xFF166534))
         else -> Pill(DateLabels.relative(s, today) + " · stoklarla sınırlı", Color(0xFFF3F4F6), Color(0xFF4B5563))
-    }
-}
-
-/** Otomatik okunamayan marketler için broşür kısayolları. */
-@Composable
-private fun OtherMarkets(nav: Nav) {
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        SectionTitle("Diğer marketlerin broşürleri")
-        Text(
-            "Bu marketlerin broşürleri uygulama içinde sitelerinden açılır.",
-            fontSize = 13.sp, color = Color(0xFF6B7280), modifier = Modifier.padding(bottom = 8.dp)
-        )
-        Market.entries.filter { !it.autoRead }.forEach { m ->
-            Card(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { nav.web("${m.label} broşür", m.links.first().second) },
-                colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MarketBadge(m)
-                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                        Text("Broşürü aç", fontWeight = FontWeight.SemiBold)
-                        Text(m.schedule, fontSize = 12.sp, color = Color(0xFF6B7280))
-                    }
-                    Icon(Icons.Outlined.ChevronRight, null, tint = Color(0xFF9CA3AF))
-                }
-            }
-        }
     }
 }
 
@@ -301,7 +278,7 @@ fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, onBack:
         }
         val products = if (sortByPrice) g.products.sortedBy { it.priceValue ?: Double.MAX_VALUE } else g.products
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (g.market == Market.SOK) 260.dp else 155.dp),
+            columns = GridCells.Adaptive(155.dp),
             contentPadding = PaddingValues(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

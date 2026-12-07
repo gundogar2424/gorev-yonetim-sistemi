@@ -250,114 +250,7 @@ private fun StoreRow(s: Store, highlight: Boolean) {
     }
 }
 
-// ---------------------------------------------------------------- Broşürler
-
-private val extraSites = listOf(
-    "Akakçe — tüm market broşürleri" to "https://www.akakce.com/brosurler/",
-    "Cimri — market broşürleri" to "https://www.cimri.com/brosur"
-)
-
-@Composable
-fun BrochuresScreen(nav: Nav) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { ScreenHeader("Broşürler", "Marketlerin güncel broşür ve kampanya sayfaları") }
-        items(Market.entries) { m ->
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(12.dp)) {
-                    RowSpaced {
-                        MarketBadge(m)
-                        Text(m.schedule, fontSize = 12.sp, color = Color(0xFF6B7280))
-                    }
-                    m.links.forEach { (title, url) -> LinkRow(title) { nav.web(title, url) } }
-                }
-            }
-        }
-        item { SectionTitle("Diğer indirim siteleri", Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) }
-        item {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(Modifier.padding(12.dp)) {
-                    extraSites.forEach { (title, url) -> LinkRow(title) { nav.web(title, url) } }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LinkRow(title: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        Icon(Icons.Outlined.ChevronRight, null, tint = Color(0xFF9CA3AF))
-    }
-}
-
 // ---------------------------------------------------------------- Uygulama içi sayfa görüntüleyici
-
-/** Bu adres, ürünlerini sayfadan okuyabildiğimiz bir marketin mi? */
-fun marketForUrl(u: String?): Market? {
-    val host = runCatching { android.net.Uri.parse(u ?: "").host }.getOrNull()?.lowercase() ?: return null
-    return when {
-        host.endsWith("a101.com.tr") -> Market.A101
-        host.endsWith("migros.com.tr") -> Market.MIGROS
-        host.endsWith("carrefoursa.com") -> Market.CARREFOUR
-        else -> null
-    }
-}
-
-private suspend fun WebView.js(code: String): String? = suspendCancellableCoroutine { c ->
-    evaluateJavascript(code) { if (c.isActive) c.resume(it) }
-}
-
-/**
- * Açık sayfada görünen ürünleri okur: önce sayfayı aşağı kaydırıp tüm ürünlerin
- * yüklenmesini bekler, sonra assets/extract.js ile ürün kartlarını toplar.
- */
-private suspend fun readProducts(w: WebView, ctx: android.content.Context, market: Market): Pair<String, List<Deal>> {
-    for (i in 0 until 40) {
-        val left = w.js(
-            "(function(){window.scrollBy(0, window.innerHeight*0.9);" +
-                "return document.documentElement.scrollHeight - window.scrollY - window.innerHeight;})()"
-        )?.toDoubleOrNull() ?: 0.0
-        delay(350)
-        if (left <= 5.0 && i > 2) break
-    }
-    delay(800)
-    w.js("window.scrollTo(0,0)")
-    val script = ctx.assets.open("extract.js").bufferedReader().use { it.readText() }
-    val raw = w.js(script) ?: return "" to emptyList()
-    val json = runCatching { JSONTokener(raw).nextValue() as? String }.getOrNull() ?: return "" to emptyList()
-    val root = JSONObject(json)
-    val pageLabel = root.optString("label").trim()
-    val (start, end) = if (pageLabel.isNotEmpty()) DateLabels.parse(pageLabel) else (null to null)
-    val label = if (pageLabel.isNotEmpty() && start != null) pageLabel else "Okundu: ${DateLabels.pretty(DateLabels.today())}"
-    val arr = root.optJSONArray("items") ?: JSONArray()
-    val deals = (0 until arr.length()).map { i ->
-        val o = arr.getJSONObject(i)
-        Deal(
-            market = market,
-            title = o.optString("title").toTitleCase(),
-            price = o.optString("price"),
-            oldPrice = o.optString("oldPrice"),
-            discount = o.optString("discount"),
-            image = o.optString("image"),
-            link = o.optString("link"),
-            dateLabel = label,
-            start = start,
-            end = end
-        )
-    }
-    return label to deals
-}
-
-/** "AYÇİÇEK YAĞI" -> "Ayçiçek Yağı" (yalnızca tamamı büyük harfse) */
-private fun String.toTitleCase(): String {
-    val letters = filter { it.isLetter() }
-    if (letters.isEmpty() || letters.any { it.isLowerCase() }) return this
-    return lowercase(TR).split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(TR) } }
-}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -368,8 +261,6 @@ fun WebScreen(title: String, url: String, vm: AppViewModel, nav: Nav, onBack: ()
     var loading by remember { mutableStateOf(true) }
     var canGoBack by remember { mutableStateOf(false) }
     var currentUrl by remember { mutableStateOf(url) }
-    var reading by remember { mutableStateOf(false) }
-    val market = marketForUrl(currentUrl)
 
     BackHandler {
         val w = webView
@@ -396,15 +287,7 @@ fun WebScreen(title: String, url: String, vm: AppViewModel, nav: Nav, onBack: ()
             }
             IconButton(onClick = onBack) { Icon(Icons.Outlined.Close, "Kapat", tint = Color.White) }
         }
-        if (loading || reading) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (market != null) {
-            Text(
-                "İpucu: ${market.label}'in aktüel/indirim sayfasını aç, ürünler göründüğünde aşağıdaki " +
-                    "\"Ürünleri listele\" tuşuna bas. Ürünleri seçip Listem'e ekleyebilirsin.",
-                fontSize = 12.sp, color = Color(0xFF92400E),
-                modifier = Modifier.fillMaxWidth().background(Color(0xFFFEF3C7)).padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         Box(Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -447,38 +330,6 @@ fun WebScreen(title: String, url: String, vm: AppViewModel, nav: Nav, onBack: ()
                     }
                 }
             )
-            if (market != null) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        val w = webView
-                        if (w != null && !reading) {
-                            reading = true
-                            scope.launch {
-                                val (label, deals) = runCatching { readProducts(w, ctx, market) }.getOrDefault("" to emptyList())
-                                reading = false
-                                if (deals.isEmpty()) {
-                                    Toast.makeText(
-                                        ctx,
-                                        "Bu sayfada fiyatlı ürün bulunamadı. Ürünlerin fiyatlarıyla göründüğü aktüel sayfasını açıp tekrar dene.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                } else {
-                                    Toast.makeText(ctx, "${deals.size} ürün listelendi", Toast.LENGTH_SHORT).show()
-                                    nav.group(vm.addPageDeals(market, label, deals))
-                                }
-                            }
-                        }
-                    },
-                    containerColor = Color(0xFFDC2626),
-                    contentColor = Color.White,
-                    icon = {
-                        if (reading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                        else Icon(Icons.AutoMirrored.Outlined.ListAlt, null)
-                    },
-                    text = { Text(if (reading) "Ürünler okunuyor…" else "Ürünleri listele", fontWeight = FontWeight.Bold) },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
-                )
-            }
         }
     }
 }

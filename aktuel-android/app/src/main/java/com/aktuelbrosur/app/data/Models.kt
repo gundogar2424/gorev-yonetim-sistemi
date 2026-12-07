@@ -44,15 +44,6 @@ enum class Market(
         autoRead = true,
         schedule = "Çarşamba aktüel, hafta sonu fırsatları"
     ),
-    MIGROS(
-        "Migros", 0xFFFF7F00, 0xFFFFFFFF, "Migros",
-        listOf(
-            "Migros broşürleri (resmi site)" to "https://www.migros.com.tr/brosurler",
-            "Migros kampanyaları (resmi site)" to "https://www.migros.com.tr/kampanyalar"
-        ),
-        autoRead = false,
-        schedule = "Perşembe yeni broşür (Money kart indirimleri)"
-    ),
     CARREFOUR(
         "CarrefourSA", 0xFF1E4FA0, 0xFFFFFFFF, "CarrefourSA",
         listOf(

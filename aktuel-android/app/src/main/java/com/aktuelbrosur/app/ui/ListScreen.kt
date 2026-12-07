@@ -104,8 +104,7 @@ fun ListScreen(state: UiState, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) 
                     Text("Listen boş.", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
                         "\"Bu Hafta\" sekmesinde ya da bir aktüel gününün içinde ürünlerin altındaki " +
-                            "\"Listeme ekle\" tuşuna bas. A101 için: Broşürler → A101 resmi site → " +
-                            "aktüel sayfasında \"Ürünleri listele\".",
+                            "\"Listeme ekle\" tuşuna bas.",
                         color = Color(0xFF6B7280)
                     )
                     Text(
@@ -184,7 +183,11 @@ private fun DayCard(
                         fontSize = 13.sp, color = Color(0xFF6B7280)
                     )
                     if (day == null) {
-                        Text("Bu ürünlerin tarihi okunamadı, hatırlatma kurulamaz.", fontSize = 12.sp, color = Color(0xFFB45309))
+                        Text(
+                            if (market == Market.SOK) "Bu ürünler şu an mağazada geçerli (stoklarla sınırlı)."
+                            else "Bu ürünlerin tarihi yok, hatırlatma kurulamaz.",
+                            fontSize = 12.sp, color = Color(0xFF166534)
+                        )
                     }
                 }
                 IconButton(onClick = onShare) { Icon(Icons.Outlined.Share, "Listeyi paylaş", tint = Color(0xFF6B7280)) }

@@ -112,41 +112,67 @@ object BimSource {
 }
 
 /**
- * ŞOK kampanyaları: https://www.sokmarket.com.tr/kampanyalar
- * Her kampanyanın afiş resmi, başlığı ("1 ALANA 1 BEDAVA" gibi) ve detay bağlantısı vardır.
+ * ŞOK "Haftanın Fırsatları": https://www.sokmarket.com.tr/haftanin-firsatlari-market-sgrp-146401
+ * Her sayfada 20 ürün (ad, resim, fiyat, varsa indirimli fiyat); toplam sayfa sayısı
+ * sayfanın içindeki "totalPages" bilgisinden okunur.
  */
 object SokSource {
-    private const val URL = "https://www.sokmarket.com.tr/kampanyalar"
+    private const val URL = "https://www.sokmarket.com.tr/haftanin-firsatlari-market-sgrp-146401"
+    const val LABEL = "Haftanın Fırsatları"
 
     suspend fun fetch(): List<Deal> = withContext(Dispatchers.IO) {
-        val doc = Http.get(URL)
-        val out = mutableListOf<Deal>()
-        val seen = HashSet<String>()
-        for (img in doc.select("img[src*=promotion-assets]")) {
-            val title = img.attr("alt").trim()
-            if (title.isEmpty()) continue
-            val link = findLink(img)
-            val key = link.ifEmpty { img.absUrl("src") }
-            if (!seen.add(key)) continue
-            out += Deal(
-                Market.SOK, title.toTitle(),
-                image = img.absUrl("src").replace(Regex("width=\\d+,height=\\d+,fit=pad,"), "width=800,fit=scale-down,"),
-                link = link,
-                dateLabel = "Güncel kampanyalar"
-            )
+        val first = Http.get(URL)
+        val pages = Regex("totalPages\\\\?\"\\s*:\\s*(\\d+)").find(first.html())?.groupValues?.get(1)?.toIntOrNull()
+            ?.coerceIn(1, 40) ?: 1
+        val gate = Semaphore(4)
+        val rest = (2..pages).map { p ->
+            async {
+                gate.withPermit {
+                    runCatching { parse(Http.get("$URL?page=$p")) }.getOrDefault(emptyList())
+                }
+            }
         }
-        out
+        val all = parse(first) + rest.awaitAll().flatten()
+        all.distinctBy { it.link.ifEmpty { it.title } }
     }
 
-    /** Afişin bulunduğu kartın içindeki "Kampanya Detayı" bağlantısı */
-    private fun findLink(img: Element): String {
-        var el: Element? = img.parent()
-        repeat(5) {
-            val a = el?.selectFirst("a[href*=-prm-]")
-            if (a != null) return a.absUrl("href")
-            el = el?.parent()
+    private fun parse(doc: Document): List<Deal> {
+        val out = mutableListOf<Deal>()
+        for (a in doc.select("a[href*=-p-]")) {
+            val title = a.selectFirst("h2")?.text()?.trim().orEmpty()
+            if (title.isEmpty()) continue
+            val normal = a.selectFirst("[data-testid=price]")?.text()?.trim().orEmpty()
+            val discounted = a.selectFirst("[data-testid=discountedPrice]")?.text()?.trim().orEmpty()
+            val price = fixPrice(discounted.ifEmpty { normal })
+            if (price.isEmpty()) continue
+            val old = if (discounted.isNotEmpty() && normal.isNotEmpty() && normal != discounted) fixPrice(normal) else ""
+            val image = a.selectFirst("img")?.absUrl("src").orEmpty()
+                .replace(Regex("width=\\d+,height=\\d+"), "width=400,height=400")
+            out += Deal(
+                Market.SOK, title,
+                price = price,
+                oldPrice = old,
+                discount = percent(old, price),
+                image = image,
+                link = a.absUrl("href"),
+                dateLabel = LABEL
+            )
         }
-        return ""
+        return out
+    }
+
+    /** "95,00₺" -> "95,00 ₺" */
+    private fun fixPrice(t: String): String {
+        val num = t.replace("₺", "").replace("TL", "").trim()
+        return if (num.isEmpty()) "" else "$num ₺"
+    }
+
+    private fun percent(old: String, now: String): String {
+        fun v(s: String) = s.replace("₺", "").replace(".", "").replace(",", ".").trim().toDoubleOrNull()
+        val o = v(old) ?: return ""
+        val n = v(now) ?: return ""
+        if (o <= n) return ""
+        return "%" + Math.round((o - n) / o * 100)
     }
 }
 

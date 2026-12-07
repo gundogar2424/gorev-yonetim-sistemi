@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -46,7 +45,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aktuelbrosur.app.ui.AppViewModel
-import com.aktuelbrosur.app.ui.BrochuresScreen
 import com.aktuelbrosur.app.ui.GroupScreen
 import com.aktuelbrosur.app.ui.ListScreen
 import com.aktuelbrosur.app.ui.NearbyScreen
@@ -95,8 +93,7 @@ private val tabs = listOf(
     Tab("Bu Hafta", Icons.Outlined.CalendarMonth),
     Tab("Listem", Icons.Outlined.Checklist),
     Tab("Ara", Icons.Outlined.Search),
-    Tab("Yakınımda", Icons.Outlined.NearMe),
-    Tab("Broşürler", Icons.Outlined.MenuBook)
+    Tab("Yakınımda", Icons.Outlined.NearMe)
 )
 
 @Composable
@@ -155,8 +152,7 @@ private fun App(vm: AppViewModel = viewModel()) {
                 0 -> WeekScreen(state, vm, nav)
                 1 -> ListScreen(state, vm, nav)
                 2 -> SearchScreen(state, vm, nav)
-                3 -> NearbyScreen(state, vm)
-                else -> BrochuresScreen(nav)
+                else -> NearbyScreen(state, vm)
             }
         }
     }

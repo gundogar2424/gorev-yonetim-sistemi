@@ -24,9 +24,9 @@ Bu bir **PWA** (Progressive Web App — telefona uygulama gibi kurulabilen web u
 | 💾 **Yedekleme** | Fotoğraflar dahil tüm veriyi tek dosyaya indir, istediğinde geri yükle |
 | ⚙️ **İl/İlçe Yönetimi** | 81 il hazır gelir; istediğini ekle/çıkar |
 
-## 🛒 Aktüel Broşür (ayrı program)
+## 🛒 Aktüel Takip (ayrı program)
 
-Bu, BİM, A101, ŞOK, Migros ve CarrefourSA aktüellerini, broşürlerini ve en yakın mağazayı gösteren **bağımsız bir Android uygulamasıdır**. Kodu `aktuel-android/` klasöründedir, ayrıntılar orada. APK, GitHub Releases'ta `aktuel-latest` adıyla yayınlanır.
+Bu, BİM ve ŞOK'un haftalık indirimli ürünlerini çeken **bağımsız bir Android uygulamasıdır**. Seçilen ürünler listelenir ve o gün hatırlatılır. Kodu `aktuel-android/` klasöründedir, APK GitHub Releases'ta `aktuel-latest` adıyla yayınlanır.
 
 ## 🥗 Diyet Koçu (ayrı program)
 

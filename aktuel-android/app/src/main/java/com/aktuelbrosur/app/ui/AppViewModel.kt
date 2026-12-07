@@ -53,7 +53,7 @@ data class UiState(
             }.sortedWith(
                 compareBy<DealGroup>(
                     // Uzun süreli (ör. "01-31 Aralık") ve tarihsiz olanlar sona
-                    { if (it.start == null) 2 else if (it.end != null) 1 else 0 },
+                    { if (it.start == null || it.end != null) 1 else 0 },
                     // Tek günlük aktüeller: önce yaklaşan/bugün, sonra geçmiş
                     { g -> g.start?.let { if (it.isBefore(today)) 1 else 0 } ?: 0 },
                     { g -> g.start?.let { if (it.isBefore(today)) -it.toEpochDay() else it.toEpochDay() } ?: 0L }

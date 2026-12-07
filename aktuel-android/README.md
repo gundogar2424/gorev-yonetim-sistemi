@@ -1,30 +1,31 @@
-# 🛒 Aktüel Broşür
+# 🛒 Aktüel Takip
 
-Bu klasör depodaki diğer uygulamalardan **tamamen ayrı** bir Android uygulamasıdır. Uygulama BİM, A101, ŞOK, Migros ve CarrefourSA'nın aktüel ürünlerini ve broşürlerini tek yerde gösterir.
+Bu klasör depodaki diğer uygulamalardan **tamamen ayrı** bir Android uygulamasıdır. Marketlerin haftalık indirimli ürünlerini **uygulamanın kendi listesine** çeker. Kullanıcı istediği ürünleri seçer, o gün geldiğinde uygulama hatırlatır.
 
-## Ne yapar?
+## Hangi marketler?
+
+| Market | Kaynak | Durum |
+|---|---|---|
+| **BİM** | `bim.com.tr/Categories/100/aktuel-urunler.aspx` | ✅ Aktüel günleri (gelecek günler dahil) ürün, gramaj, fiyat, eski fiyat ve indirim % ile gelir |
+| **ŞOK** | `sokmarket.com.tr/haftanin-firsatlari-market-sgrp-146401` | ✅ Haftanın Fırsatları: yaklaşık 300+ ürün, fiyat ve indirimli fiyatla gelir. Tarih yoktur, "şu an geçerli" kabul edilir |
+| **A101** | — | ❌ Site otomatik okumayı engelliyor |
+| **CarrefourSA** | — | ❌ Site otomatik okumayı engelliyor (yalnızca en yakın mağaza gösterilir) |
+
+## Sekmeler
 
 | Sekme | Açıklama |
 |---|---|
-| 📅 **Bu Hafta** | "Güncelle" tuşuyla BİM'in aktüel günlerini çeker. Henüz başlamamış olanlar da dahildir ("Yarın", "3 gün sonra"). Her ürünün resmi, markası, gramajı ve fiyatı gösterilir. İndirimli ürünlerde eski fiyat ve indirim yüzdesi de görünür. ŞOK'un güncel kampanyaları da bu sekmededir. |
-| 🔍 **Ara** | Bu haftaki tüm aktüellerde ürün arar ("yağ", "süpürge"…). |
-| 📍 **Yakınımda** | Konuma göre her marketin en yakın şubesini ve uzaklığını gösterir. Dokununca Google Haritalar yol tarifi açılır. Konumlar OpenStreetMap'ten alınır. |
-| ✅ **Listem** | Kataloglardaki ürünlerin altındaki "Listeme ekle" ile seçilir. Liste gün ve markete göre dizilir, aldıkların işaretlenir. O gün için **tek bildirimle** hatırlatılır: "Bugün BİM'de alacakların (3): …". Bildirim bir gün önce 20:00 ve/veya o gün 08:30'da gelir. |
-| 📋 **Ürünleri listele** | A101, Migros veya CarrefourSA sitesi uygulama içinde açılır. Aktüel sayfasında bu tuşa basınca sayfada görünen ürünler ve fiyatları okunup listelenir; bu ürünler de Listem'e eklenebilir. Okuyucu `app/src/main/assets/extract.js` dosyasındadır. |
-| 🔔 **Hatırlatma** | Aktüel gününe ya da tek bir ürüne zil ile hatırlatma kurulur: "bir gün önce 20:00" veya "o gün 08:30". Telefon yeniden başlasa da silinmez. |
-| 📤 **Paylaş** | Aktüel listesi ya da tek ürün WhatsApp vb. ile paylaşılır. Bağlantı marketin kendi sitesine gider. |
-| 📖 **Broşürler** | A101, Migros ve CarrefourSA broşürlerini uygulama içinde açar. Kaynaklar marketlerin kendi siteleri, Akakçe ve Cimri'dir. |
+| 📅 **Bu Hafta** | "Güncelle" ile BİM ve ŞOK ürünleri çekilir. Ürünler gün gün listelenir ("Yarın · Salı"). Her ürünün altında "Listeme ekle" tuşu vardır. |
+| ✅ **Listem** | Seçilen ürünler gün ve markete göre dizilir. Aldıkların işaretlenir, toplam tutar ve paylaşma vardır. O gün için **tek bildirim** gelir: "Bugün BİM'de alacakların (3): …". Bildirim bir gün önce 20:00 ve/veya o gün 08:30'da gelir. |
+| 🔍 **Ara** | Tüm ürünlerde arama yapar ("yağ", "deterjan"…). |
+| 📍 **Yakınımda** | En yakın BİM, A101, ŞOK ve CarrefourSA şubelerini gösterir (OpenStreetMap). Yol tarifi Google Haritalar'da açılır. |
 
 ## Nasıl çalışır?
 
-Sunucu yoktur. "Güncelle"ye basınca **telefonun kendisi** market sitelerini okur:
-- BİM: `bim.com.tr/Categories/100/aktuel-urunler.aspx` (her aktüel günü bir sekme)
-- ŞOK: `sokmarket.com.tr/kampanyalar`
+Sunucu yoktur. "Güncelle"ye basınca **telefonun kendisi** BİM ve ŞOK sayfalarını okur. Okuyucu kodu `app/src/main/java/com/aktuelbrosur/app/data/Sources.kt` dosyasındadır.
 
-A101 ve CarrefourSA siteleri otomatik okumaya karşı korumalı olduğu için bu marketlerin broşürleri sayfa olarak açılır.
-
-> Marketler sitelerini değiştirirse o marketin otomatik okuması bozulabilir. Uygulama bu durumda uyarı gösterir ve eski veriyi saklar. Okuyucu kodu `app/src/main/java/com/aktuelbrosur/app/data/Sources.kt` dosyasındadır.
+> Marketler sitelerini değiştirirse okuma bozulabilir. Uygulama bu durumda uyarı gösterir ve son veriyi saklar.
 
 ## Kurulum
 
-GitHub → Releases → **Aktüel Broşür APK** (`aktuel-latest`) → `aktuel-brosur.apk` dosyasını indirip kurun.
+GitHub → Releases → `aktuel-latest` → `aktuel-brosur.apk`
