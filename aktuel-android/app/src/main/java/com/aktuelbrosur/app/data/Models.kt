@@ -11,49 +11,22 @@ enum class Market(
     val onColor: Long,
     /** OpenStreetMap'te mağaza ararken kullanılan ad */
     val osmQuery: String,
-    /** Uygulama içinde açılabilen broşür/kampanya sayfaları (başlık -> adres) */
-    val links: List<Pair<String, String>>,
-    /** Bu marketin aktüelleri uygulama tarafından otomatik okunabiliyor mu */
+    /** Marketin kendi sitesi (paylaşımlarda) */
+    val site: String,
+    /** Bu marketin ürünleri uygulama tarafından otomatik okunuyor mu */
     val autoRead: Boolean,
-    /** Kullanıcıya gösterilecek kısa not: aktüel hangi gün çıkar */
-    val schedule: String
+    /** Ürün marketi mi (false: yalnızca Yakınımda'da en yakın mağaza) */
+    val productMarket: Boolean = true
 ) {
-    BIM(
-        "BİM", 0xFFE30613, 0xFFFFFFFF, "BİM",
-        listOf(
-            "BİM Aktüel Ürünler (resmi site)" to "https://www.bim.com.tr/Categories/100/aktuel-urunler.aspx",
-            "BİM broşürleri (Akakçe)" to "https://www.akakce.com/brosurler/bim"
-        ),
-        autoRead = true,
-        schedule = "Salı ve Cuma aktüel, Çarşamba/Pazar ek ürünler"
-    ),
-    A101(
-        "A101", 0xFF00A0DF, 0xFFFFFFFF, "A101",
-        listOf(
-            "A101 resmi site (Aldın Aldın aktüel)" to "https://www.a101.com.tr/",
-            "A101 broşürleri (Akakçe)" to "https://www.akakce.com/brosurler/a101"
-        ),
-        autoRead = false,
-        schedule = "Perşembe \"Aldın Aldın\" aktüel, hafta sonu indirimleri"
-    ),
-    SOK(
-        "ŞOK", 0xFFFFD100, 0xFF1F2937, "Şok",
-        listOf(
-            "ŞOK kampanyaları (resmi site)" to "https://www.sokmarket.com.tr/kampanyalar"
-        ),
-        autoRead = true,
-        schedule = "Çarşamba aktüel, hafta sonu fırsatları"
-    ),
-    CARREFOUR(
-        "CarrefourSA", 0xFF1E4FA0, 0xFFFFFFFF, "CarrefourSA",
-        listOf(
-            "CarrefourSA broşürleri (Akakçe)" to "https://www.akakce.com/brosurler/carrefoursa",
-            "CarrefourSA broşürleri (Cimri)" to "https://www.cimri.com/brosur/carrefoursa",
-            "CarrefourSA resmi site" to "https://www.carrefoursa.com/"
-        ),
-        autoRead = false,
-        schedule = "Haftalık broşür"
-    )
+    BIM("BİM", 0xFFE30613, 0xFFFFFFFF, "BİM", "https://www.bim.com.tr/Categories/100/aktuel-urunler.aspx", autoRead = true),
+    SOK("ŞOK", 0xFFFFD100, 0xFF1F2937, "Şok", "https://www.sokmarket.com.tr/haftanin-firsatlari-market-sgrp-146401", autoRead = true),
+    MIGROS("Migros", 0xFFF28B00, 0xFFFFFFFF, "Migros", "https://www.migros.com.tr/migroskop-urunleri-dt-3", autoRead = true),
+    CARREFOUR("CarrefourSA", 0xFF1E4FA0, 0xFFFFFFFF, "CarrefourSA", "https://www.carrefoursa.com/", autoRead = false),
+    ANPA("Anpa Gross", 0xFF0F766E, 0xFFFFFFFF, "Anpa", "", autoRead = false),
+    ESSEN("Essen Market", 0xFF7C3AED, 0xFFFFFFFF, "Essen", "", autoRead = false),
+    A101("A101", 0xFF00A0DF, 0xFFFFFFFF, "A101", "https://www.a101.com.tr/", autoRead = false, productMarket = false),
+    HAKMAR("Hakmar", 0xFFB91C1C, 0xFFFFFFFF, "Hakmar", "", autoRead = false, productMarket = false),
+    TARIM_KREDI("Tarım Kredi", 0xFF15803D, 0xFFFFFFFF, "Tarım Kredi", "", autoRead = false, productMarket = false),
 }
 
 /** Bir aktüel ürün ya da kampanya kartı. */
@@ -77,7 +50,9 @@ data class Deal(
     /** İndirim oranı (varsa), ör. "%7" */
     val discount: String = "",
     /** Tek kategori: sitede varsa sitenin kategorisi, yoksa ürün adından */
-    val category: Category = Categorizer.fromName(title, brand, size)
+    val category: Category = Categorizer.fromName(title, brand, size),
+    /** Kampanya şartı, ör. "50 TL ve üzeri alışverişte" (Migros Seç-Al) */
+    val note: String = ""
 ) {
     /** Ürünün kalıcı kimliği (listede tutmak için) */
     val key: String get() = "${market.name}|$dateLabel|$brand|$title|$size"

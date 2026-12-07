@@ -70,7 +70,11 @@ import java.util.Locale
 @Composable
 fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
-    val groups = state.groups.filter { filter == null || it.market.name == filter }
+    var gcat by rememberSaveable { mutableStateOf<Category?>(null) }
+    val marketGroups = state.groups.filter { filter == null || it.market.name == filter }
+    // Market + kategori birlikte: kategoride ürünü olmayan aktüel günleri gizlenir
+    val groups = if (gcat == null) marketGroups else marketGroups.filter { g -> g.products.any { it.category == gcat } }
+    val noData = filter?.let { f -> Market.entries.firstOrNull { it.name == f } }?.takeIf { m -> state.deals.none { it.market == m } }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -92,15 +96,29 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
         }
 
         item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("Hepsi") }) }
-                items(Market.entries.filter { it.autoRead }) { m ->
-                    FilterChip(selected = filter == m.name, onClick = { filter = if (filter == m.name) null else m.name }, label = { Text(m.label) })
+            Column {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(selected = filter == null, onClick = { filter = null },
+                            label = { Text("Hepsi (${state.deals.count { !it.posterOnly }})") })
+                    }
+                    items(Market.entries.filter { it.productMarket }) { m ->
+                        val n = state.deals.count { it.market == m && !it.posterOnly }
+                        FilterChip(
+                            selected = filter == m.name, onClick = { filter = if (filter == m.name) null else m.name },
+                            label = { Text(if (n > 0) "${m.label} ($n)" else m.label) }
+                        )
+                    }
                 }
+                CategoryChips(marketGroups.flatMap { it.products }, gcat, { gcat = it }, Modifier.padding(top = 4.dp))
             }
         }
 
-        if (groups.isEmpty()) {
+        if (noData != null) {
+            item { Text(unavailableText(noData), color = Color(0xFF4B5563), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp)) }
+        }
+
+        if (groups.isEmpty() && noData == null) {
             item {
                 Text(
                     when {
@@ -113,7 +131,7 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
             }
         }
 
-        items(groups, key = { it.key }) { g -> GroupBlock(g, state, vm, nav) }
+        items(groups, key = { it.key }) { g -> GroupBlock(g, state, vm, nav, gcat) }
 
     }
 }
@@ -129,7 +147,7 @@ private fun Header(state: UiState, onRefresh: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Aktüel Broşür", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Aktüel Takip", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Bugün: ${DateLabels.pretty(DateLabels.today())}", color = Color(0xFFFECACA), fontSize = 13.sp)
             }
             Button(
@@ -167,9 +185,11 @@ fun ErrorRow(text: String) {
 
 /** Bir aktüel gününün başlığı + yatay ürün şeridi. */
 @Composable
-private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav) {
+private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav, globalCat: Category?) {
     val today = DateLabels.today()
-    var cat by rememberSaveable(g.key) { mutableStateOf<Category?>(null) }
+    var localCat by rememberSaveable(g.key) { mutableStateOf<Category?>(null) }
+    // Üstte kategori seçiliyse o geçerli; değilse bu günün kendi çipleri
+    val cat = globalCat ?: localCat
     var remind by remember { mutableStateOf(false) }
     val canRemind = g.start != null && !g.start.isBefore(today)
     if (remind && canRemind) ReminderDialog(RemindTarget.Day(g), state, vm) { remind = false }
@@ -195,8 +215,8 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                 Text(" En yakın ${g.market.label}: ${StoreFinder.formatDistance(s.distance)}", fontSize = 12.sp, color = Color(0xFF6B7280))
             }
         }
-        if (g.products.isNotEmpty()) {
-            CategoryChips(g.products, cat, { cat = it }, Modifier.padding(top = 6.dp))
+        if (g.products.isNotEmpty() && globalCat == null) {
+            CategoryChips(g.products, localCat, { localCat = it }, Modifier.padding(top = 6.dp))
         }
         Spacer(Modifier.height(8.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -211,7 +231,7 @@ private fun GroupBlock(g: DealGroup, state: UiState, vm: AppViewModel, nav: Nav)
                         }
                     }
                 ) {
-                    if (d.link.isNotEmpty()) ctxNav.web(d.title, d.link) else ctxNav.group(g.key, cat)
+                    if (d.posterOnly) ctxNav.group(g.key, cat) else ctxNav.product(d)
                 }
             }
             if (list.size > 12) {
@@ -237,6 +257,14 @@ fun CountLine(g: DealGroup, state: UiState, color: Color = Color(0xFF6B7280)) {
     }
 }
 
+/** Ürünleri okunamayan market için dürüst açıklama. */
+fun unavailableText(m: Market): String = when (m) {
+    Market.CARREFOUR -> "CarrefourSA ürünleri okunamıyor: sitesi otomatik okumayı bot korumasıyla engelliyor (erişim reddedildi). Korumayı aşmıyoruz; bu yüzden CarrefourSA kartı yok."
+    Market.ANPA -> "Anpa Gross ürünleri okunamıyor: ürün ya da kampanya listesi yayınlayan resmi bir sitesi bulunamadı."
+    Market.ESSEN -> "Essen Market ürünleri okunamıyor: kampanyalar yalnızca broşür resmi olarak başka sitelerde yayınlanıyor. Resimden okunan ürünlerin tam olduğu bir sayıyla kanıtlanamadığı için eklenmedi."
+    else -> "${m.label} kataloğu şu an yok. Güncelle'ye basın."
+}
+
 fun groupTitle(g: DealGroup): String = when {
     g.start != null && g.end == null -> DateLabels.pretty(g.start)
     else -> g.label
@@ -246,8 +274,12 @@ fun groupTitle(g: DealGroup): String = when {
 fun StatusPill(g: DealGroup, today: LocalDate) {
     val s = g.start
     if (s == null) {
-        // Tarihi olmayan haftalık fırsatlar (ŞOK) şu an mağazada geçerlidir
+        // Tarihi olmayan fırsatlar (ŞOK, Migros) şu an mağazada geçerlidir
         if (g.market == Market.SOK) Pill("Şu an geçerli · stoklarla sınırlı", Color(0xFFDCFCE7), Color(0xFF166534))
+        if (g.market == Market.MIGROS) Pill(
+            if (g.label == com.aktuelbrosur.app.data.MigrosSource.SECAL) "Şu an geçerli · 50 TL ve üzeri" else "Şu an geçerli",
+            Color(0xFFDCFCE7), Color(0xFF166534)
+        )
         return
     }
     val e = g.end
@@ -337,7 +369,7 @@ fun GroupScreen(state: UiState, vm: AppViewModel, key: String, nav: Nav, initial
                             }
                         }
                     }
-                ) { if (d.link.isNotEmpty()) nav.web(d.title, d.link) }
+                ) { nav.product(d) }
             }
         }
     }

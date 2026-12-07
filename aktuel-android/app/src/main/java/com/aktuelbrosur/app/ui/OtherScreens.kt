@@ -72,6 +72,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import com.aktuelbrosur.app.Nav
 import com.aktuelbrosur.app.data.DateLabels
+import com.aktuelbrosur.app.data.Category
+import com.aktuelbrosur.app.data.SearchEngine
+import com.aktuelbrosur.app.data.SearchFilter
+import com.aktuelbrosur.app.data.SearchSort
+import com.aktuelbrosur.app.data.validity
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import com.aktuelbrosur.app.data.Deal
 import com.aktuelbrosur.app.data.Market
 import com.aktuelbrosur.app.data.Store
@@ -90,53 +102,172 @@ private val TR = Locale("tr", "TR")
 
 // ---------------------------------------------------------------- Arama
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     var query by rememberSaveable { mutableStateOf("") }
-    var cat by rememberSaveable { mutableStateOf<com.aktuelbrosur.app.data.Category?>(null) }
-    val words = query.lowercase(TR).split(" ").filter { it.isNotBlank() }
-    // Önce yazıya göre süz; kategori çiplerinin sayıları bu sonuçlardan çıkar
-    val matched = state.deals.filter { d ->
-        if (d.posterOnly) return@filter false
-        val text = "${d.brand} ${d.title} ${d.size} ${d.market.label}".lowercase(TR)
-        words.all { text.contains(it) }
+    var cat by rememberSaveable { mutableStateOf<Category?>(null) }
+    var markets by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var sort by rememberSaveable { mutableStateOf(SearchSort.PRICE) }
+    var onlyDiscounted by rememberSaveable { mutableStateOf(false) }
+    var onlyInList by rememberSaveable { mutableStateOf(false) }
+    var minText by rememberSaveable { mutableStateOf("") }
+    var maxText by rememberSaveable { mutableStateOf("") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val today = DateLabels.today()
+    val listKeys = remember(state.list) { state.list.map { it.key }.toSet() }
+    val baseFilter = SearchFilter(
+        markets = markets.mapNotNull { n -> Market.entries.firstOrNull { it.name == n } }.toSet(),
+        minPrice = minText.replace(',', '.').toDoubleOrNull(),
+        maxPrice = maxText.replace(',', '.').toDoubleOrNull(),
+        onlyDiscounted = onlyDiscounted,
+        onlyInList = onlyInList
+    )
+    val active = query.isNotBlank() || cat != null || baseFilter != SearchFilter()
+    // Her tuşta: önce kategori hariç ara (çip sayıları), sonra kategoriyle süz
+    val res = remember(query, baseFilter, sort, state.deals, listKeys) {
+        if (active || query.isNotBlank()) state.search.search(query, baseFilter, sort, today, listKeys) else null
     }
-    val results = if (words.isEmpty() && cat == null) emptyList() else matched.inCategory(cat)
-        .sortedWith(compareBy<Deal>({ it.start?.isBefore(DateLabels.today()) ?: false }, { it.priceValue ?: Double.MAX_VALUE }))
+    val results = res?.hits?.map { it.deal }?.inCategory(cat).orEmpty()
 
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Ürün ara", "Bu haftaki aktüellerde ara: yağ, deterjan, süpürge…")
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Ne arıyorsunuz?") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = {
-                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Temizle") }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
-            modifier = Modifier.fillMaxWidth().padding(16.dp)
-        )
-        CategoryChips(matched, cat, { cat = it }, Modifier.padding(bottom = 6.dp))
-        if (words.isNotEmpty() || cat != null) {
-            Text(
-                "${results.size} sonuç", color = Color(0xFF6B7280), fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 16.dp)
+    // Yazmayı bırakınca aramayı geçmişe kaydet
+    LaunchedEffect(query) {
+        if (query.trim().length >= 2) { delay(1500); vm.addSearchHistory(query.trim()) }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { ScreenHeader("Ürün ara", "Ad, marka, kategori, market, gramaj: \"100 TL altı yağ\", \"5 litre yağ\"") }
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Ne arıyorsunuz?") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "Temizle") }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)
             )
         }
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(results) { d -> SearchRow(d, state.inList(d), onToggle = { vm.toggleInList(d) }) { if (d.link.isNotEmpty()) nav.web(d.title, d.link) } }
+        if (query.isBlank()) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    if (state.searchHistory.isNotEmpty()) {
+                        Text("Son aramalar", fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.searchHistory.forEach { h ->
+                                InputChip(
+                                    selected = false, onClick = { query = h }, label = { Text(h, fontSize = 12.sp) },
+                                    trailingIcon = {
+                                        Icon(Icons.Outlined.Close, "Sil", Modifier.size(16.dp).clickable { vm.removeSearchHistory(h) })
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("Popüler aramalar", fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SearchEngine.POPULAR.forEach { p -> AssistChip(onClick = { query = p }, label = { Text(p) }) }
+                    }
+                }
+            }
+        }
+        // Süzgeçler
+        item {
+            Column {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(Market.entries.filter { m -> m.productMarket && state.deals.any { it.market == m } }) { m ->
+                        FilterChip(
+                            selected = m.name in markets,
+                            onClick = { markets = if (m.name in markets) markets - m.name else markets + m.name },
+                            label = { Text(m.label, fontSize = 12.sp) }
+                        )
+                    }
+                    item { FilterChip(selected = onlyDiscounted, onClick = { onlyDiscounted = !onlyDiscounted }, label = { Text("Sadece indirimli", fontSize = 12.sp) }) }
+                    item { FilterChip(selected = onlyInList, onClick = { onlyInList = !onlyInList }, label = { Text("Sadece Listem", fontSize = 12.sp) }) }
+                    item { FilterChip(selected = showFilters, onClick = { showFilters = !showFilters }, label = { Text("Fiyat aralığı", fontSize = 12.sp) }) }
+                }
+                if (showFilters) {
+                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PriceField(minText, "En az ₺", Modifier.weight(1f)) { minText = it }
+                        Text("  –  ")
+                        PriceField(maxText, "En çok ₺", Modifier.weight(1f)) { maxText = it }
+                    }
+                }
+                CategoryChips(res?.hits?.map { it.deal }.orEmpty(), cat, { cat = it }, Modifier.padding(top = 2.dp))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item { Text("Sırala:", fontSize = 12.sp, color = Color(0xFF6B7280), modifier = Modifier.padding(top = 14.dp)) }
+                    items(SearchSort.entries) { s ->
+                        FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label, fontSize = 12.sp) })
+                    }
+                }
+            }
+        }
+        if (res != null) {
+            item {
+                val p = res.parsed
+                val extra = listOfNotNull(
+                    p.minPrice?.let { "en az ${money(it)}" }, p.maxPrice?.let { "en çok ${money(it)}" },
+                    p.qty?.let { q -> "miktar ≈ ${if (q.amount % 1.0 == 0.0) q.amount.toInt() else q.amount} ${q.unit}" }
+                )
+                Text(
+                    "${results.size} sonuç" + if (extra.isNotEmpty()) " · " + extra.joinToString(", ") else "",
+                    color = Color(0xFF6B7280), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+            if (results.isEmpty()) {
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Bu aramayla kampanyalı ürün bulunamadı.", fontWeight = FontWeight.SemiBold)
+                        if (res.suggestions.isNotEmpty()) {
+                            Text("Bunu mu demek istediniz?", fontSize = 13.sp, color = Color(0xFF6B7280))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                res.suggestions.forEach { sg -> AssistChip(onClick = { query = sg }, label = { Text(sg) }) }
+                            }
+                        }
+                        Text("Şunları deneyin:", fontSize = 13.sp, color = Color(0xFF6B7280))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SearchEngine.POPULAR.forEach { p -> AssistChip(onClick = { query = p }, label = { Text(p) }) }
+                        }
+                        if (baseFilter != SearchFilter() || cat != null) {
+                            TextButton(onClick = {
+                                markets = emptySet(); onlyDiscounted = false; onlyInList = false; minText = ""; maxText = ""; cat = null
+                            }) { Text("Süzgeçleri kaldır") }
+                        }
+                    }
+                }
+            }
+            items(results.take(300), key = { it.key }) { d ->
+                SearchRow(
+                    d, today, state.inList(d), onToggle = { vm.toggleInList(d) }, onCompare = { nav.product(d) }
+                )
+            }
+            if (results.size > 300) {
+                item { Text("İlk 300 sonuç gösteriliyor; aramayı daraltın.", fontSize = 12.sp, color = Color(0xFF9CA3AF), modifier = Modifier.padding(horizontal = 16.dp)) }
+            }
         }
     }
 }
 
 @Composable
-private fun SearchRow(d: Deal, inList: Boolean, onToggle: () -> Unit, onClick: () -> Unit) {
+private fun PriceField(value: String, label: String, modifier: Modifier, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = { v -> onChange(v.filter { it.isDigit() || it == ',' || it == '.' }) },
+        placeholder = { Text(label, fontSize = 12.sp) }, singleLine = true, modifier = modifier,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White)
+    )
+}
+
+@Composable
+private fun SearchRow(d: Deal, today: LocalDate, inList: Boolean, onToggle: () -> Unit, onCompare: () -> Unit) {
+    val expired = validity(d, today).second.isBefore(today)
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clickable(onClick = onCompare),
+        colors = CardDefaults.cardColors(containerColor = if (expired) Color(0xFFF9FAFB) else Color.White)
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(72.dp)) { DealImage(d.image, Modifier.fillMaxSize()) }
@@ -144,19 +275,34 @@ private fun SearchRow(d: Deal, inList: Boolean, onToggle: () -> Unit, onClick: (
                 RowSpaced {
                     MarketBadge(d.market)
                     CategoryTag(d.category)
-                    Text(
-                        d.start?.let { DateLabels.pretty(it) } ?: d.dateLabel,
-                        fontSize = 12.sp, color = Color(0xFF6B7280), maxLines = 1
-                    )
                 }
+                Text(
+                    (if (expired) "Süresi geçti · " else "") + validityText(d, today),
+                    fontSize = 12.sp, color = if (expired) Color(0xFF9CA3AF) else Color(0xFF166534), maxLines = 1,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
                 Text(
                     listOf(d.brand, d.title).filter { it.isNotBlank() }.joinToString(" "),
                     fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = 2.dp)
                 )
                 if (d.size.isNotBlank()) Text(d.size, fontSize = 12.sp, color = Color(0xFF6B7280))
+                if (d.note.isNotBlank()) Text(d.note, fontSize = 10.sp, color = Color(0xFF9CA3AF))
+                Text(
+                    "Fiyat Karşılaştır ›", fontSize = 12.sp, color = Color(0xFF2563EB), fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp).clickable(onClick = onCompare)
+                )
             }
             Column(horizontalAlignment = Alignment.End) {
+                if (d.discount.isNotBlank()) {
+                    Text(
+                        d.discount, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF16A34A)).padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                }
+                if (d.oldPrice.isNotBlank()) {
+                    Text(d.oldPrice, fontSize = 11.sp, color = Color(0xFF9CA3AF), textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                }
                 if (d.price.isNotBlank()) {
                     Text(d.price, fontWeight = FontWeight.ExtraBold, color = Color(0xFFDC2626), fontSize = 16.sp)
                 }
@@ -182,7 +328,7 @@ fun NearbyScreen(state: UiState, vm: AppViewModel) {
     var showAll by remember { mutableIntStateOf(15) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { ScreenHeader("Yakınımdaki marketler", "Konumunuza en yakın BİM, A101, ŞOK, Migros, CarrefourSA") }
+        item { ScreenHeader("Yakınımdaki marketler", "En yakın BİM, A101, ŞOK, Migros, CarrefourSA, Anpa Gross, Essen, Hakmar, Tarım Kredi") }
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Button(onClick = ask, enabled = !state.locating, modifier = Modifier.fillMaxWidth()) {

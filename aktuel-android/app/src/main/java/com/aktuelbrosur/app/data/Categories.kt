@@ -147,20 +147,22 @@ object Categorizer {
         val path = crumbs.joinToString(" > ").lowercase(TR)
         fun has(s: String) = path.contains(s)
         return when {
-            has("elektronik") -> Category.ELEKTRONIK
+            has("elektronik") || has("beyaz eşya") || has("küçük ev aletleri") -> Category.ELEKTRONIK
             has("oyuncak") || has("kırtasiye") || has("hobi") || has("kitap") -> Category.OYUNCAK
-            has("evcil") || has("kedi") || has("köpek") -> Category.BEBEK
-            has("anne-bebek") || has("anne bebek") || has("bebek bezi") || has("bebek bakım") || has("mama") -> Category.BEBEK
-            has("ev tekstil") || has("giyim") || has("ayakkabı") || has("çorap") -> Category.GIYIM
+            has("evcil") || has("pet shop") || has("kedi") || has("köpek") -> Category.BEBEK
+            has("anne-bebek") || has("anne bebek") || has("bebek") || has("mama") -> Category.BEBEK
+            has("ev tekstil") || has("giyim") || has("ayakkabı") || has("çorap") || has("tekstil") -> Category.GIYIM
             has("kişisel bakım") || has("kozmetik") -> Category.BAKIM
-            has("temizlik") || has("kağıt ürün") -> Category.TEMIZLIK
-            has("ev ve yaşam") || has("mutfak") || has("banyo") || has("dekorasyon") || has("hırdavat") -> Category.EV
-            has("spor") || has("bahçe") || has("oto") || has("outdoor") -> Category.SPOR
+            has("temizlik") || has("deterjan") || has("kağıt ürün") || has("kağıt,") || has("kağıt havlu") || has("islak mendil") -> Category.TEMIZLIK
+            has("ev ve yaşam") || has("ev, yaşam") || has("mutfak") || has("banyo") || has("dekorasyon") || has("hırdavat") ||
+                has("çiçek") || has("sofra") -> Category.EV
+            has("spor") || has("bahçe") || has("otomotiv") || has(" oto") || has("> oto") || has("outdoor") || has("kamp") -> Category.SPOR
             has("kahvaltılık > çay") || has("kahvaltılık > kahve") -> Category.ICECEK
-            has("içecek") -> Category.ICECEK
-            has("atıştırmalık") || has("yemeklik") || has("kahvaltılık") || has("süt ve süt") || has("meyve ve sebze") ||
-                has("et ve tavuk") || has("şarküteri") || has("ekmek") || has("pastane") || has("dondurulmuş") ||
-                has("gıda") || has("dondurma") || has("unlu") -> Category.GIDA
+            has("içecek") || has("çay, kahve") || has("su, maden") -> Category.ICECEK
+            has("atıştırmalık") || has("yemeklik") || has("kahvaltılık") || has("süt ve süt") || has("süt,") || has("meyve ve sebze") ||
+                has("meyve, sebze") || has("et ve tavuk") || has("et, tavuk") || has("şarküteri") || has("ekmek") || has("pastane") ||
+                has("fırın") || has("dondurulmuş") || has("donuk") || has("meze") || has("hazır yemek") || has("temel gıda") ||
+                has("gıda") || has("dondurma") || has("unlu") || has("balık") -> Category.GIDA
             else -> null
         }
     }

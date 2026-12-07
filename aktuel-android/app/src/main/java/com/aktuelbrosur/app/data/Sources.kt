@@ -24,6 +24,17 @@ object Http {
         .timeout(25_000)
         .maxBodySize(0)
         .get()
+
+    /** JSON adresi okur (metin olarak). */
+    fun json(url: String): String = Jsoup.connect(url)
+        .userAgent(UA)
+        .header("Accept-Language", "tr-TR,tr;q=0.9")
+        .header("Accept", "application/json")
+        .ignoreContentType(true)
+        .timeout(25_000)
+        .maxBodySize(0)
+        .execute()
+        .body()
 }
 
 /** Bir katalog grubunun (ör. "11 Aralık Cuma") okunan / beklenen ürün sayısı. */
@@ -225,8 +236,21 @@ object SokSource {
         return out
     }
 
+    /** Ürün no -> marka adı */
+    private fun siteBrands(doc: Document): Map<String, String> {
+        val out = HashMap<String, String>()
+        val re = Regex("\\\\?\"product\\\\?\"\\s*:\\s*\\{\\s*\\\\?\"id\\\\?\"\\s*:\\s*\\\\?\"(\\d+)\\\\?\"(.*?)\\\\?\"brand\\\\?\"\\s*:\\s*\\{[^}]*?\\\\?\"name\\\\?\"\\s*:\\s*\\\\?\"(.*?)\\\\?\"")
+        for (m in re.findAll(doc.html())) {
+            // Başka bir ürüne taşmasın
+            if (Regex("product\\\\?\"\\s*:\\s*\\{").containsMatchIn(m.groupValues[2])) continue
+            out.putIfAbsent(m.groupValues[1], m.groupValues[3])
+        }
+        return out
+    }
+
     private fun parse(doc: Document): List<Deal> {
         val cats = siteCategories(doc)
+        val brands = siteBrands(doc)
         val out = mutableListOf<Deal>()
         for (a in doc.select("a[href*=-p-]")) {
             val title = a.selectFirst("h2")?.text()?.trim().orEmpty()
@@ -239,9 +263,17 @@ object SokSource {
                 .replace(Regex("width=\\d+,height=\\d+"), "width=400,height=400")
             val pid = Regex("-p-(\\d+)").find(a.attr("href"))?.groupValues?.get(1)
             val category = pid?.let { cats[it] }?.let { Categorizer.fromSite(it) } ?: Categorizer.fromName(title)
+            // ŞOK markasız ürünlere "Diğer" yazıyor; marka yok say
+            val brand = pid?.let { brands[it] }?.toTitle().orEmpty().let { if (fold(it).trim() == "diger") "" else it }
+            // Ad markayla başlıyorsa markayı addan ayır ("Coca-Cola Zero 330 ml" -> marka + "Zero 330 ml")
+            val bw = words(brand)
+            val tw = title.split(" ")
+            val cut = if (bw.isNotEmpty() && tw.size > bw.size && words(tw.take(bw.size).joinToString(" ")) == bw) bw.size else 0
+            val shownTitle = if (cut > 0) tw.drop(cut).joinToString(" ") else title
             // Fiyatı okunamayan ürün de sayılır ve gösterilir (katalogdan ürün düşmesin)
             out += Deal(
-                Market.SOK, title,
+                Market.SOK, shownTitle,
+                brand = brand,
                 price = price,
                 oldPrice = old,
                 discount = percent(old, price),
@@ -275,5 +307,121 @@ internal fun String.toTitle(): String {
     val tr = java.util.Locale("tr", "TR")
     return lowercase(tr).split(" ").joinToString(" ") { w ->
         w.replaceFirstChar { if (it.isLowerCase()) it.titlecase(tr) else it.toString() }
+    }
+}
+
+
+/**
+ * Migros: sitenin kendi kampanya listeleri (JSON).
+ * - Migroskop: "Migroskop Ürünleri ve Fırsatları" listesi (screen 3), son sayfaya kadar.
+ * - Seç-Al: "Tüm İndirimli Ürünler" (screen 0) içinde "50 TL Sepette … TL" etiketli ürünler.
+ * Liste sayfaları ürünsüz sayfa gelene kadar dolaşılır. Sitenin başlıktaki sayısı, sayfalarda hiç
+ * gösterilmeyen (o mağazada satışta olmayan) ürünleri de saydığı için beklenen sayı, sayfaların
+ * gösterdiği ürün sayısıdır; bir sayfa bile okunamazsa katalog eksik sayılır.
+ */
+object MigrosSource {
+    private const val BASE = "https://www.migros.com.tr/rest/search/screens/"
+    const val MIGROSKOP = "Migroskop"
+    const val SECAL = "Seç-Al"
+    const val SECAL_NOTE = "50 TL ve üzeri alışverişte geçerli"
+
+    suspend fun fetch(progress: CatalogProgress): CatalogResult = fetchComplete(Market.MIGROS, progress) { fetchOnce() }
+
+    private data class Page(val items: List<org.json.JSONObject>, val pageCount: Int, val hitCount: Int)
+
+    private fun page(screen: String, p: Int): Page {
+        val root = org.json.JSONObject(Http.json("$BASE$screen?page=$p"))
+        val si = root.getJSONObject("data").getJSONObject("searchInfo")
+        val arr = si.optJSONArray("storeProductInfos") ?: org.json.JSONArray()
+        return Page((0 until arr.length()).map { arr.getJSONObject(it) }, si.optInt("pageCount"), si.optInt("hitCount"))
+    }
+
+    /** Bir listenin bütün sayfaları; null = bir sayfa okunamadı. */
+    private suspend fun all(screen: String): List<org.json.JSONObject>? = coroutineScope {
+        val first = page(screen, 1)
+        val gate = Semaphore(6)
+        var failed = false
+        val rest = (2..first.pageCount.coerceAtMost(200)).map { p ->
+            async(Dispatchers.IO) {
+                gate.withPermit { runCatching { page(screen, p).items }.getOrElse { failed = true; emptyList() } }
+            }
+        }.awaitAll()
+        val out = (first.items + rest.flatten()).toMutableList()
+        // Durma koşulu: ürünsüz sayfa
+        var p = first.pageCount + 1
+        while (!failed && p <= 200) {
+            val more = runCatching { page(screen, p).items }.getOrElse { failed = true; emptyList() }
+            if (more.isEmpty()) break
+            out += more
+            p++
+        }
+        if (failed) null else out.distinctBy { it.optLong("id") }
+    }
+
+    private suspend fun fetchOnce(): CatalogResult = withContext(Dispatchers.IO) {
+        val kop = all("migroskop-urunleri-dt-3")
+        val indirim = all("tum-indirimli-urunler-dt-0")
+        val kopDeals = kop?.map { toDeal(it, MIGROSKOP, null) }.orEmpty()
+        val secal = indirim?.mapNotNull { o -> secAlPrice(o)?.let { toDeal(o, SECAL, it) } }.orEmpty()
+        CatalogResult(
+            Market.MIGROS,
+            kopDeals + secal,
+            listOf(
+                GroupCount(MIGROSKOP, kopDeals.size, kop?.size ?: -1),
+                GroupCount(SECAL, secal.size, indirim?.count { secAlPrice(it) != null } ?: -1)
+            )
+        )
+    }
+
+    /** "50 TL Sepette 179,9 TL" -> "179,90 ₺"; Seç-Al değilse null */
+    private fun secAlPrice(o: org.json.JSONObject): String? {
+        val tags = o.optJSONArray("crmDiscountTags") ?: return null
+        for (i in 0 until tags.length()) {
+            val t = tags.optJSONObject(i)?.optString("tag").orEmpty()
+            val m = Regex("Sepette\\s+([\\d.,]+)\\s*TL", RegexOption.IGNORE_CASE).find(t) ?: continue
+            val v = m.groupValues[1].replace(".", "").replace(',', '.').toDoubleOrNull() ?: continue
+            return money(v)
+        }
+        return null
+    }
+
+    private fun money(v: Double) = String.format(java.util.Locale("tr", "TR"), "%,.2f ₺", v)
+
+    private fun toDeal(o: org.json.JSONObject, label: String, secAl: String?): Deal {
+        val name = o.optString("name").trim()
+        val brand = o.optJSONObject("brand")?.optString("name").orEmpty().trim()
+        val noBrand = if (brand.isNotEmpty() && name.startsWith(brand, ignoreCase = true)) name.substring(brand.length).trim() else name
+        val size = Regex("(\\d+\\s*[xX]\\s*)?\\d+(?:[.,]\\d+)?\\s*(?:Kg|G|Gr|Ml|L|Lt|Cl|kg|g|gr|ml|l|lt|cl|KG|ML|LT)\\b|\\d+\\s*'?\\s*(?:lı|li|lu|lü|Lı|Li|Lu|Lü)\\b")
+            .findAll(name).lastOrNull()?.value.orEmpty()
+        // Miktar kartta ayrı satırda yazar; ad sonunda tekrar etmesin
+        val title = if (size.isNotEmpty() && noBrand.endsWith(size)) noBrand.dropLast(size.length).trim().ifEmpty { noBrand } else noBrand
+        val shown = o.optLong("shownPrice", 0) / 100.0
+        val regular = o.optLong("regularPrice", 0) / 100.0
+        val image = o.optJSONArray("images")?.optJSONObject(0)?.optJSONObject("urls")?.optString("PRODUCT_DETAIL").orEmpty()
+        val link = "https://www.migros.com.tr/" + o.optString("prettyName")
+        val crumbs = buildList {
+            o.optJSONArray("categoryAscendants")?.let { a -> for (i in a.length() - 1 downTo 0) add(a.optJSONObject(i)?.optString("name").orEmpty()) }
+            add(o.optJSONObject("category")?.optString("name").orEmpty())
+        }
+        val category = Categorizer.fromSite(crumbs) ?: Categorizer.fromName(title, brand, size)
+        return if (secAl != null) {
+            Deal(
+                Market.MIGROS, title, brand, size, price = secAl, image = image, link = link, dateLabel = label,
+                oldPrice = if (shown > 0) money(shown) else "", discount = "", category = category, note = SECAL_NOTE
+            ).let { d -> d.copy(discount = pct(shown, d.priceValue)) }
+        } else {
+            Deal(
+                Market.MIGROS, title, brand, size, price = money(shown), image = image, link = link, dateLabel = label,
+                oldPrice = if (regular > shown + 0.001) money(regular) else "",
+                discount = if (regular > shown + 0.001) "%" + o.optInt("discountRate").takeIf { it > 0 }?.toString().orEmpty()
+                    .ifEmpty { Math.round((regular - shown) / regular * 100).toString() } else "",
+                category = category
+            )
+        }
+    }
+
+    private fun pct(old: Double, now: Double?): String {
+        if (now == null || old <= now) return ""
+        return "%" + Math.round((old - now) / old * 100)
     }
 }

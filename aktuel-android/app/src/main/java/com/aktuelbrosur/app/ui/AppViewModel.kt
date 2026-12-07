@@ -15,6 +15,11 @@ import com.aktuelbrosur.app.data.ListItem
 import com.aktuelbrosur.app.data.ShoppingList
 import com.aktuelbrosur.app.data.Market
 import com.aktuelbrosur.app.data.SokSource
+import com.aktuelbrosur.app.data.MigrosSource
+import com.aktuelbrosur.app.data.Comparer
+import com.aktuelbrosur.app.data.Basket
+import com.aktuelbrosur.app.data.SearchEngine
+import com.aktuelbrosur.app.data.fold
 import com.aktuelbrosur.app.data.Store
 import com.aktuelbrosur.app.data.StoreFinder
 import com.aktuelbrosur.app.notif.Reminder
@@ -48,7 +53,9 @@ data class UiState(
     /** Listem: seçilen ürünler */
     val list: List<ListItem> = emptyList(),
     val remindEvening: Boolean = true,
-    val remindMorning: Boolean = true
+    val remindMorning: Boolean = true,
+    /** Arama geçmişi (telefonda), en yenisi başta */
+    val searchHistory: List<String> = emptyList()
 ) {
     private val listKeys: Set<String> by lazy { list.map { it.key }.toSet() }
     fun inList(d: Deal): Boolean = d.key in listKeys
@@ -74,13 +81,32 @@ data class UiState(
     fun expected(g: DealGroup): Int = counts[g.key] ?: g.products.size
 
     fun nearest(market: Market): Store? = stores.firstOrNull { it.market == market }
+
+    /** Fiyat karşılaştırma indeksi (katalog değişince yeniden kurulur) */
+    val comparer: Comparer get() = Indexes.of(deals).first
+    /** Arama indeksi */
+    val search: SearchEngine get() = Indexes.of(deals).second
+    /** Akıllı sepet hesabı */
+    val basket: Basket by lazy { Basket.build(list, comparer, DateLabels.today()) }
 }
 
 private const val LIST_PREFIX = "L|"
 
+/** Katalog aynı kaldıkça indeksler bir kez kurulur. */
+private object Indexes {
+    private var key: List<Deal>? = null
+    private var value: Pair<Comparer, SearchEngine>? = null
+    @Synchronized fun of(deals: List<Deal>): Pair<Comparer, SearchEngine> {
+        val v = value
+        if (v != null && key === deals) return v
+        return (Comparer(deals) to SearchEngine(deals)).also { key = deals; value = it }
+    }
+}
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val cache = Cache(app)
     private val shopping = ShoppingList(app)
+    private val searchPrefs = app.getSharedPreferences("arama", android.content.Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
@@ -91,7 +117,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 reminders = Reminders.list(app),
                 list = shopping.load(),
                 remindEvening = shopping.remindEvening,
-                remindMorning = shopping.remindMorning
+                remindMorning = shopping.remindMorning,
+                searchHistory = searchPrefs.getString("h", "").orEmpty().split("\n").filter { s -> s.isNotBlank() }
             )
         }
         cache.load()?.let { snap ->
@@ -128,7 +155,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val bim = async { BimSource.fetch(onRetry) }
             val sok = async { SokSource.fetch(onRetry) }
-            val results: List<CatalogResult> = listOf(bim.await(), sok.await())
+            val migros = async { MigrosSource.fetch(onRetry) }
+            val results: List<CatalogResult> = listOf(bim.await(), sok.await(), migros.await())
 
             val old = _state.value.deals
             val oldCounts = _state.value.counts
@@ -182,6 +210,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------------------ Arama geçmişi
+
+    fun addSearchHistory(q: String) {
+        val next = (listOf(q) + _state.value.searchHistory.filterNot { fold(it) == fold(q) || fold(q).startsWith(fold(it)) }).take(10)
+        saveHistory(next)
+    }
+
+    fun removeSearchHistory(q: String) = saveHistory(_state.value.searchHistory - q)
+
+    private fun saveHistory(h: List<String>) {
+        searchPrefs.edit().putString("h", h.joinToString("\n")).apply()
+        _state.update { it.copy(searchHistory = h) }
+    }
+
     // ------------------------------------------------------------ Listem
 
     fun toggleInList(d: Deal) {
@@ -189,6 +231,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val next = if (cur.any { it.key == d.key }) cur.filterNot { it.key == d.key } else cur + ListItem(d)
         saveList(next)
     }
+
+    /** Sepette bu ürünü seçilen marketten almaya kilitle (null = kilidi kaldır) */
+    fun setLock(key: String, locked: Boolean) =
+        saveList(_state.value.list.map { if (it.key == key) it.copy(locked = locked) else it })
 
     fun setBought(key: String, bought: Boolean) =
         saveList(_state.value.list.map { if (it.key == key) it.copy(bought = bought) else it })

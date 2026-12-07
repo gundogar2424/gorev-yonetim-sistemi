@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = appBuild
-        versionName = "1.0.$appBuild"
+        versionName = "1.5.0"
         vectorDrawables { useSupportLibrary = true }
     }
 

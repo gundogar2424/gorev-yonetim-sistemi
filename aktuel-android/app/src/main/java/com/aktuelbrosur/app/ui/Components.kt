@@ -120,6 +120,9 @@ fun DealCard(
                         textDecoration = TextDecoration.LineThrough, modifier = Modifier.padding(top = 2.dp)
                     )
                 }
+                if (deal.note.isNotBlank()) {
+                    Text(deal.note, fontSize = 10.sp, color = Color(0xFF6B7280), lineHeight = 12.sp, maxLines = 2)
+                }
                 if (deal.price.isNotBlank()) {
                     Text(
                         deal.price, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold,

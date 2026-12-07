@@ -56,12 +56,15 @@ import com.aktuelbrosur.app.ui.WeekScreen
 sealed interface Route {
     data class Group(val key: String, val category: com.aktuelbrosur.app.data.Category? = null) : Route
     data class Web(val title: String, val url: String) : Route
+    data class Product(val deal: com.aktuelbrosur.app.data.Deal) : Route
 }
 
 /** Alt sekmeden açılan sayfaları açmak için ortak işlevler. */
 class Nav(val open: (Route) -> Unit) {
     fun web(title: String, url: String) = open(Route.Web(title, url))
     fun group(key: String, category: com.aktuelbrosur.app.data.Category? = null) = open(Route.Group(key, category))
+    /** Ürüne dokununca: Fiyat Karşılaştır */
+    fun product(deal: com.aktuelbrosur.app.data.Deal) = open(Route.Product(deal))
 }
 
 private val Colors = lightColorScheme(
@@ -133,6 +136,10 @@ private fun App(vm: AppViewModel) {
         }
         is Route.Web -> {
             WebScreen(top.title, top.url, vm, nav, onBack = { stack.removeAt(stack.lastIndex) })
+            return
+        }
+        is Route.Product -> {
+            com.aktuelbrosur.app.ui.CompareScreen(state, vm, top.deal, nav, onBack = { stack.removeAt(stack.lastIndex) })
             return
         }
         null -> Unit

@@ -40,6 +40,15 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.aktuelbrosur.app.data.Basket
+import com.aktuelbrosur.app.data.BasketRow
 import com.aktuelbrosur.app.data.DateLabels
 import com.aktuelbrosur.app.data.ListItem
 import com.aktuelbrosur.app.data.Market
@@ -70,12 +79,12 @@ fun ListButton(inList: Boolean, modifier: Modifier = Modifier, onClick: () -> Un
     }
 }
 
-private fun money(v: Double) = String.format(Locale("tr", "TR"), "%,.2f ₺", v)
 
 /** Listem: seçilen ürünler gün ve markete göre. */
 @Composable
 fun ListScreen(state: UiState, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) {
     val ctx = LocalContext.current
+    var mode by rememberSaveable { mutableIntStateOf(0) }
     val today = DateLabels.today()
     // Gün+market grupları: önce yaklaşanlar, sonra tarihsizler, en sonda geçmişler
     val groups = state.list.groupBy { it.deal.market to it.deal.start }
@@ -94,6 +103,25 @@ fun ListScreen(state: UiState, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) 
                 if (state.list.isEmpty()) "Kataloglardan alacağın ürünleri seç"
                 else "${state.list.count { !it.bought }} ürün alınacak · ${state.list.count { it.bought }} alındı"
             )
+        }
+
+        if (state.list.any { !it.bought }) {
+            item { BasketSummary(state.basket) }
+            item {
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("Marketlere göre") })
+                    FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("En ucuz sepete göre") })
+                }
+            }
+        }
+
+        if (mode == 1 && state.list.any { !it.bought }) {
+            val b = state.basket
+            val byMarket = b.rows.groupBy { it.chosen?.deal?.market }
+                .toList().sortedWith(compareBy({ it.first == null }, { it.first?.label ?: "" }))
+            byMarket.forEach { (m, rows) ->
+                item(key = "sepet|${m?.name}") { CheapCard(m, rows, vm, nav) }
+            }
         }
 
         item { RemindSettings(state, vm) }
@@ -115,7 +143,7 @@ fun ListScreen(state: UiState, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) 
             }
         }
 
-        groups.forEach { (k, items) ->
+        if (mode == 0) groups.forEach { (k, items) ->
             val (market, day) = k
             item(key = "${market.name}|$day") { DayCard(market, day, items, today, vm, nav, onShare = { shareText(ctx, listShareText(market, day, items)) }) }
         }
@@ -195,7 +223,7 @@ private fun DayCard(
             items.sortedBy { it.bought }.forEach { item ->
                 val d = item.deal
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp).clickable { if (d.link.isNotEmpty()) nav.web(d.title, d.link) },
+                    Modifier.fillMaxWidth().padding(top = 6.dp).clickable { nav.product(d) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(checked = item.bought, onCheckedChange = { vm.setBought(item.key, it) })
@@ -233,4 +261,117 @@ private fun listShareText(market: Market, day: LocalDate?, items: List<ListItem>
     }
     val total = items.filter { !it.bought }.mapNotNull { it.deal.priceValue }.sum()
     return "$head\n\n$lines" + (if (total > 0) "\n\nToplam: ${money(total)}" else "")
+}
+
+
+private val GREEN = Color(0xFF16A34A)
+
+/** Akıllı sepet özeti: "Tek marketten al" ve "Karışık en ucuz". */
+@Composable
+private fun BasketSummary(b: Basket) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Tek marketten al", fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+                val s = b.single
+                if (s == null) {
+                    Text("Fiyatlı ürün yok", fontSize = 14.sp)
+                } else {
+                    MarketBadge(s.market, Modifier.padding(top = 4.dp))
+                    Text(money(s.total), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
+                    Text(
+                        if (s.complete) "Bütün ürünler bu markette" else "${s.covered} / ${s.of} ürün bu markette; hepsini tutan market yok",
+                        fontSize = 11.sp, color = if (s.complete) Color(0xFF6B7280) else Color(0xFFB45309)
+                    )
+                }
+            }
+        }
+        Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4))) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Karışık en ucuz", fontSize = 12.sp, color = Color(0xFF166534), fontWeight = FontWeight.SemiBold)
+                Text(money(b.mixedTotal), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF166534), modifier = Modifier.padding(top = 4.dp))
+                Text("${b.mixedMarkets} market", fontSize = 12.sp, color = Color(0xFF166534))
+                val save = b.saving
+                Text(
+                    when {
+                        save == null -> "Tek market kıyası yok"
+                        save > 0.004 -> "Tek markete göre ${money(save)} kâr"
+                        else -> "Tek market zaten en ucuz"
+                    },
+                    fontSize = 11.sp, color = Color(0xFF166534), fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+    if (b.unpriced > 0) {
+        Text("${b.unpriced} ürünün fiyatı yok, toplama girmedi.", fontSize = 11.sp, color = Color(0xFF9CA3AF), modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+    }
+}
+
+/** "En ucuz sepete göre": bir marketten alınacaklar. */
+@Composable
+private fun CheapCard(market: Market?, rows: List<BasketRow>, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) {
+    val total = rows.mapNotNull { it.chosen?.price }.sum()
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (market != null) MarketBadge(market) else Text("Fiyatsız ürünler", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                if (total > 0) Text(money(total), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            }
+            rows.forEach { r -> BasketLine(r, vm, nav) }
+        }
+    }
+}
+
+@Composable
+private fun BasketLine(r: BasketRow, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) {
+    val d = r.item.deal
+    val cheap = r.cheapest
+    val good = r.addedIsCheapest
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (good) Color(0xFFF0FDF4) else Color(0xFFFFFBEB)).clickable { nav.product(d) }.padding(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = r.item.bought, onCheckedChange = { vm.setBought(r.item.key, it) })
+            Column(Modifier.weight(1f)) {
+                Text(
+                    listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" "),
+                    fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Eklenen: ${d.market.label} ${r.addedPrice?.let { money(it) } ?: "fiyat yok"}",
+                    fontSize = 12.sp, color = Color(0xFF4B5563)
+                )
+                if (cheap != null) {
+                    Text(
+                        "En ucuz: ${cheap.deal.market.label} ${money(cheap.price)}" +
+                            if (good) " ✓" else " · fark ${money(r.diff)}",
+                        fontSize = 12.sp, color = if (good) GREEN else Color(0xFFB45309), fontWeight = FontWeight.SemiBold
+                    )
+                }
+                if (r.item.locked) Text("Bu marketten alınacak (kilitli)", fontSize = 11.sp, color = Color(0xFF6B7280))
+                r.similarTip?.let { t ->
+                    Text(
+                        "Öneri (benzeri): ${t.deal.market.label} ${listOf(t.deal.brand, t.deal.title, t.deal.size).filter { it.isNotBlank() }.joinToString(" ")} ${money(t.price)}",
+                        fontSize = 11.sp, color = Color(0xFF6B7280), maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Column(
+                Modifier.width(64.dp).clip(RoundedCornerShape(8.dp)).clickable { vm.setLock(r.item.key, !r.item.locked) }.padding(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    if (r.item.locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null,
+                    tint = if (r.item.locked) Color(0xFFDC2626) else Color(0xFF9CA3AF), modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    if (r.item.locked) "Kilitli" else "Bunu bu marketten al", fontSize = 9.sp, lineHeight = 10.sp,
+                    color = Color(0xFF6B7280), textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        }
+    }
 }

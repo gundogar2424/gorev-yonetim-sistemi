@@ -211,7 +211,7 @@ fun groupShareText(g: DealGroup): String {
             (if (d.price.isNotBlank()) " — ${d.price}" else "")
     }
     val more = if (g.products.size > 40) "\n…ve ${g.products.size - 40} ürün daha" else ""
-    return "$head\n\n$lines$more\n\n${g.market.links.first().second}"
+    return "$head\n\n$lines$more\n\n${g.market.site}"
 }
 
 /** Tek ürünün paylaşım metni; bağlantı marketin kendi ürün sayfasıdır. */
@@ -219,5 +219,5 @@ fun dealShareText(d: Deal): String {
     val name = listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" ")
     val day = d.start?.let { DateLabels.pretty(it) } ?: d.dateLabel
     val price = if (d.oldPrice.isNotBlank()) "${d.oldPrice} yerine ${d.price}" else d.price
-    return "${d.market.label} · $day\n$name${if (price.isNotBlank()) " — $price" else ""}\n${d.link.ifBlank { d.market.links.first().second }}"
+    return "${d.market.label} · $day\n$name${if (price.isNotBlank()) " — $price" else ""}\n${d.link.ifBlank { d.market.site }}"
 }

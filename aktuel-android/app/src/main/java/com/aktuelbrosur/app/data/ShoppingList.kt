@@ -5,7 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Kullanıcının seçtiği (alınacak) ürün. */
-data class ListItem(val deal: Deal, val bought: Boolean = false, val addedAt: Long = System.currentTimeMillis()) {
+data class ListItem(
+    val deal: Deal,
+    val bought: Boolean = false,
+    val addedAt: Long = System.currentTimeMillis(),
+    /** Akıllı sepette "Bunu bu marketten al" kilidi */
+    val locked: Boolean = false
+) {
     val key: String get() = deal.key
 }
 
@@ -18,13 +24,13 @@ class ShoppingList(context: Context) {
         (0 until arr.length()).mapNotNull { i ->
             val o = arr.getJSONObject(i)
             val d = dealFromJson(o.getJSONObject("d")) ?: return@mapNotNull null
-            ListItem(d, o.optBoolean("b"), o.optLong("at"))
+            ListItem(d, o.optBoolean("b"), o.optLong("at"), o.optBoolean("lk"))
         }
     }.getOrDefault(emptyList())
 
     fun save(items: List<ListItem>) {
         val arr = JSONArray()
-        items.forEach { arr.put(JSONObject().put("d", dealToJson(it.deal)).put("b", it.bought).put("at", it.addedAt)) }
+        items.forEach { arr.put(JSONObject().put("d", dealToJson(it.deal)).put("b", it.bought).put("at", it.addedAt).put("lk", it.locked)) }
         prefs.edit().putString("items", arr.toString()).apply()
     }
 
