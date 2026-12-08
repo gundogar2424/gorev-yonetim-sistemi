@@ -74,7 +74,7 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     val marketGroups = state.groups.filter { filter == null || it.market.name == filter }
     // Market + kategori birlikte: kategoride ürünü olmayan aktüel günleri gizlenir
     val groups = if (gcat == null) marketGroups else marketGroups.filter { g -> g.products.any { it.category == gcat } }
-    val noData = filter?.let { f -> Market.entries.firstOrNull { it.name == f } }?.takeIf { m -> state.deals.none { it.market == m } }
+    val noData = filter?.let { f -> Market.entries.firstOrNull { it.name == f } }?.takeIf { m -> state.visible.none { it.market == m } }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -89,8 +89,8 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     if (state.offline) ErrorRow("Eski katalog, internet yokken gösteriliyor")
-                    state.progress?.let { ErrorRow(it) }
-                    state.errors.forEach { (m, msg) -> ErrorRow("${m.label}: $msg") }
+                    state.progress?.let { ErrorRow(it, red = true) }
+                    state.errors.forEach { (m, msg) -> ErrorRow("${m.label}: $msg", red = true) }
                 }
             }
         }
@@ -100,22 +100,29 @@ fun WeekScreen(state: UiState, vm: AppViewModel, nav: Nav) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
                         FilterChip(selected = filter == null, onClick = { filter = null },
-                            label = { Text("Hepsi (${state.deals.count { !it.posterOnly }})") })
+                            label = { Text("Tümü (${state.visible.count { !it.posterOnly }})") })
                     }
-                    items(Market.entries.filter { it.productMarket }) { m ->
-                        val n = state.deals.count { it.market == m && !it.posterOnly }
+                    items(Market.entries.filter { it.productMarket && it !in state.hiddenMarkets }) { m ->
+                        val n = state.visible.count { it.market == m && !it.posterOnly }
                         FilterChip(
                             selected = filter == m.name, onClick = { filter = if (filter == m.name) null else m.name },
                             label = { Text(if (n > 0) "${m.label} ($n)" else m.label) }
                         )
                     }
                 }
-                CategoryChips(marketGroups.flatMap { it.products }, gcat, { gcat = it }, Modifier.padding(top = 4.dp))
+                val shownProducts = marketGroups.flatMap { it.products }
+                CategoryChips(shownProducts, gcat, { gcat = it }, Modifier.padding(top = 4.dp))
+                Text(
+                    "Toplam ${shownProducts.size} ürün" + (filter?.let { f -> " · " + (Market.entries.firstOrNull { it.name == f }?.label ?: "") } ?: " · ${marketGroups.map { it.market }.toSet().size} market") +
+                        (gcat?.let { " · ${it.label}: ${shownProducts.count { d -> d.category == it }}" } ?: ""),
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF374151),
+                    modifier = Modifier.padding(start = 16.dp, top = 6.dp)
+                )
             }
         }
 
         if (noData != null) {
-            item { Text(unavailableText(noData), color = Color(0xFF4B5563), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp)) }
+            item { Text(unavailableText(noData, state.sourceNotes[noData]), color = Color(0xFF4B5563), fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp)) }
         }
 
         if (groups.isEmpty() && noData == null) {
@@ -172,14 +179,15 @@ private fun Header(state: UiState, onRefresh: () -> Unit) {
 }
 
 @Composable
-fun ErrorRow(text: String) {
+fun ErrorRow(text: String, red: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFFEF3C7)).padding(10.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (red) Color(0xFFFEE2E2) else Color(0xFFFEF3C7)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.WarningAmber, null, tint = Color(0xFFB45309), modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.WarningAmber, null, tint = if (red) Color(0xFFDC2626) else Color(0xFFB45309), modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text, fontSize = 13.sp, color = Color(0xFF78350F))
+        Text(text, fontSize = 13.sp, color = if (red) Color(0xFF991B1B) else Color(0xFF78350F), fontWeight = if (red) FontWeight.SemiBold else null)
     }
 }
 
@@ -257,13 +265,10 @@ fun CountLine(g: DealGroup, state: UiState, color: Color = Color(0xFF6B7280)) {
     }
 }
 
-/** Ürünleri okunamayan market için dürüst açıklama. */
-fun unavailableText(m: Market): String = when (m) {
-    Market.CARREFOUR -> "CarrefourSA ürünleri okunamıyor: sitesi otomatik okumayı bot korumasıyla engelliyor (erişim reddedildi). Korumayı aşmıyoruz; bu yüzden CarrefourSA kartı yok."
-    Market.ANPA -> "Anpa Gross ürünleri okunamıyor: ürün ya da kampanya listesi yayınlayan resmi bir sitesi bulunamadı."
-    Market.ESSEN -> "Essen Market ürünleri okunamıyor: kampanyalar yalnızca broşür resmi olarak başka sitelerde yayınlanıyor. Resimden okunan ürünlerin tam olduğu bir sayıyla kanıtlanamadığı için eklenmedi."
-    else -> "${m.label} kataloğu şu an yok. Güncelle'ye basın."
-}
+/** Ürünü olmayan market için dürüst açıklama. */
+fun unavailableText(m: Market, note: String? = null): String =
+    "${m.label}: bu hafta geçerli ürün listesi alınamadı. Havuzdaki kaynaklar denendi" +
+        (if (!note.isNullOrBlank()) " ($note)" else "") + ". Güncelle'ye basın."
 
 fun groupTitle(g: DealGroup): String = when {
     g.start != null && g.end == null -> DateLabels.pretty(g.start)
@@ -284,7 +289,10 @@ fun StatusPill(g: DealGroup, today: LocalDate) {
     }
     val e = g.end
     when {
-        e != null && !today.isBefore(s) && !today.isAfter(e) -> Pill("Şu an geçerli", Color(0xFFDCFCE7), Color(0xFF166534))
+        e != null && !today.isBefore(s) && !today.isAfter(e) -> Pill(
+            "Şu an geçerli · " + (if (e == today) "bugün bitiyor" else "${java.time.temporal.ChronoUnit.DAYS.between(today, e)} gün sonra bitiyor"),
+            Color(0xFFDCFCE7), Color(0xFF166534)
+        )
         s.isAfter(today) -> Pill(DateLabels.relative(s, today), Color(0xFFFEE2E2), Color(0xFFB91C1C))
         s == today -> Pill("Bugün başladı", Color(0xFFDCFCE7), Color(0xFF166534))
         else -> Pill(DateLabels.relative(s, today) + " · stoklarla sınırlı", Color(0xFFF3F4F6), Color(0xFF4B5563))

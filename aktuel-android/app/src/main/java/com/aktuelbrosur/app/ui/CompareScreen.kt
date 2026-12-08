@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -63,7 +64,10 @@ fun validityText(d: Deal, today: LocalDate): String {
 fun CompareScreen(state: UiState, vm: AppViewModel, deal: Deal, nav: Nav, onBack: () -> Unit) {
     val today = DateLabels.today()
     val res = remember(deal.key, state.deals) { state.comparer.compare(deal, today) }
-    val me = remember(deal.key) { Item(deal) }
+    val me = remember(deal.key, state.deals) { state.comparer.item(deal) }
+    val listItem = state.list.firstOrNull { it.key == deal.key }
+    // Resim görüntüleyicide kaydırılacak ürünler: aynı aktüeldeki ürünler
+    val siblings = remember(deal.key, state.deals) { state.visible.filter { it.market == deal.market && it.dateLabel == deal.dateLabel && !it.posterOnly } }
     val myPrice = deal.priceValue
     // Aynısı tablosu: bu ürün + diğer marketlerdeki aynısı, ucuzdan pahalıya
     val sameRows = (listOf(me) + res.same).filter { it.price != null }.sortedBy { it.price }
@@ -75,7 +79,7 @@ fun CompareScreen(state: UiState, vm: AppViewModel, deal: Deal, nav: Nav, onBack
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Geri", tint = Color.White) }
-            Text("Fiyat Karşılaştır", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("Ürün Detay", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (deal.link.isNotEmpty()) {
                 IconButton(onClick = { nav.web(deal.title, deal.link) }) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Sitede aç", tint = Color.White)
@@ -84,38 +88,86 @@ fun CompareScreen(state: UiState, vm: AppViewModel, deal: Deal, nav: Nav, onBack
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(96.dp)) { DealImage(deal.image, Modifier.fillMaxSize()) }
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            RowSpaced { MarketBadge(deal.market); CategoryTag(deal.category) }
-                            if (deal.brand.isNotBlank()) Text(deal.brand, fontSize = 12.sp, color = Color(0xFF6B7280), modifier = Modifier.padding(top = 4.dp))
-                            Text(deal.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                            if (deal.size.isNotBlank()) Text(deal.size, fontSize = 12.sp, color = Color(0xFF6B7280))
-                            Text(validityText(deal, today), fontSize = 12.sp, color = Color(0xFF166534))
-                            if (deal.note.isNotBlank()) Text(deal.note, fontSize = 11.sp, color = Color(0xFF6B7280))
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                                if (deal.price.isNotBlank()) Text(deal.price, fontWeight = FontWeight.ExtraBold, color = Color(0xFFDC2626), fontSize = 18.sp)
-                                if (deal.oldPrice.isNotBlank()) Text(
-                                    "  ${deal.oldPrice}", fontSize = 12.sp, color = Color(0xFF9CA3AF), textDecoration = TextDecoration.LineThrough
-                                )
-                                if (deal.discount.isNotBlank()) Text("  ${deal.discount}", fontSize = 12.sp, color = GREEN, fontWeight = FontWeight.Bold)
-                            }
-                            me.unitPrice?.let { Text("${me.qty!!.perLabel}: ${money(it)}", fontSize = 12.sp, color = Color(0xFF6B7280)) }
-                        }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB))
+                ) {
+                    // Büyük resim: dokununca tam ekran (iki parmakla büyütme, kaydırarak diğer ürünler)
+                    Box(
+                        Modifier.fillMaxWidth().height(260.dp).background(Color.White)
+                            .clickable(enabled = deal.image.isNotBlank()) { nav.images(siblings, deal) }
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DealImage(deal.image, Modifier.fillMaxSize())
+                        if (deal.discount.isNotBlank()) Text(
+                            deal.discount, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp,
+                            modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(6.dp)).background(GREEN).padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                        if (deal.image.isBlank()) Text(
+                            "Bu kaynak ürün resmi yayınlamıyor", fontSize = 11.sp, color = Color(0xFF9CA3AF),
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
                     }
-                    ListButton(state.inList(deal), Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) { vm.toggleInList(deal) }
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        RowSpaced { MarketBadge(deal.market); CategoryTag(deal.category) }
+                        if (deal.brand.isNotBlank()) Text(deal.brand, fontSize = 12.sp, color = Color(0xFF6B7280), modifier = Modifier.padding(top = 4.dp))
+                        Text(deal.title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                        if (deal.size.isNotBlank()) Text("Gramaj: ${deal.size}", fontSize = 13.sp, color = Color(0xFF4B5563))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                            if (deal.price.isNotBlank()) Text(deal.price, fontWeight = FontWeight.ExtraBold, color = Color(0xFFDC2626), fontSize = 22.sp)
+                            else Text("Fiyat kaynakta yazmıyor", color = Color(0xFF9CA3AF))
+                            if (deal.oldPrice.isNotBlank()) Text(
+                                "  ${deal.oldPrice}", fontSize = 13.sp, color = Color(0xFF9CA3AF), textDecoration = TextDecoration.LineThrough
+                            )
+                            if (deal.discount.isNotBlank()) Text("  ${deal.discount} indirim", fontSize = 13.sp, color = GREEN, fontWeight = FontWeight.Bold)
+                        }
+                        me.unitPrice?.let { Text("${me.qty!!.perLabel} fiyatı: ${money(it)}", fontSize = 13.sp, color = Color(0xFF4B5563)) }
+                        Text(
+                            "Kampanya: " + dateRangeText(deal) + (deal.end?.let { e -> " (bitiş ${DateLabels.pretty(e)})" } ?: ""),
+                            fontSize = 13.sp, color = Color(0xFF166534), modifier = Modifier.padding(top = 2.dp)
+                        )
+                        if (deal.note.isNotBlank()) Text(deal.note, fontSize = 12.sp, color = Color(0xFF6B7280))
+                        Text(sourceText(deal), fontSize = 11.sp, color = Color(0xFF9CA3AF))
+                    }
+                    ListButton(state.inList(deal), Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) { vm.toggleInList(deal) }
+                    // Ürün başına hatırlatma
+                    val start = deal.start
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("🔔 Hatırlat", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(
+                                when {
+                                    start == null -> "Başlangıç tarihi yok (şu an geçerli); hatırlatma gerekmez"
+                                    start.isBefore(today) -> "Kampanya başladı; hatırlatma zamanı geçti"
+                                    !state.notifications -> "Bildirimler Ayarlar'dan kapalı"
+                                    else -> "${DateLabels.pretty(start.minusDays(1))} 20:00 ve ${DateLabels.pretty(start)} 08:30"
+                                },
+                                fontSize = 11.sp, color = Color(0xFF6B7280)
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = listItem?.remind == true && start != null,
+                            enabled = start != null && !start.isBefore(today),
+                            onCheckedChange = { vm.setItemRemind(deal, it) }
+                        )
+                    }
                 }
             }
 
-            item { SectionTitle("Aynısı", Modifier.padding(top = 8.dp)) }
+            item {
+                Column(Modifier.padding(top = 8.dp)) {
+                    SectionTitle("Fiyat Karşılaştırma · Aynı Ürün")
+                    Text("Aynı marka, aynı ad ve gramaj; diğer marketlerde aynı günlerde kampanyada.", fontSize = 12.sp, color = Color(0xFF6B7280))
+                }
+            }
             if (res.same.isEmpty()) {
-                item { EmptyNote("Bu ürün sadece ${deal.market.label}'de kampanyada.") }
+                item { EmptyNote("Bu ürün sadece ${deal.market.label}'de kampanyada." + if (res.similar.isNotEmpty()) " Benzer ürünler aşağıda." else "") }
             } else {
                 items(sameRows, key = { "s|" + it.deal.key }) { it ->
                     CompareRow(
                         it.deal, it.price!!, diff = it.price - (myPrice ?: it.price), isCheapest = it.price <= (cheapest ?: 0.0) + 0.001,
-                        isThis = it.deal.key == deal.key, unit = null, inList = state.inList(it.deal),
+                        isThis = it.deal.key == deal.key, unit = it.unitPrice?.let { u -> "${it.qty!!.perLabel}: ${money(u)}" }, inList = state.inList(it.deal),
                         onToggle = { vm.toggleInList(it.deal) }, onOpen = { if (it.deal.key != deal.key) nav.product(it.deal) }
                     )
                 }
@@ -123,7 +175,7 @@ fun CompareScreen(state: UiState, vm: AppViewModel, deal: Deal, nav: Nav, onBack
 
             item {
                 Column(Modifier.padding(top = 8.dp)) {
-                    SectionTitle("Benzeri")
+                    SectionTitle("Benzer (başka markalar)")
                     Text("Aynı türde, aynı anda kampanyada olan ürünler; ${me.qty?.perLabel ?: "birim"} fiyatına göre ucuzdan pahalıya.",
                         fontSize = 12.sp, color = Color(0xFF6B7280))
                 }
@@ -174,14 +226,15 @@ private fun CompareRow(
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 RowSpaced {
                     MarketBadge(d.market)
-                    if (isCheapest) Pill("En ucuz", GREEN, Color.White)
+                    if (isCheapest) Pill("En Ucuz", GREEN, Color.White)
                     if (isThis) Text("bu ürün", fontSize = 11.sp, color = Color(0xFF6B7280))
                 }
                 Text(
                     listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" "),
                     fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
                 )
-                Text(validityText(d, today), fontSize = 11.sp, color = Color(0xFF6B7280))
+                if (d.size.isNotBlank()) Text("Gramaj: ${d.size}", fontSize = 11.sp, color = Color(0xFF6B7280))
+                Text(dateRangeText(d) + (d.end?.let { e -> " · bitiş ${DateLabels.pretty(e)}" } ?: ""), fontSize = 11.sp, color = Color(0xFF166534))
                 if (d.note.isNotBlank()) Text(d.note, fontSize = 10.sp, color = Color(0xFF9CA3AF))
                 if (unit != null) Text(unit, fontSize = 11.sp, color = Color(0xFF6B7280))
             }

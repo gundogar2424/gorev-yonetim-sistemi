@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -125,6 +127,8 @@ fun ListScreen(state: UiState, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) 
         }
 
         item { RemindSettings(state, vm) }
+        // Kurulu hatırlatmaların listesi
+        item { RemindersCard(state, vm) }
 
         if (state.list.isEmpty()) {
             item {
@@ -186,7 +190,7 @@ private fun DayCard(
     onShare: () -> Unit
 ) {
     val left = items.filter { !it.bought }
-    val total = left.mapNotNull { it.deal.priceValue }.sum()
+    val total = left.sumOf { (it.deal.priceValue ?: 0.0) * it.qty }
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,7 +211,7 @@ private fun DayCard(
                         fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp)
                     )
                     Text(
-                        "${left.size} ürün alınacak" + if (total > 0) " · toplam ${money(total)}" else "",
+                        "${left.size} ürün (${left.sumOf { it.qty }} adet) alınacak" + if (total > 0) " · toplam ${money(total)}" else "",
                         fontSize = 13.sp, color = Color(0xFF6B7280)
                     )
                     if (day == null) {
@@ -241,8 +245,28 @@ private fun DayCard(
                             CategoryTag(d.category)
                             if (d.size.isNotBlank()) Text("  ${d.size}", fontSize = 12.sp, color = Color(0xFF6B7280), maxLines = 1)
                         }
+                        Text(dateRangeText(d), fontSize = 11.sp, color = Color(0xFF166534))
+                        // Adet: − 2 +
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            QtyButton("−", item.qty > 1) { vm.setQty(item.key, item.qty - 1) }
+                            Text("${item.qty} adet", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 6.dp))
+                            QtyButton("+", item.qty < 99) { vm.setQty(item.key, item.qty + 1) }
+                            if (d.start != null && !d.start.isBefore(today)) {
+                                IconButton(onClick = { vm.setItemRemind(d, !item.remind) }) {
+                                    Icon(
+                                        if (item.remind) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                                        if (item.remind) "Hatırlatmayı kapat" else "Hatırlatmayı aç",
+                                        tint = if (item.remind) Color(0xFFDC2626) else Color(0xFF9CA3AF), modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
-                    if (d.price.isNotBlank()) Text(d.price, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 14.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (d.price.isNotBlank()) Text(d.price, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 14.sp)
+                        val p = d.priceValue
+                        if (p != null && item.qty > 1) Text("= ${money(p * item.qty)}", fontSize = 11.sp, color = Color(0xFF6B7280))
+                    }
                     IconButton(onClick = { vm.removeFromList(item.key) }) {
                         Icon(Icons.Outlined.Close, "Listeden çıkar", tint = Color(0xFF9CA3AF), modifier = Modifier.size(18.dp))
                     }
@@ -252,14 +276,26 @@ private fun DayCard(
     }
 }
 
+@Composable
+private fun QtyButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (enabled) Color(0xFFFEE2E2) else Color(0xFFF3F4F6))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, fontWeight = FontWeight.Bold, color = if (enabled) Color(0xFFB91C1C) else Color(0xFF9CA3AF))
+    }
+}
+
 private fun listShareText(market: Market, day: LocalDate?, items: List<ListItem>): String {
     val head = "${market.label} alışveriş listem" + (day?.let { " · ${DateLabels.pretty(it)}" } ?: "")
     val lines = items.filter { !it.bought }.joinToString("\n") { i ->
         val d = i.deal
-        "• " + listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" ") +
+        "• " + (if (i.qty > 1) "${i.qty} × " else "") + listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" ") +
             (if (d.price.isNotBlank()) " — ${d.price}" else "")
     }
-    val total = items.filter { !it.bought }.mapNotNull { it.deal.priceValue }.sum()
+    val total = items.filter { !it.bought }.sumOf { (it.deal.priceValue ?: 0.0) * it.qty }
     return "$head\n\n$lines" + (if (total > 0) "\n\nToplam: ${money(total)}" else "")
 }
 
@@ -272,7 +308,7 @@ private fun BasketSummary(b: Basket) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.padding(12.dp)) {
-                Text("Tek marketten al", fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
+                Text("Tek Market En Ucuz Toplam", fontSize = 12.sp, color = Color(0xFF6B7280), fontWeight = FontWeight.SemiBold)
                 val s = b.single
                 if (s == null) {
                     Text("Fiyatlı ürün yok", fontSize = 14.sp)
@@ -288,14 +324,14 @@ private fun BasketSummary(b: Basket) {
         }
         Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = Color(0xFFF0FDF4))) {
             Column(Modifier.padding(12.dp)) {
-                Text("Karışık en ucuz", fontSize = 12.sp, color = Color(0xFF166534), fontWeight = FontWeight.SemiBold)
+                Text("Karışık En Ucuz Toplam", fontSize = 12.sp, color = Color(0xFF166534), fontWeight = FontWeight.SemiBold)
                 Text(money(b.mixedTotal), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF166534), modifier = Modifier.padding(top = 4.dp))
-                Text("${b.mixedMarkets} market", fontSize = 12.sp, color = Color(0xFF166534))
+                Text("${b.mixedMarkets} market · ${b.rows.size} ürün · ${b.pieces} adet", fontSize = 12.sp, color = Color(0xFF166534))
                 val save = b.saving
                 Text(
                     when {
                         save == null -> "Tek market kıyası yok"
-                        save > 0.004 -> "Tek markete göre ${money(save)} kâr"
+                        save > 0.004 -> "Tek markete göre ${money(save)} tasarruf"
                         else -> "Tek market zaten en ucuz"
                     },
                     fontSize = 11.sp, color = Color(0xFF166534), fontWeight = FontWeight.Bold
@@ -311,7 +347,7 @@ private fun BasketSummary(b: Basket) {
 /** "En ucuz sepete göre": bir marketten alınacaklar. */
 @Composable
 private fun CheapCard(market: Market?, rows: List<BasketRow>, vm: AppViewModel, nav: com.aktuelbrosur.app.Nav) {
-    val total = rows.mapNotNull { it.chosen?.price }.sum()
+    val total = rows.sumOf { (it.chosen?.price ?: 0.0) * it.qty }
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,7 +377,7 @@ private fun BasketLine(r: BasketRow, vm: AppViewModel, nav: com.aktuelbrosur.app
                     fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "Eklenen: ${d.market.label} ${r.addedPrice?.let { money(it) } ?: "fiyat yok"}",
+                    (if (r.qty > 1) "${r.qty} adet · " else "") + "Eklenen: ${d.market.label} ${r.addedPrice?.let { money(it) } ?: "fiyat yok"}",
                     fontSize = 12.sp, color = Color(0xFF4B5563)
                 )
                 if (cheap != null) {

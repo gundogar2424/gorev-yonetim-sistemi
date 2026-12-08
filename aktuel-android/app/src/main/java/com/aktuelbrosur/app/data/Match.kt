@@ -59,20 +59,46 @@ object Quantity {
 }
 
 /** Bir ürünün eşleştirme için hazır hali. */
-class Item(val deal: Deal) {
-    val brand = fold(deal.brand).trim()
+class Item(val deal: Deal, brands: Set<String> = emptySet()) {
+    /** Marka: kaynak vermediyse (Aktuelim, Tarım Kredi) adın başındaki bilinen markadan çıkarılır. */
+    val brand = fold(deal.brand).trim().ifEmpty { inferBrand(deal.title, brands) }
     val qty: Qty? = Quantity.parse(deal.size, deal.title)
     /** Ad kelimeleri (marka ve miktar hariç) */
     val nameWords: Set<String> = run {
-        val b = words(deal.brand).toSet()
+        val b = words(deal.brand).toSet() + words(brand)
         words(deal.title).filter { w -> w !in b && !w[0].isDigit() && w !in STOP && w.length > 1 }.map(::stem).toSet()
     }
     /** Ürünün türü: "yag", "peynir", "deterjan"… */
     val type: String? = typeOf(deal.title)
+    /** Paket adedi: "3'lü", "20'li", "6x" (yoksa 1) */
+    val pack: Int = run {
+        val f = fold("${deal.title} ${deal.size}").replace('’', '\'')
+        Regex("(\\d+)\\s*'?\\s*(?:li|lu|lı|lü|adet)\\b").findAll(f).mapNotNull { it.groupValues[1].toIntOrNull() }.firstOrNull { it in 2..500 }
+            ?: Regex("(\\d+)\\s*[x×*]\\s*\\d").find(f)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 2..500 }
+            ?: 1
+    }
+    /** Model numaraları ("KPM-7413", "65VQ90"): farklıysa aynı ürün değildir */
+    val models: Set<String> = run {
+        val f = fold(deal.title).replace(Regex("(\\d+(?:[.,]\\d+)?)\\s*(kg|gr|g|ml|lt|l|cl|cc|cm|mm|w|adet)\\b"), " ")
+        Regex("[a-z]*\\d{3,}[a-z0-9]*").findAll(f).map { it.value }.toSet()
+    }
     val price: Double? = deal.priceValue
     val unitPrice: Double? = if (price != null && qty != null && qty.amount > 0) price / qty.amount else null
 
     companion object {
+        /** "Sütaş Kefir" -> "sutas" (bilinen markalar içinden; "TK" Tarım Kredi'nin kendi markası) */
+        fun inferBrand(title: String, brands: Set<String>): String {
+            val w = words(title)
+            if (w.isEmpty()) return ""
+            if (w[0] == "tk") return "tk"
+            for (n in 3 downTo 1) {
+                if (w.size <= n) continue
+                val cand = w.take(n).joinToString(" ")
+                if (cand in brands) return cand
+            }
+            return ""
+        }
+
         private val STOP = setOf(
             "ve", "ile", "cesitleri", "cesit", "paket", "adet", "li", "lu", "lik", "the", "set", "seti", "x", "kg", "g", "gr",
             "ml", "l", "lt", "ultra", "yeni", "super", "ekstra", "klasik", "mega", "eko", "ekonomik", "buyuk", "kucuk", "boy"
@@ -174,7 +200,9 @@ data class CompareResult(val same: List<Item>, val similar: List<Item>)
 
 /** Fiyat karşılaştırma indeksi (Bu Hafta'daki tüm ürünler). */
 class Comparer(deals: List<Deal>) {
-    private val items: List<Item> = deals.filter { !it.posterOnly && it.priceValue != null }.map(::Item)
+    /** Kaynağın verdiği markalar (markasız ürünlerde marka çıkarmak için) */
+    val brands: Set<String> = deals.mapNotNull { fold(it.brand).trim().takeIf { b -> b.length > 1 && b != "diger" } }.toHashSet()
+    private val items: List<Item> = deals.filter { !it.posterOnly && it.priceValue != null }.map { Item(it, brands) }
     private val byType: Map<String, List<Item>> = items.filter { it.type != null }.groupBy { it.type!! }
     private val byBrand: Map<String, List<Item>> = items.filter { it.brand.isNotEmpty() }.groupBy { it.brand }
 
@@ -184,6 +212,8 @@ class Comparer(deals: List<Deal>) {
         val qa = a.qty
         val qb = b.qty
         if (qa != null && qb != null) { if (!qa.close(qb, 0.05)) return false } else if (qa != qb) return false
+        if (a.pack != b.pack) return false
+        if (a.models.isNotEmpty() && b.models.isNotEmpty() && a.models.intersect(b.models).isEmpty()) return false
         if (a.nameWords.isEmpty() || b.nameWords.isEmpty()) return false
         val inter = a.nameWords.intersect(b.nameWords).size
         val small = minOf(a.nameWords.size, b.nameWords.size)
@@ -192,9 +222,10 @@ class Comparer(deals: List<Deal>) {
     }
 
     fun compare(d: Deal, today: LocalDate): CompareResult {
-        val me = Item(d)
+        val me = item(d)
         val sameCandidates = if (me.brand.isNotEmpty()) byBrand[me.brand].orEmpty() else emptyList()
-        val same = sameCandidates.filter { it.deal.key != d.key && isSame(me, it) && overlapNow(d, it.deal, today) }
+        // Aynı ürün: DİĞER marketlerde (aynı marketin başka haftası sayılmaz)
+        val same = sameCandidates.filter { it.deal.market != d.market && isSame(me, it) && overlapNow(d, it.deal, today) }
             .distinctBy { it.deal.market to it.deal.key }
             .sortedBy { it.price ?: Double.MAX_VALUE }
         val sameKeys = same.map { it.deal.key }.toSet()
@@ -205,6 +236,8 @@ class Comparer(deals: List<Deal>) {
         }.sortedBy { it.unitPrice ?: it.price ?: Double.MAX_VALUE }.take(40)
         return CompareResult(same, similar)
     }
+
+    fun item(d: Deal) = Item(d, brands)
 
     private fun qtyNear(a: Qty?, b: Qty?): Boolean {
         if (a == null || b == null) return true

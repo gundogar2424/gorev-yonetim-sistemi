@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -51,12 +52,21 @@ import com.aktuelbrosur.app.ui.NearbyScreen
 import com.aktuelbrosur.app.ui.SearchScreen
 import com.aktuelbrosur.app.ui.WebScreen
 import com.aktuelbrosur.app.ui.WeekScreen
+import com.aktuelbrosur.app.ui.SettingsScreen
+import com.aktuelbrosur.app.ui.ImageViewer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 
 /** Ekranlar arası geçiş (sekmelerin üstüne açılan sayfalar). */
 sealed interface Route {
     data class Group(val key: String, val category: com.aktuelbrosur.app.data.Category? = null) : Route
     data class Web(val title: String, val url: String) : Route
     data class Product(val deal: com.aktuelbrosur.app.data.Deal) : Route
+    /** Tam ekran resim: kaydırarak diğer ürün resimleri, iki parmakla büyütme */
+    data class Images(val deals: List<com.aktuelbrosur.app.data.Deal>, val index: Int) : Route
 }
 
 /** Alt sekmeden açılan sayfaları açmak için ortak işlevler. */
@@ -65,6 +75,11 @@ class Nav(val open: (Route) -> Unit) {
     fun group(key: String, category: com.aktuelbrosur.app.data.Category? = null) = open(Route.Group(key, category))
     /** Ürüne dokununca: Fiyat Karşılaştır */
     fun product(deal: com.aktuelbrosur.app.data.Deal) = open(Route.Product(deal))
+    /** Resme dokununca tam ekran (resmi olan ürünler arasında kaydırılır) */
+    fun images(deals: List<com.aktuelbrosur.app.data.Deal>, current: com.aktuelbrosur.app.data.Deal) {
+        val withImg = deals.filter { it.image.isNotBlank() }.ifEmpty { listOf(current) }
+        open(Route.Images(withImg, withImg.indexOfFirst { it.key == current.key }.coerceAtLeast(0)))
+    }
 }
 
 private val Colors = lightColorScheme(
@@ -104,7 +119,8 @@ private val tabs = listOf(
     Tab("Bu Hafta", Icons.Outlined.CalendarMonth),
     Tab("Listem", Icons.Outlined.Checklist),
     Tab("Ara", Icons.Outlined.Search),
-    Tab("Yakınımda", Icons.Outlined.NearMe)
+    Tab("Yakınımda", Icons.Outlined.NearMe),
+    Tab("Ayarlar", Icons.Outlined.Settings)
 )
 
 @Composable
@@ -128,46 +144,59 @@ private fun App(vm: AppViewModel) {
     }
 
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
+    val pop = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
 
-    when (val top = stack.lastOrNull()) {
-        is Route.Group -> {
-            GroupScreen(state, vm, top.key, nav, top.category, onBack = { stack.removeAt(stack.lastIndex) })
-            return
-        }
-        is Route.Web -> {
-            WebScreen(top.title, top.url, vm, nav, onBack = { stack.removeAt(stack.lastIndex) })
-            return
-        }
-        is Route.Product -> {
-            com.aktuelbrosur.app.ui.CompareScreen(state, vm, top.deal, nav, onBack = { stack.removeAt(stack.lastIndex) })
-            return
-        }
-        null -> Unit
-    }
-
-    Scaffold(
-        // Üst boşluğu her ekranın kırmızı başlığı kendisi bırakır
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            NavigationBar(containerColor = Color.White) {
-                tabs.forEachIndexed { i, t ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(t.icon, null) },
-                        label = { Text(t.title, maxLines = 1, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFFEE2E2))
-                    )
+    // KURAL 6: sekmeler hep yerinde durur; açılan sayfalar ÜSTÜNE biner. Geri dönünce arama, süzgeç,
+    // kategori ve kaydırma konumu aynen kalır. Sekmeler arası geçişte de her sekmenin durumu saklanır.
+    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    androidx.compose.runtime.CompositionLocalProvider(com.aktuelbrosur.app.ui.LocalShowSource provides state.showSource) {
+        Box(Modifier.fillMaxSize()) {
+            Scaffold(
+                // Üst boşluğu her ekranın kırmızı başlığı kendisi bırakır
+                contentWindowInsets = WindowInsets(0),
+                bottomBar = {
+                    NavigationBar(containerColor = Color.White) {
+                        tabs.forEachIndexed { i, t ->
+                            NavigationBarItem(
+                                selected = tab == i,
+                                onClick = { tab = i },
+                                icon = { Icon(t.icon, null) },
+                                label = { Text(t.title, maxLines = 1, fontSize = 10.sp) },
+                                colors = NavigationBarItemDefaults.colors(indicatorColor = Color(0xFFFEE2E2))
+                            )
+                        }
+                    }
+                }
+            ) { pad ->
+                Box(Modifier.padding(pad)) {
+                    holder.SaveableStateProvider(tab) {
+                        when (tab) {
+                            0 -> WeekScreen(state, vm, nav)
+                            1 -> ListScreen(state, vm, nav)
+                            2 -> SearchScreen(state, vm, nav)
+                            3 -> NearbyScreen(state, vm)
+                            else -> SettingsScreen(state, vm)
+                        }
+                    }
                 }
             }
-        }
-    ) { pad ->
-        Box(Modifier.padding(pad)) {
-            when (tab) {
-                0 -> WeekScreen(state, vm, nav)
-                1 -> ListScreen(state, vm, nav)
-                2 -> SearchScreen(state, vm, nav)
-                else -> NearbyScreen(state, vm)
+            // Açık sayfalar: hepsi bellekte kalır, yalnızca en üstteki görünür (geri dönünce konum korunur)
+            stack.forEachIndexed { i, route ->
+                val visible = i == stack.lastIndex
+                key(route) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .then(if (visible) Modifier.background(MaterialTheme.colorScheme.background) else Modifier.graphicsLayer { alpha = 0f })
+                            .then(if (visible) Modifier.pointerInput(Unit) {} else Modifier)
+                    ) {
+                        if (visible || (route !is Route.Web && i >= stack.lastIndex - 3)) when (route) {
+                            is Route.Group -> GroupScreen(state, vm, route.key, nav, route.category, onBack = pop)
+                            is Route.Web -> WebScreen(route.title, route.url, vm, nav, onBack = pop)
+                            is Route.Product -> com.aktuelbrosur.app.ui.CompareScreen(state, vm, route.deal, nav, onBack = pop)
+                            is Route.Images -> ImageViewer(route.deals, route.index, onBack = pop)
+                        }
+                    }
+                }
             }
         }
     }

@@ -21,6 +21,8 @@ data class BasketRow(
     /** Eklenen fiyat ile en ucuz arasındaki fark */
     val diff: Double get() = (addedPrice ?: 0.0) - (cheapest?.price ?: addedPrice ?: 0.0)
     val addedIsCheapest: Boolean get() = addedPrice != null && cheapest != null && addedPrice <= cheapest!!.price + 0.001
+    /** Adet */
+    val qty: Int get() = item.qty.coerceAtLeast(1)
 }
 
 data class MarketTotal(val market: Market, val total: Double, val covered: Int, val of: Int) {
@@ -34,6 +36,8 @@ data class MarketTotal(val market: Market, val total: Double, val covered: Int, 
  * Yalnızca aynı anda geçerli kampanyalar karşılaştırılır; benzeri ürün asla yerine geçmez.
  */
 data class Basket(val rows: List<BasketRow>, val single: MarketTotal?, val mixedTotal: Double, val mixedMarkets: Int, val unpriced: Int) {
+    /** Toplam adet (alınmamış) */
+    val pieces: Int get() = rows.sumOf { it.qty }
     /** Tek market bütün ürünleri tutuyorsa karışık sepetin kazancı */
     val saving: Double? get() = single?.takeIf { it.complete }?.let { it.total - mixedTotal }
 
@@ -52,7 +56,7 @@ data class Basket(val rows: List<BasketRow>, val single: MarketTotal?, val mixed
                 }
                 val chosen = if (item.locked) added?.let { Option(d, it) } else per.values.minByOrNull { it.price }
                 // Benzeri öneri: birim fiyatı eklenenden en az %5 ucuz olan ilk benzeri
-                val me = Item(d)
+                val me = comparer.item(d)
                 val tip = res.similar.firstOrNull { o ->
                     val p = o.price ?: return@firstOrNull false
                     val mu = me.unitPrice
@@ -67,12 +71,12 @@ data class Basket(val rows: List<BasketRow>, val single: MarketTotal?, val mixed
             val totals = markets.map { m ->
                 val inM = priced.mapNotNull { r ->
                     // Başka markete kilitli ürün bu markette alınamaz
-                    if (r.item.locked && r.item.deal.market != m) null else r.perMarket[m]
+                    if (r.item.locked && r.item.deal.market != m) null else r.perMarket[m]?.let { r to it }
                 }
-                MarketTotal(m, inM.sumOf { it.price }, inM.size, priced.size)
+                MarketTotal(m, inM.sumOf { it.second.price * it.first.qty }, inM.size, priced.size)
             }
             val single = totals.sortedWith(compareByDescending<MarketTotal> { it.covered }.thenBy { it.total }).firstOrNull()
-            val mixed = priced.sumOf { it.chosen!!.price }
+            val mixed = priced.sumOf { it.chosen!!.price * it.qty }
             val mixedMarkets = priced.map { it.chosen!!.deal.market }.toSet().size
             return Basket(rows, single, mixed, mixedMarkets, rows.size - priced.size)
         }

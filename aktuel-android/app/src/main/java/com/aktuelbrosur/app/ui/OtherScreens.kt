@@ -113,6 +113,8 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     var onlyInList by rememberSaveable { mutableStateOf(false) }
     var minText by rememberSaveable { mutableStateOf("") }
     var maxText by rememberSaveable { mutableStateOf("") }
+    var minQtyText by rememberSaveable { mutableStateOf("") }
+    var maxQtyText by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     val today = DateLabels.today()
     val listKeys = remember(state.list) { state.list.map { it.key }.toSet() }
@@ -121,11 +123,14 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
         minPrice = minText.replace(',', '.').toDoubleOrNull(),
         maxPrice = maxText.replace(',', '.').toDoubleOrNull(),
         onlyDiscounted = onlyDiscounted,
-        onlyInList = onlyInList
+        onlyInList = onlyInList,
+        // Gramaj kutuları gram/ml cinsinden yazılır
+        minQty = minQtyText.replace(',', '.').toDoubleOrNull()?.div(1000),
+        maxQty = maxQtyText.replace(',', '.').toDoubleOrNull()?.div(1000)
     )
     val active = query.isNotBlank() || cat != null || baseFilter != SearchFilter()
     // Her tuşta: önce kategori hariç ara (çip sayıları), sonra kategoriyle süz
-    val res = remember(query, baseFilter, sort, state.deals, listKeys) {
+    val res = remember(query, baseFilter, sort, state.deals, state.hiddenMarkets, listKeys, active) {
         if (active || query.isNotBlank()) state.search.search(query, baseFilter, sort, today, listKeys) else null
     }
     val results = res?.hits?.map { it.deal }?.inCategory(cat).orEmpty()
@@ -136,7 +141,7 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { ScreenHeader("Ürün ara", "Ad, marka, kategori, market, gramaj: \"100 TL altı yağ\", \"5 litre yağ\"") }
+        item { ScreenHeader("Ürün ara", "Ad, marka, kategori, market, gramaj: \"50 ile 100 TL arası peynir\", \"1 kg üstü\"") }
         item {
             OutlinedTextField(
                 value = query,
@@ -179,7 +184,7 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
         item {
             Column {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(Market.entries.filter { m -> m.productMarket && state.deals.any { it.market == m } }) { m ->
+                    items(Market.entries.filter { m -> m.productMarket && state.visible.any { it.market == m } }) { m ->
                         FilterChip(
                             selected = m.name in markets,
                             onClick = { markets = if (m.name in markets) markets - m.name else markets + m.name },
@@ -188,13 +193,18 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
                     }
                     item { FilterChip(selected = onlyDiscounted, onClick = { onlyDiscounted = !onlyDiscounted }, label = { Text("Sadece indirimli", fontSize = 12.sp) }) }
                     item { FilterChip(selected = onlyInList, onClick = { onlyInList = !onlyInList }, label = { Text("Sadece Listem", fontSize = 12.sp) }) }
-                    item { FilterChip(selected = showFilters, onClick = { showFilters = !showFilters }, label = { Text("Fiyat aralığı", fontSize = 12.sp) }) }
+                    item { FilterChip(selected = showFilters, onClick = { showFilters = !showFilters }, label = { Text("Fiyat / gramaj aralığı", fontSize = 12.sp) }) }
                 }
                 if (showFilters) {
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         PriceField(minText, "En az ₺", Modifier.weight(1f)) { minText = it }
                         Text("  –  ")
                         PriceField(maxText, "En çok ₺", Modifier.weight(1f)) { maxText = it }
+                    }
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PriceField(minQtyText, "En az g / ml", Modifier.weight(1f)) { minQtyText = it }
+                        Text("  –  ")
+                        PriceField(maxQtyText, "En çok g / ml", Modifier.weight(1f)) { maxQtyText = it }
                     }
                 }
                 CategoryChips(res?.hits?.map { it.deal }.orEmpty(), cat, { cat = it }, Modifier.padding(top = 2.dp))
@@ -209,8 +219,10 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
         if (res != null) {
             item {
                 val p = res.parsed
+                fun q(v: Double) = if (v < 1) "${(v * 1000).toInt()} g/ml" else "${if (v % 1.0 == 0.0) v.toInt() else v} kg/L"
                 val extra = listOfNotNull(
                     p.minPrice?.let { "en az ${money(it)}" }, p.maxPrice?.let { "en çok ${money(it)}" },
+                    p.minQty?.let { "gramaj ≥ ${q(it)}" }, p.maxQty?.let { "gramaj ≤ ${q(it)}" },
                     p.qty?.let { q -> "miktar ≈ ${if (q.amount % 1.0 == 0.0) q.amount.toInt() else q.amount} ${q.unit}" }
                 )
                 Text(
@@ -221,20 +233,34 @@ fun SearchScreen(state: UiState, vm: AppViewModel, nav: Nav) {
             if (results.isEmpty()) {
                 item {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Bu aramayla kampanyalı ürün bulunamadı.", fontWeight = FontWeight.SemiBold)
-                        if (res.suggestions.isNotEmpty()) {
-                            Text("Bunu mu demek istediniz?", fontSize = 13.sp, color = Color(0xFF6B7280))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                res.suggestions.forEach { sg -> AssistChip(onClick = { query = sg }, label = { Text(sg) }) }
-                            }
-                        }
-                        Text("Şunları deneyin:", fontSize = 13.sp, color = Color(0xFF6B7280))
+                        Text("Sonuç bulunamadı", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        // 1) Bunu mu demek istedin
+                        Text("1. Bunu mu demek istedin?", fontSize = 13.sp, color = Color(0xFF374151), fontWeight = FontWeight.SemiBold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SearchEngine.POPULAR.forEach { p -> AssistChip(onClick = { query = p }, label = { Text(p) }) }
+                            res.suggestions.ifEmpty { SearchEngine.POPULAR }.take(4).forEach { sg -> AssistChip(onClick = { query = sg }, label = { Text(sg) }) }
+                        }
+                        // 2) Benzer ürünler: kelimelerden yalnızca biri tutanlar
+                        val similar = remember(query, state.deals) { state.search.similarTo(query, today) }
+                        Text("2. Benzer ürünler", fontSize = 13.sp, color = Color(0xFF374151), fontWeight = FontWeight.SemiBold)
+                        if (similar.isEmpty()) Text("Benzer kampanyalı ürün yok.", fontSize = 12.sp, color = Color(0xFF6B7280))
+                        similar.take(3).forEach { d ->
+                            Text(
+                                "• ${d.market.label}: " + listOf(d.brand, d.title, d.size).filter { it.isNotBlank() }.joinToString(" ") + " ${d.price}",
+                                fontSize = 13.sp, color = Color(0xFF2563EB), modifier = Modifier.clickable { nav.product(d) }.padding(vertical = 2.dp)
+                            )
+                        }
+                        // 3) Kategoriye göz at
+                        val guess = remember(query) { com.aktuelbrosur.app.data.Categorizer.byKeyword(query) }
+                        Text("3. Kategoriye göz at", fontSize = 13.sp, color = Color(0xFF374151), fontWeight = FontWeight.SemiBold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            (listOfNotNull(guess) + Category.entries.filter { it != guess }).take(4).forEach { c ->
+                                AssistChip(onClick = { query = ""; cat = c; markets = emptySet(); minText = ""; maxText = "" }, label = { Text(c.short) })
+                            }
                         }
                         if (baseFilter != SearchFilter() || cat != null) {
                             TextButton(onClick = {
                                 markets = emptySet(); onlyDiscounted = false; onlyInList = false; minText = ""; maxText = ""; cat = null
+                                minQtyText = ""; maxQtyText = ""
                             }) { Text("Süzgeçleri kaldır") }
                         }
                     }

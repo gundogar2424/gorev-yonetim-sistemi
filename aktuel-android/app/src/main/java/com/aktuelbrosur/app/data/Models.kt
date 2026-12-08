@@ -20,13 +20,13 @@ enum class Market(
 ) {
     BIM("BİM", 0xFFE30613, 0xFFFFFFFF, "BİM", "https://www.bim.com.tr/Categories/100/aktuel-urunler.aspx", autoRead = true),
     SOK("ŞOK", 0xFFFFD100, 0xFF1F2937, "Şok", "https://www.sokmarket.com.tr/haftanin-firsatlari-market-sgrp-146401", autoRead = true),
+    A101("A101", 0xFF00A0DF, 0xFFFFFFFF, "A101", "https://www.a101.com.tr/", autoRead = true),
     MIGROS("Migros", 0xFFF28B00, 0xFFFFFFFF, "Migros", "https://www.migros.com.tr/migroskop-urunleri-dt-3", autoRead = true),
-    CARREFOUR("CarrefourSA", 0xFF1E4FA0, 0xFFFFFFFF, "CarrefourSA", "https://www.carrefoursa.com/", autoRead = false),
-    ANPA("Anpa Gross", 0xFF0F766E, 0xFFFFFFFF, "Anpa", "", autoRead = false),
-    ESSEN("Essen Market", 0xFF7C3AED, 0xFFFFFFFF, "Essen", "", autoRead = false),
-    A101("A101", 0xFF00A0DF, 0xFFFFFFFF, "A101", "https://www.a101.com.tr/", autoRead = false, productMarket = false),
+    CARREFOUR("CarrefourSA", 0xFF1E4FA0, 0xFFFFFFFF, "CarrefourSA", "https://www.carrefoursa.com/", autoRead = true),
+    ANPA("Anpa Gross", 0xFF0F766E, 0xFFFFFFFF, "Anpa", "", autoRead = true),
+    ESSEN("Essen Market", 0xFF7C3AED, 0xFFFFFFFF, "Essen", "", autoRead = true),
+    TARIM_KREDI("Tarım Kredi", 0xFF15803D, 0xFFFFFFFF, "Tarım Kredi", "https://www.tkkoop.com.tr/haftalik-kampanyalar", autoRead = true),
     HAKMAR("Hakmar", 0xFFB91C1C, 0xFFFFFFFF, "Hakmar", "", autoRead = false, productMarket = false),
-    TARIM_KREDI("Tarım Kredi", 0xFF15803D, 0xFFFFFFFF, "Tarım Kredi", "", autoRead = false, productMarket = false),
 }
 
 /** Bir aktüel ürün ya da kampanya kartı. */
@@ -52,7 +52,11 @@ data class Deal(
     /** Tek kategori: sitede varsa sitenin kategorisi, yoksa ürün adından */
     val category: Category = Categorizer.fromName(title, brand, size),
     /** Kampanya şartı, ör. "50 TL ve üzeri alışverişte" (Migros Seç-Al) */
-    val note: String = ""
+    val note: String = "",
+    /** Verinin alındığı yer (marketin kendi sitesi değilse kartta yazar), ör. "Aktuelim" */
+    val source: String = "",
+    /** Kategori anahtar kelimeden/kaynaktan değil "en yakın" tahminden geldiyse true (benzerlerle düzeltilebilir) */
+    val catGuess: Boolean = Categorizer.byKeyword(title, brand) == null
 ) {
     /** Ürünün kalıcı kimliği (listede tutmak için) */
     val key: String get() = "${market.name}|$dateLabel|$brand|$title|$size"

@@ -37,6 +37,23 @@ import coil.compose.SubcomposeAsyncImage
 import com.aktuelbrosur.app.data.Deal
 import com.aktuelbrosur.app.data.Market
 
+/** Ayarlar: kartlarda "Kaynak: X" yazsın mı */
+val LocalShowSource = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** Kartın kaynak etiketi: marketin kendi sitesi ya da havuzdaki kaynak (Aktuelim, TGRT Haber…). */
+fun sourceText(d: Deal): String = "Kaynak: " + d.source.ifBlank { "${d.market.label} sitesi" }
+
+/** Başlangıç–bitiş: "3-9 Aralık", "28 Kasım - 4 Aralık"; tek gün: "8 Aralık Salı'dan itibaren"; yoksa "Şu an geçerli". */
+fun dateRangeText(d: Deal): String {
+    val s = d.start
+    val e = d.end
+    return when {
+        s != null && e != null -> com.aktuelbrosur.app.data.TarimKrediSource.rangeLabel(s, e)
+        s != null -> com.aktuelbrosur.app.data.DateLabels.pretty(s) + "'dan itibaren"
+        else -> "Şu an geçerli"
+    }
+}
+
 val Market.bg: Color get() = Color(color)
 val Market.fg: Color get() = Color(onColor)
 
@@ -86,6 +103,8 @@ fun DealCard(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
+        // Çerçeveli kart
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E7EB)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column {
@@ -128,6 +147,14 @@ fun DealCard(
                         deal.price, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFFDC2626), modifier = Modifier.padding(top = 2.dp)
                     )
+                } else if (!deal.posterOnly) {
+                    Text("Fiyat kaynakta yazmıyor", fontSize = 11.sp, color = Color(0xFF9CA3AF), modifier = Modifier.padding(top = 2.dp))
+                }
+                if (!deal.posterOnly) {
+                    Text(dateRangeText(deal), fontSize = 11.sp, color = Color(0xFF166534), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                    if (LocalShowSource.current) {
+                        Text(sourceText(deal), fontSize = 9.sp, color = Color(0xFF9CA3AF), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (footer != null) footer()

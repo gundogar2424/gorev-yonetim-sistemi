@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 /** Arama sonuçlarının sırası. */
 enum class SearchSort(val label: String) {
-    PRICE("En ucuz"), DISCOUNT("En çok indirimli"), DATE("En yakın tarihli"), MARKET("Market adı")
+    PRICE("En ucuz"), DISCOUNT("En çok indirimli"), END("Kampanya bitişi"), DATE("En yakın tarihli"), MARKET("Market adı")
 }
 
 /** Aramanın süzgeçleri (hepsi birlikte uygulanır). */
@@ -14,11 +14,18 @@ data class SearchFilter(
     val minPrice: Double? = null,
     val maxPrice: Double? = null,
     val onlyDiscounted: Boolean = false,
-    val onlyInList: Boolean = false
+    val onlyInList: Boolean = false,
+    /** Gramaj aralığı (kg ya da litre cinsinden) */
+    val minQty: Double? = null,
+    val maxQty: Double? = null
 )
 
 /** Yazılan sorgudan çıkan parçalar: kelimeler, fiyat aralığı, miktar. */
-data class ParsedQuery(val words: List<String>, val minPrice: Double?, val maxPrice: Double?, val qty: Qty?)
+data class ParsedQuery(
+    val words: List<String>, val minPrice: Double?, val maxPrice: Double?, val qty: Qty?,
+    /** "1 kg üstü" / "500 g altı": gramaj aralığı (kg ya da L) */
+    val minQty: Double? = null, val maxQty: Double? = null
+)
 
 data class SearchHit(val deal: Deal, val matched: Int, val score: Int, val typeMatch: Boolean = false)
 
@@ -72,6 +79,11 @@ class SearchEngine(deals: List<Deal>) {
             if (minP != null && p!! < minP) continue
             if (maxP != null && p!! > maxP) continue
             if (pq.qty != null && (doc.qty == null || !doc.qty.close(pq.qty, 0.1))) continue
+            val minQ = listOfNotNull(pq.minQty, filter.minQty).maxOrNull()
+            val maxQ = listOfNotNull(pq.maxQty, filter.maxQty).minOrNull()
+            if ((minQ != null || maxQ != null) && doc.qty == null) continue
+            if (minQ != null && doc.qty!!.amount < minQ - 1e-9) continue
+            if (maxQ != null && doc.qty!!.amount > maxQ + 1e-9) continue
             var matched = 0
             var score = 0
             for (m in perWord) {
@@ -89,12 +101,25 @@ class SearchEngine(deals: List<Deal>) {
                 SearchSort.PRICE -> compareBy { it.deal.priceValue ?: Double.MAX_VALUE }
                 SearchSort.DISCOUNT -> compareByDescending { discountOf(it.deal) }
                 SearchSort.DATE -> compareBy { validity(it.deal, today).first.toEpochDay() }
+                SearchSort.END -> compareBy<SearchHit> { validity(it.deal, today).second.toEpochDay() }.thenBy { it.deal.priceValue ?: Double.MAX_VALUE }
                 SearchSort.MARKET -> compareBy<SearchHit> { it.deal.market.label }.thenBy { it.deal.priceValue ?: Double.MAX_VALUE }
             }
         )
         val sorted = hits.sortedWith(cmp)
         val sugg = if (sorted.isEmpty() && pq.words.isNotEmpty()) suggest(pq.words) else emptyList()
         return SearchResult(sorted, pq, sugg)
+    }
+
+    /** Sonuç yokken "benzer ürünler": sorgunun herhangi bir kelimesini (ya da türünü) tutan, ucuzdan pahalıya. */
+    fun similarTo(query: String, today: LocalDate): List<Deal> {
+        val pq = parse(query)
+        if (pq.words.isEmpty()) return emptyList()
+        val per = pq.words.map { matchesFor(it) }
+        val types = pq.words.mapNotNull { Item.typeOf(it) }.toSet()
+        return docs.asSequence().filter { doc ->
+            !validity(doc.deal, today).second.isBefore(today) &&
+                ((doc.type != null && doc.type in types) || per.any { m -> doc.tokens.any { t -> (m[t] ?: 0) >= 3 } })
+        }.map { it.deal }.sortedBy { it.priceValue ?: Double.MAX_VALUE }.take(10).toList()
     }
 
     /**
@@ -169,6 +194,24 @@ class SearchEngine(deals: List<Deal>) {
             var min: Double? = null
             var max: Double? = null
             fun num(x: String) = x.replace(".", "").replace(',', '.').toDoubleOrNull()
+            // Gramaj aralığı: "1 kg üstü", "500 g altı", "1 ile 2 litre arası"
+            var minQ: Double? = null
+            var maxQ: Double? = null
+            fun toBase(n: Double, u: String) = when (u) { "gr", "gram", "g", "ml" -> n / 1000; "cl" -> n / 100; else -> n }
+            val U = "(kg|kilo|gr|gram|g|lt|litre|l|ml|cl)"
+            Regex("\\s(\\d+(?:[.,]\\d+)?)\\s*$U?\\s*(?:ile|-)\\s*(\\d+(?:[.,]\\d+)?)\\s*$U\\s*(?:arasi|arasinda)?\\s").find(s)?.let { m ->
+                val a = num(m.groupValues[1]); val b = num(m.groupValues[3]); val ub = m.groupValues[4]
+                val ua = m.groupValues[2].ifEmpty { ub }
+                if (a != null && b != null) { minQ = toBase(a, ua); maxQ = toBase(b, ub); s = s.replace(m.value, " ") }
+            }
+            Regex("\\s(\\d+(?:[.,]\\d+)?)\\s*$U\\s*(ustu|uzeri|ustunde|uzerinde|ve ustu|ve uzeri|alti|altinda|ve alti|kadar)\\s").find(s)?.let { m ->
+                val n = num(m.groupValues[1])
+                if (n != null) {
+                    val v = toBase(n, m.groupValues[2])
+                    if (m.groupValues[3].startsWith("u")) minQ = v else maxQ = v
+                    s = s.replace(m.value, " ")
+                }
+            }
             Regex("\\s(\\d+(?:[.,]\\d+)?)\\s*(?:tl)?\\s*(?:ile|-|ve)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:tl)?\\s*(?:arasi|arasinda)?\\s").find(s)?.let { m ->
                 val a = num(m.groupValues[1]); val b = num(m.groupValues[2])
                 if (a != null && b != null) { min = minOf(a, b); max = maxOf(a, b); s = s.replace(m.value, " ") }
@@ -199,7 +242,7 @@ class SearchEngine(deals: List<Deal>) {
                 }
             }
             val ws = s.split(Regex("[^a-z0-9%]+")).filter { it.isNotBlank() && it !in FILLER }
-            return ParsedQuery(ws, min, max, qty)
+            return ParsedQuery(ws, min, max, qty, minQ, maxQ)
         }
 
         private val FILLER = setOf("ve", "ile", "tl", "lira", "arasi", "en", "ucuz")

@@ -49,7 +49,9 @@ data class CatalogResult(
     val deals: List<Deal>,
     val groups: List<GroupCount>,
     /** İnternet / bağlantı hatası yüzünden hiç okunamadı */
-    val networkError: Boolean = false
+    val networkError: Boolean = false,
+    /** Kaynak zinciri açıklaması (ör. "Resmi site: liste yok · Aktuelim: tamam") */
+    val note: String = ""
 ) {
     val got: Int get() = groups.sumOf { it.got }
     val expected: Int get() = groups.sumOf { maxOf(it.expected, it.got) }
@@ -72,7 +74,7 @@ suspend fun fetchComplete(
     var best: CatalogResult? = null
     for (attempt in 0..3) {
         val r = runCatching { once() }.getOrElse { e ->
-            CatalogResult(market, emptyList(), emptyList(), networkError = e is java.io.IOException)
+            CatalogResult(market, emptyList(), emptyList(), networkError = e is java.io.IOException, note = e.message.orEmpty())
         }
         if (r.complete) return r
         if (best == null || r.got > best.got) best = r
@@ -262,7 +264,9 @@ object SokSource {
             val image = a.selectFirst("img")?.absUrl("src").orEmpty()
                 .replace(Regex("width=\\d+,height=\\d+"), "width=400,height=400")
             val pid = Regex("-p-(\\d+)").find(a.attr("href"))?.groupValues?.get(1)
-            val category = pid?.let { cats[it] }?.let { Categorizer.fromSite(it) } ?: Categorizer.fromName(title)
+            // KURAL 1 sırası: ad kelimesi -> sitenin kategorisi -> (benzerler) -> en yakın
+            val siteCat = pid?.let { cats[it] }?.let { Categorizer.fromSite(it) }
+            val category = Categorizer.byKeyword(title) ?: siteCat ?: Categorizer.nearest(title)
             // ŞOK markasız ürünlere "Diğer" yazıyor; marka yok say
             val brand = pid?.let { brands[it] }?.toTitle().orEmpty().let { if (fold(it).trim() == "diger") "" else it }
             // Ad markayla başlıyorsa markayı addan ayır ("Coca-Cola Zero 330 ml" -> marka + "Zero 330 ml")
@@ -280,7 +284,8 @@ object SokSource {
                 image = image,
                 link = a.absUrl("href"),
                 dateLabel = LABEL,
-                category = category
+                category = category,
+                catGuess = Categorizer.byKeyword(title) == null && siteCat == null
             )
         }
         return out
@@ -403,11 +408,15 @@ object MigrosSource {
             o.optJSONArray("categoryAscendants")?.let { a -> for (i in a.length() - 1 downTo 0) add(a.optJSONObject(i)?.optString("name").orEmpty()) }
             add(o.optJSONObject("category")?.optString("name").orEmpty())
         }
-        val category = Categorizer.fromSite(crumbs) ?: Categorizer.fromName(title, brand, size)
+        // KURAL 1 sırası: ad kelimesi -> sitenin kategorisi -> (benzerler) -> en yakın
+        val kw = Categorizer.byKeyword(title, brand)
+        val siteCat = Categorizer.fromSite(crumbs)
+        val category = kw ?: siteCat ?: Categorizer.nearest(title, size)
+        val guess = kw == null && siteCat == null
         return if (secAl != null) {
             Deal(
                 Market.MIGROS, title, brand, size, price = secAl, image = image, link = link, dateLabel = label,
-                oldPrice = if (shown > 0) money(shown) else "", discount = "", category = category, note = SECAL_NOTE
+                oldPrice = if (shown > 0) money(shown) else "", discount = "", category = category, note = SECAL_NOTE, catGuess = guess
             ).let { d -> d.copy(discount = pct(shown, d.priceValue)) }
         } else {
             Deal(
@@ -415,7 +424,7 @@ object MigrosSource {
                 oldPrice = if (regular > shown + 0.001) money(regular) else "",
                 discount = if (regular > shown + 0.001) "%" + o.optInt("discountRate").takeIf { it > 0 }?.toString().orEmpty()
                     .ifEmpty { Math.round((regular - shown) / regular * 100).toString() } else "",
-                category = category
+                category = category, catGuess = guess
             )
         }
     }

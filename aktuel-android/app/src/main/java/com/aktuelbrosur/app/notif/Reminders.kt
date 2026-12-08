@@ -130,7 +130,9 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra("id") ?: return
         val r = Reminders.list(context).firstOrNull { it.id == id } ?: return
-        Reminders.show(context, r)
+        // Ayarlar'da bildirimler kapalıysa gösterme
+        val on = context.getSharedPreferences("listem", Context.MODE_PRIVATE).getBoolean("notif", true)
+        if (on) Reminders.show(context, r)
         Reminders.remove(context, id)
     }
 }

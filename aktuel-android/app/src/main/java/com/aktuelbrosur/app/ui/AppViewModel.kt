@@ -5,7 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.aktuelbrosur.app.data.BimSource
+import com.aktuelbrosur.app.data.Pool
+import com.aktuelbrosur.app.data.Categorizer
 import com.aktuelbrosur.app.data.CatalogResult
 import com.aktuelbrosur.app.data.Cache
 import com.aktuelbrosur.app.data.DateLabels
@@ -14,8 +15,6 @@ import com.aktuelbrosur.app.data.DealGroup
 import com.aktuelbrosur.app.data.ListItem
 import com.aktuelbrosur.app.data.ShoppingList
 import com.aktuelbrosur.app.data.Market
-import com.aktuelbrosur.app.data.SokSource
-import com.aktuelbrosur.app.data.MigrosSource
 import com.aktuelbrosur.app.data.Comparer
 import com.aktuelbrosur.app.data.Basket
 import com.aktuelbrosur.app.data.SearchEngine
@@ -55,8 +54,16 @@ data class UiState(
     val remindEvening: Boolean = true,
     val remindMorning: Boolean = true,
     /** Arama geçmişi (telefonda), en yenisi başta */
-    val searchHistory: List<String> = emptyList()
+    val searchHistory: List<String> = emptyList(),
+    /** Market -> kaynak zinciri açıklaması ("Resmi site: tamam · Aktuelim: tamam") */
+    val sourceNotes: Map<Market, String> = emptyMap(),
+    // ---- Ayarlar
+    val notifications: Boolean = true,
+    val showSource: Boolean = true,
+    val hiddenMarkets: Set<Market> = emptySet()
 ) {
+    /** Gösterilen ürünler (Ayarlar'da kapatılan marketler hariç) */
+    val visible: List<Deal> by lazy { if (hiddenMarkets.isEmpty()) deals else deals.filter { it.market !in hiddenMarkets } }
     private val listKeys: Set<String> by lazy { list.map { it.key }.toSet() }
     fun inList(d: Deal): Boolean = d.key in listKeys
 
@@ -64,15 +71,16 @@ data class UiState(
     val groups: List<DealGroup>
         get() {
             val today = DateLabels.today()
-            return deals.groupBy { it.market to it.dateLabel }.map { (k, items) ->
+            return visible.groupBy { it.market to it.dateLabel }.map { (k, items) ->
                 DealGroup(k.first, k.second, items.first().start, items.first().end, items)
             }.sortedWith(
                 compareBy<DealGroup>(
-                    // Uzun süreli (ör. "01-31 Aralık") ve tarihsiz olanlar sona
-                    { if (it.start == null || it.end != null) 1 else 0 },
-                    // Tek günlük aktüeller: önce yaklaşan/bugün, sonra geçmiş
+                    // Tarihsiz (şu an geçerli) olanlar ve uzun süreliler (ör. "01-31 Aralık") sona
+                    { g -> if (g.start == null) 2 else if (g.end != null && g.end.toEpochDay() - g.start.toEpochDay() > 16) 1 else 0 },
+                    // Haftalık/günlük aktüeller: önce bugün geçerli ya da yaklaşan, sonra başlamış olanlar
                     { g -> g.start?.let { if (it.isBefore(today)) 1 else 0 } ?: 0 },
-                    { g -> g.start?.let { if (it.isBefore(today)) -it.toEpochDay() else it.toEpochDay() } ?: 0L }
+                    { g -> g.start?.let { if (it.isBefore(today)) -it.toEpochDay() else it.toEpochDay() } ?: 0L },
+                    { it.market.ordinal }
                 )
             )
         }
@@ -83,9 +91,9 @@ data class UiState(
     fun nearest(market: Market): Store? = stores.firstOrNull { it.market == market }
 
     /** Fiyat karşılaştırma indeksi (katalog değişince yeniden kurulur) */
-    val comparer: Comparer get() = Indexes.of(deals).first
+    val comparer: Comparer get() = Indexes.of(visible).first
     /** Arama indeksi */
-    val search: SearchEngine get() = Indexes.of(deals).second
+    val search: SearchEngine get() = Indexes.of(visible).second
     /** Akıllı sepet hesabı */
     val basket: Basket by lazy { Basket.build(list, comparer, DateLabels.today()) }
 }
@@ -118,6 +126,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 list = shopping.load(),
                 remindEvening = shopping.remindEvening,
                 remindMorning = shopping.remindMorning,
+                notifications = shopping.notifications,
+                showSource = shopping.showSource,
+                hiddenMarkets = shopping.hiddenMarkets.mapNotNull { n -> Market.entries.firstOrNull { m -> m.name == n } }.toSet(),
                 searchHistory = searchPrefs.getString("h", "").orEmpty().split("\n").filter { s -> s.isNotBlank() }
             )
         }
@@ -151,18 +162,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val retrying = java.util.concurrent.ConcurrentHashMap<Market, String>()
             val onRetry = { m: Market, got: Int, expected: Int, _: Int ->
                 retrying[m] = "${m.label} $got / ${if (expected > 0) expected else "?"} ürün"
-                _state.update { it.copy(progress = "Katalog eksik geldi, tekrar deneniyor: " + retrying.values.joinToString(", ")) }
+                _state.update { it.copy(progress = "Eksik katalog, tekrar deneniyor: " + retrying.values.joinToString(", ")) }
             }
-            val bim = async { BimSource.fetch(onRetry) }
-            val sok = async { SokSource.fetch(onRetry) }
-            val migros = async { MigrosSource.fetch(onRetry) }
-            val results: List<CatalogResult> = listOf(bim.await(), sok.await(), migros.await())
-
+            // KURAL 2 + KURAL 6: 8 ürün marketi, her biri kaynak havuzundan (resmi site + Aktuelim + …)
+            val markets = Pool.MARKETS.filter { it !in _state.value.hiddenMarkets }
+            val results: List<CatalogResult> = markets.map { m -> async { Pool.fetch(m, onRetry) } }.map { it.await() }
             val old = _state.value.deals
             val oldCounts = _state.value.counts
             val merged = mutableListOf<Deal>()
             val counts = mutableMapOf<String, Int>()
             val errors = mutableMapOf<Market, String>()
+            val notes = results.associate { it.market to it.note }
             var allComplete = true
             var allNetwork = true
             var partialShown = false
@@ -183,16 +193,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     merged += oldOfMarket
                     oldCounts.filterKeys { it.startsWith("${r.market.name}|") }.forEach { (k, v) -> counts[k] = v }
                     errors[r.market] = if (r.networkError) "Bağlanılamadı, son tam katalog gösteriliyor."
-                    else "Katalog eksik geldi (3 kez denendi: $missing). Son tam katalog gösteriliyor."
+                    else if (r.got == 0) "Havuzdaki tüm kaynaklar denendi, ürün alınamadı (${r.note}). Son tam katalog gösteriliyor."
+                    else "Eksik katalog (3 kez tekrar denendi: $missing). Son tam katalog gösteriliyor."
                 } else {
                     // Hiç tam katalog yok: okunanı göster ama başlıkta "x / y · eksik" yazar
                     partialShown = true
                     merged += r.deals
                     r.groups.forEach { counts["${r.market.name}|${it.label}"] = maxOf(it.expected, it.got) }
                     errors[r.market] = if (r.networkError) "Bağlanılamadı."
-                    else "Katalog eksik geldi (3 kez denendi: $missing). Güncelle'ye tekrar basın."
+                    else if (r.got == 0) "Havuzdaki tüm kaynaklar denendi, ürün alınamadı. ${r.note}"
+                    else "Eksik katalog (3 kez tekrar denendi: $missing). Güncelle'ye tekrar basın."
                 }
             }
+            // Kapatılmış marketlerin eski ürünleri de saklansın (ayar açılınca hemen görünsün)
+            merged += old.filter { it.market !in markets }
+            oldCounts.filterKeys { k -> markets.none { k.startsWith("${it.name}|") } }.forEach { (k, v) -> counts.putIfAbsent(k, v) }
+            // KURAL 1 adım 3: anahtar kelimesi tutmayan ürünler benzerlerinin kategorisine
+            val categorized = Categorizer.bySimilar(merged)
+            merged.clear(); merged += categorized
             val now = System.currentTimeMillis()
             // Önbellekte yalnızca TAM kataloglar durur
             if (!partialShown) runCatching { cache.save(merged, if (allComplete) now else _state.value.fetchedAt, counts) }
@@ -204,7 +222,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loading = false,
                     progress = null,
                     errors = if (allNetwork) emptyMap() else errors,
-                    offline = allNetwork
+                    offline = allNetwork,
+                    sourceNotes = notes
                 )
             }
         }
@@ -236,6 +255,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setLock(key: String, locked: Boolean) =
         saveList(_state.value.list.map { if (it.key == key) it.copy(locked = locked) else it })
 
+    fun setQty(key: String, qty: Int) =
+        saveList(_state.value.list.map { if (it.key == key) it.copy(qty = qty.coerceIn(1, 99)) else it })
+
+    /** Ürün başına hatırlatma aç/kapa (listede yoksa açarken listeye eklenir) */
+    fun setItemRemind(d: Deal, on: Boolean) {
+        val cur = _state.value.list
+        saveList(if (cur.none { it.key == d.key }) cur + ListItem(d, remind = on) else cur.map { if (it.key == d.key) it.copy(remind = on) else it })
+    }
+
+    // ------------------------------------------------------------ Ayarlar
+
+    fun setNotifications(on: Boolean) {
+        shopping.notifications = on
+        _state.update { it.copy(notifications = on) }
+        rebuildListReminders()
+    }
+
+    fun setShowSource(on: Boolean) {
+        shopping.showSource = on
+        _state.update { it.copy(showSource = on) }
+    }
+
+    fun setMarketVisible(m: Market, on: Boolean) {
+        val next = if (on) _state.value.hiddenMarkets - m else _state.value.hiddenMarkets + m
+        shopping.hiddenMarkets = next.map { it.name }.toSet()
+        _state.update { it.copy(hiddenMarkets = next) }
+        // Açılan marketin kataloğu yoksa hemen çek
+        if (on && _state.value.deals.none { it.market == m }) refresh()
+    }
+
     fun setBought(key: String, bought: Boolean) =
         saveList(_state.value.list.map { if (it.key == key) it.copy(bought = bought) else it })
 
@@ -266,14 +315,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Reminders.removeByPrefix(app, LIST_PREFIX)
         val now = System.currentTimeMillis()
         val s = _state.value
-        val byDay = s.list.filter { !it.bought && it.deal.start != null }
+        if (!s.notifications) { _state.update { it.copy(reminders = Reminders.list(app)) }; return }
+        val byDay = s.list.filter { !it.bought && it.remind && it.deal.start != null }
             .groupBy { it.deal.market to it.deal.start!! }
         for ((k, items) in byDay) {
             val (market, day) = k
             val names = items.joinToString(", ") { i ->
-                i.deal.title + if (i.deal.price.isNotBlank()) " ${i.deal.price}" else ""
+                (if (i.qty > 1) "${i.qty} × " else "") + i.deal.title + if (i.deal.price.isNotBlank()) " ${i.deal.price}" else ""
             }
-            val total = items.mapNotNull { it.deal.priceValue }.sum()
+            val total = items.sumOf { (it.deal.priceValue ?: 0.0) * it.qty }
             val totalText = if (total > 0) " · toplam ${"%,.2f".format(java.util.Locale("tr", "TR"), total)} ₺" else ""
             val options = buildList {
                 if (s.remindEvening) add(Triple("EVENING", day.minusDays(1).atTime(20, 0), "Yarın"))
