@@ -23,15 +23,15 @@ import com.aktuelbrosur.app.data.Deal
 /** Kategori etiketinin renkleri (zemin, yazı). */
 fun categoryColors(c: Category): Pair<Color, Color> = when (c) {
     Category.GIDA -> Color(0xFFFEF3C7) to Color(0xFF92400E)
+    Category.KAHVALTI -> Color(0xFFFFF7CD) to Color(0xFF854D0E)
+    Category.ET -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
+    Category.MANAV -> Color(0xFFDCFCE7) to Color(0xFF166534)
     Category.ICECEK -> Color(0xFFE0F2FE) to Color(0xFF075985)
     Category.TEMIZLIK -> Color(0xFFDBEAFE) to Color(0xFF1E40AF)
     Category.BAKIM -> Color(0xFFFCE7F3) to Color(0xFF9D174D)
-    Category.EV -> Color(0xFFEDE9FE) to Color(0xFF5B21B6)
-    Category.ELEKTRONIK -> Color(0xFFE5E7EB) to Color(0xFF1F2937)
-    Category.GIYIM -> Color(0xFFFFE4E6) to Color(0xFF9F1239)
-    Category.OYUNCAK -> Color(0xFFFFEDD5) to Color(0xFF9A3412)
-    Category.SPOR -> Color(0xFFDCFCE7) to Color(0xFF166534)
     Category.BEBEK -> Color(0xFFCCFBF1) to Color(0xFF115E59)
+    Category.EV -> Color(0xFFEDE9FE) to Color(0xFF5B21B6)
+    Category.AKTUEL -> Color(0xFFE5E7EB) to Color(0xFF1F2937)
 }
 
 /** Ürün kartlarındaki küçük kategori etiketi ("Temizlik", "Gıda"…). */
