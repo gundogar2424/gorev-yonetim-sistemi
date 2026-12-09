@@ -434,7 +434,7 @@ export default function MekanOner() {
               <label className={`flex items-start gap-2.5 text-[12.5px] ${T_GOVDE}`}>
                 <input
                   type="checkbox"
-                  className="w-4 h-4 mt-0.5 accent-[#d93d20]"
+                  className="w-4 h-4 mt-0.5 accent-[#D0381B]"
                   checked={oto}
                   onChange={(e) => {
                     otoKontrolAyarla(e.target.checked)
@@ -524,7 +524,7 @@ export default function MekanOner() {
               {fiyatYazi(o.fiyat)}
             </div>
             {aktifYemek && o.yemek_fiyati && (
-              <div className="rounded-xl bg-[#F2EBDD] dark:bg-[#2C261F] px-3 py-1.5 text-[14px] font-semibold text-lz-600">
+              <div className="rounded-xl bg-[#F1EEE6] dark:bg-[#2C261F] px-3 py-1.5 text-[14px] font-semibold text-lz-600">
                 {aktifYemek.ad}: {o.yemek_fiyati}
               </div>
             )}

@@ -157,7 +157,7 @@ export default function CevreHype() {
         {liste && liste.length > 0 && (
           <div className="grid grid-cols-2 gap-3" data-hype-liste>
             {liste.map((o) => (
-              <div key={`${o.ad}|${o.enlem}`} className="lz-card lz-gezi overflow-hidden flex flex-col min-w-0" data-hype-kart>
+              <div key={`${o.ad}|${o.enlem}`} className="lz-card lz-gezi !p-0 overflow-hidden flex flex-col min-w-0" data-hype-kart>
                 <button className="relative block text-left" onClick={() => setSecili(o)} aria-label={o.ad}>
                   <Thumb src="" className="w-full rounded-none aspect-[4/3]" emoji="" />
                   <span className="absolute bottom-2 left-2 flex gap-1 items-center">

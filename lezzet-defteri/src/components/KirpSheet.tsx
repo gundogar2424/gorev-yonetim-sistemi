@@ -72,7 +72,7 @@ export default function KirpSheet({ src, oran = 1, onClose, onKaydet }: { src: s
         <p className={`text-center text-[12.5px] ${T_SOLUK}`}>Parmağınla kaydır, görünmesini istediğin kısmı çerçeveye getir</p>
         <label className="flex items-center gap-3 px-2">
           <span className={`text-[13px] ${T_SOLUK}`}>Yakınlaştır</span>
-          <input type="range" min={1} max={5} step={0.05} value={z} onChange={(e) => yakinlas(Number(e.target.value))} className="flex-1 accent-[#d93d20]" />
+          <input type="range" min={1} max={5} step={0.05} value={z} onChange={(e) => yakinlas(Number(e.target.value))} className="flex-1 accent-[#D0381B]" />
         </label>
         <button className="lz-btn-primary w-full" disabled={!img} onClick={kaydet}>
           Kaydet

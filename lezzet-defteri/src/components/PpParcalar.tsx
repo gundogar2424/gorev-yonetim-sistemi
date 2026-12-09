@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ppModAdi, sureYazi, type PpAdim } from '../lib/pisirici'
 
 // PILAV PISIRICI gorsel parcalari: ikonlu rozetler, MAX cizgili tencere, adim karti.
-// Renk: turuncu kahve (#A0603F)
+// Renk: turuncu kahve (#B06A4F)
 const IKON = 'w-[15px] h-[15px] flex-shrink-0'
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
 
@@ -96,8 +96,8 @@ export function MaxTencere({ metin }: { metin: string }) {
       <svg viewBox="0 0 64 56" className="w-14 h-12 flex-shrink-0" role="img" aria-label="MAX çizgisi">
         <path d="M10 14h44v30a8 8 0 0 1-8 8H18a8 8 0 0 1-8-8z" fill="#ffffff" stroke="#56380e" strokeWidth="2.5" />
         <path d="M12 30h40v14a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6z" fill="#e9b949" opacity="0.55" />
-        <line x1="6" y1="22" x2="58" y2="22" stroke="#d93d20" strokeWidth="3" strokeDasharray="5 3" />
-        <text x="58" y="19" textAnchor="end" fontSize="9" fontWeight="700" fill="#d93d20" fontFamily="Inter, sans-serif">MAX</text>
+        <line x1="6" y1="22" x2="58" y2="22" stroke="#D0381B" strokeWidth="3" strokeDasharray="5 3" />
+        <text x="58" y="19" textAnchor="end" fontSize="9" fontWeight="700" fill="#D0381B" fontFamily="Inter, sans-serif">MAX</text>
         <path d="M6 14h6M52 14h6" stroke="#56380e" strokeWidth="2.5" strokeLinecap="round" />
       </svg>
       <p className="text-[13px] text-amber-900 dark:text-amber-200">{metin}</p>
@@ -111,11 +111,11 @@ export function PpAdimKarti({ a, no }: { a: PpAdim; no: number }) {
       <div className="flex items-start gap-3">
         <span className="w-8 h-8 rounded-full bg-pp text-white text-[13px] font-bold flex items-center justify-center flex-shrink-0">{no}</span>
         <div className="flex-1 min-w-0 space-y-2">
-          {a.ingredients && <div className="text-[13.5px] font-semibold text-[#221C15] dark:text-white">Hazneye: {a.ingredients}</div>}
-          <div className="text-[15px] leading-relaxed text-[#3A3228] dark:text-[#DDD5C8]">{a.text}</div>
+          {a.ingredients && <div className="text-[13.5px] font-semibold text-[#1A1712] dark:text-white">Hazneye: {a.ingredients}</div>}
+          <div className="text-[15px] leading-relaxed text-[#1A1712] dark:text-[#DDD5C8]">{a.text}</div>
           <PpRozetleri a={a} />
           {a.butonlar && (
-            <div className="text-[13.5px] rounded-xl bg-black/[0.04] dark:bg-white/[0.06] p-2.5 text-[#3A3228] dark:text-[#DDD5C8]">
+            <div className="text-[13.5px] rounded-xl bg-black/[0.04] dark:bg-white/[0.06] p-2.5 text-[#1A1712] dark:text-[#DDD5C8]">
               <b>Düğmeler:</b> {a.butonlar}
             </div>
           )}

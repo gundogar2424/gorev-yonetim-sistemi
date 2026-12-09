@@ -90,12 +90,12 @@ export default function Shopping() {
         </div>
 
         {acik.length > 0 && (
-          <div className="grid grid-cols-2 bg-[#E9E0CF] dark:bg-[#231E18] rounded-full p-1">
+          <div className="grid grid-cols-2 bg-[#E8DFCE] dark:bg-[#231E18] rounded-full p-1">
             {(['reyon', 'tarif'] as const).map((g) => (
               <button
                 key={g}
                 onClick={() => grupDegis(g)}
-                className={`py-1.5 rounded-full text-[13px] font-semibold transition ${grup === g ? 'bg-white dark:bg-[#342D25] text-lz-600 shadow-sm' : 'text-[#6A5F51]'}`}
+                className={`py-1.5 rounded-full text-[13px] font-semibold transition ${grup === g ? 'bg-white dark:bg-[#342D25] text-lz-600 shadow-sm' : 'text-[#5C5245]'}`}
               >
                 {g === 'reyon' ? 'Reyona göre' : 'Tarife göre'}
               </button>

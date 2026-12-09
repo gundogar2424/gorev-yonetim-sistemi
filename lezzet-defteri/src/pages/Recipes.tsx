@@ -175,7 +175,7 @@ export default function Recipes() {
         right={
           // A+: Normal -> Büyük -> Çok Büyük -> Normal. Mutfak Modu'nu degistirmez
           <button
-            className="min-w-[48px] min-h-[48px] px-2 rounded-xl bg-white dark:bg-[#231E18] border border-[#DDD2BF] dark:border-[#342D25] font-bold text-[15px] text-[#221C15] dark:text-[#F4EFE6] active:scale-95 transition"
+            className="min-w-[48px] min-h-[48px] px-2 rounded-xl bg-white dark:bg-[#231E18] border border-[#E8DFCE] dark:border-[#342D25] font-bold text-[15px] text-[#1A1712] dark:text-[#F5EEDD] active:scale-95 transition"
             style={{ fontSize: 15 }}
             onClick={() => yaziSonraki()}
             aria-label={`Yazı boyutu: ${YAZI_BOYUTLARI.find(([k]) => k === yazi)?.[1]}. Değiştirmek için dokun`}
@@ -186,7 +186,7 @@ export default function Recipes() {
         }
       >
           <label className={`relative ${sekme === 'kultur' ? 'hidden' : 'block'}`}>
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#3A3228] dark:text-[#DDD5C8]">
+            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#1A1712] dark:text-[#DDD5C8]">
               <Icon name="search" className="w-[20px] h-[20px]" />
             </span>
             <input
@@ -255,7 +255,7 @@ export default function Recipes() {
         />
 
         {/* Tariflerim / Mekanlarım / Kültürel yerler: esit genislik, tek satir, 48 px; sayilar gercek kayitlardan */}
-        <div ref={sekmeRef} role="tablist" className="grid grid-cols-3 gap-1 bg-[#EFE6D4] dark:bg-[#2C261F] rounded-xl p-1 scroll-mt-[150px]">
+        <div ref={sekmeRef} role="tablist" className="grid grid-cols-3 gap-1 bg-[#F1EEE6] dark:bg-[#2C261F] rounded-xl p-1 scroll-mt-[150px]">
           {SEKMELER.map((x) => {
             const sayi = x === 'tarifler' ? tarifler.length : x === 'mekanlar' ? mekanSayisi : kulturelSayisi
             return (
@@ -266,10 +266,10 @@ export default function Recipes() {
                 data-sekme={x}
                 onClick={() => setSekme(x)}
                 className={`lz-ust-sekme h-[48px] min-w-0 px-1 overflow-hidden rounded-[10px] flex items-center justify-center gap-[3px] whitespace-nowrap transition ${
-                  // Secili: beyaz, siyah kalin, altta 3 px domates cizgi. Degil: #EFE6D4, #221C15 kalin (sayi da ayni koyulukta)
+                  // Secili: beyaz, siyah kalin, altta 3 px domates cizgi. Degil: #F1EEE6, #1A1712 kalin (sayi da ayni koyulukta)
                   sekme === x
-                    ? 'bg-white dark:bg-[#453C31] text-black dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.12),inset_0_-3px_0_#221C15] dark:shadow-[inset_0_-3px_0_#F4EFE6]'
-                    : 'bg-[#EFE6D4] dark:bg-[#2C261F] text-[#221C15] dark:text-[#E8E1D4]'
+                    ? 'bg-white dark:bg-[#453C31] text-black dark:text-white shadow-[0_1px_3px_rgba(0,0,0,0.12),inset_0_-3px_0_#1A1712] dark:shadow-[inset_0_-3px_0_#F5EEDD]'
+                    : 'bg-[#F1EEE6] dark:bg-[#2C261F] text-[#1A1712] dark:text-[#E8E1D4]'
                 }`}
               >
                 <span className={`${x === 'kultur' ? 'text-[12px] max-[350px]:text-[11px]' : 'text-[13px] max-[350px]:text-[12px]'} font-bold tracking-[-0.02em]`}>{SEKME_AD[x]}</span>
@@ -367,7 +367,7 @@ export default function Recipes() {
                 )
               })}
               <button onClick={() => setYeniSofra(true)} className="flex flex-col items-center gap-1 flex-shrink-0 w-16" data-sofra-ekle>
-                <span className="w-14 h-14 rounded-full flex items-center justify-center border-2 border-dashed border-[#6A5F51] dark:border-[#B3A998] text-[#4A4239] dark:text-[#DDD5C8]">
+                <span className="w-14 h-14 rounded-full flex items-center justify-center border-2 border-dashed border-[#5C5245] dark:border-[#B3A998] text-[#4A4239] dark:text-[#DDD5C8]">
                   <Icon name="plus" />
                 </span>
                 <span className={`text-[11.5px] font-semibold whitespace-nowrap ${T_BASLIK}`}>Sofra ekle</span>
@@ -434,7 +434,7 @@ function Chip({ label, on, onClick, aciklama }: { label: string; on: boolean; on
         {label}
       </button>
       {balon && aciklama && (
-        <span role="tooltip" className="absolute z-20 left-1/2 -translate-x-1/2 top-full mt-1.5 w-max max-w-[240px] rounded-xl bg-[#221C15] text-white text-[12.5px] font-semibold px-3 py-2 shadow-lg dark:bg-white dark:text-[#221C15]" data-balon>
+        <span role="tooltip" className="absolute z-20 left-1/2 -translate-x-1/2 top-full mt-1.5 w-max max-w-[240px] rounded-xl bg-[#1A1712] text-white text-[12.5px] font-semibold px-3 py-2 shadow-lg dark:bg-white dark:text-[#1A1712]" data-balon>
           {aciklama}
         </span>
       )}
@@ -456,14 +456,14 @@ function RecipeCard({ r, pisirme = false }: { r: LzRecipe; pisirme?: boolean }) 
   const meta = pisirme ? pisirmeYazi(r) : [sureYaz(r.minutes), r.ingredients.length ? `${r.ingredients.length} malzeme` : ''].filter(Boolean).join(' · ')
   const fotoVar = !!r.photo
   return (
-    <div className="lz-card overflow-hidden flex flex-col min-w-0">
+    <div className="lz-card !p-0 overflow-hidden flex flex-col min-w-0">
       <div className="relative">
         <Link to={`/tarif/${r.id}`} aria-label={r.title} className="block">
           <Thumb src={r.photo} className="w-full rounded-none aspect-[4/3]" />
         </Link>
         <button
           onClick={() => r.id && toggleFavorite(r.id)}
-          className={`absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 dark:bg-black/55 backdrop-blur flex items-center justify-center shadow-sm ${r.favorite ? 'text-amber-400' : 'text-[#6A5F51] dark:text-[#DDD5C8]'}`}
+          className={`absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 dark:bg-black/55 backdrop-blur flex items-center justify-center shadow-sm ${r.favorite ? 'text-amber-400' : 'text-[#5C5245] dark:text-[#DDD5C8]'}`}
           aria-label={r.favorite ? 'Favoriden çıkar' : 'Favoriye ekle'}
         >
           <svg viewBox="0 0 24 24" className="w-[16px] h-[16px]" fill={r.favorite ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2}>
@@ -535,7 +535,7 @@ function DurumSeridi({ yakindakiler }: { yakindakiler: () => void }) {
           // Konum yoksa sayi uydurulmaz
           <button onClick={() => void merkezAl(true)} className={`${parca} text-lz-700 dark:text-[#ff9f88]`} data-yakin="kapali">
             <span>
-              <span className="text-[#3A3228] dark:text-[#DDD5C8] font-semibold">Konum kapalı · </span>Konumumu bul
+              <span className="text-[#1A1712] dark:text-[#DDD5C8] font-semibold">Konum kapalı · </span>Konumumu bul
             </span>
           </button>
         ) : yakin.durum === 'tamam' ? (

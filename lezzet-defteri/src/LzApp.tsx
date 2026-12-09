@@ -177,7 +177,7 @@ export default function LzApp() {
 
       {!pisirme && (
       <nav
-        className="fixed bottom-0 inset-x-0 max-w-xl mx-auto grid grid-cols-5 z-20 backdrop-blur-xl bg-white/90 dark:bg-[#16130F]/90 border-t border-[#DDD2BF] dark:border-[#2C261F]"
+        className="fixed bottom-0 inset-x-0 max-w-xl mx-auto grid grid-cols-5 z-20 backdrop-blur-xl bg-white/90 dark:bg-[#16130F]/90 border-t border-[#E8DFCE] dark:border-[#2C261F]"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         {/* + (Tarif ekle): alt menunun parcasi degil; menunun ustunde ortada yuzen ayri dugme. Cubuga ve Bu Hafta sekmesine binmez.

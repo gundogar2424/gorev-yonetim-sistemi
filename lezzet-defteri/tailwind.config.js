@@ -20,16 +20,20 @@ export default {
           400: '#f86a4d',
           500: '#ee4c2e',
           600: '#D0381B', // kagit beyazi yaziyla 4,8:1
-          700: '#8E2A14', // kiremit murekkebi
+          700: '#9A2F17', // kiremit murekkebi
           800: '#8f2716',
           900: '#6f2214'
         },
         // Cihaz renkleri: hangi cihazda oldugun bir bakista anlasilsin
-        tm: { DEFAULT: '#2E7D5B', 50: '#e8f4ee', 700: '#23634a' },
-        pp: { DEFAULT: '#A0603F', 50: '#f7ece7', 700: '#8d523c' },
+        tm: { DEFAULT: '#1E4D3B', 50: '#e8f4ee', 700: '#163A2C' },
+        pp: { DEFAULT: '#B06A4F', 50: '#f7ece7', 700: '#9A5B43' },
+        // Durum renkleri (1.0.307 birlesik palet): basari yesil, hata kirmizi
+        emerald: { 50: '#E8F3E9', 500: '#2E7D32', 600: '#2E7D32', 700: '#2E7D32', 900: '#1B4D1E', 200: '#A5D6A7', 300: '#81C784', 400: '#66BB6A' },
+        rose: { 50: '#FCEBEB', 200: '#EF9A9A', 300: '#EF9A9A', 600: '#C62828', 700: '#C62828', 800: '#A51F1F' },
+        red: { 400: '#EF9A9A', 600: '#C62828' },
         // Uyari kutulari: beyaz kartta okunur koyu kahve yazi, biraz koyu sari zemin
         amber: {
-          50: '#fbe9b7',
+          50: '#F2C94C', // uyari: sari zemin + koyu kahve yazi
           100: '#f8dd94',
           200: '#f3cf6e',
           300: '#e9b949',

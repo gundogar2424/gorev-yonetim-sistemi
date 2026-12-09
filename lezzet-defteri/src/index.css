@@ -76,7 +76,7 @@ body {
   margin: 0;
   -webkit-tap-highlight-color: transparent;
   background: #FAF6EC; /* sicak acik gri zemin */
-  color: #221C15;
+  color: #1A1712;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   /* Inter'in daha duzgun rakam ve harf bicimleri */
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss01';
@@ -88,7 +88,7 @@ body {
 }
 .dark body {
   background: #16130F;
-  color: #F4EFE6;
+  color: #F5EEDD;
 }
 input,
 select,
@@ -188,9 +188,9 @@ textarea {
 .lz-muhur {
   display: inline-block;
   padding: 2px 7px;
-  border: 3px double #1F6A4A;
+  border: 3px double #2E7D32;
   border-radius: 5px;
-  color: #1F6A4A;
+  color: #2E7D32;
   background: rgba(255, 253, 248, 0.93);
   font-size: 11px;
   font-weight: 800;
@@ -219,32 +219,33 @@ textarea {
   pointer-events: none;
 }
 @layer components {
-  /* Kart: beyaz, 1 px #DDD2BF cerceve, 16 px kose, hafif golge (zeminden net ayrilir) */
+  /* Kart: beyaz, 1 px #E8DFCE cerceve, 16 px kose, hafif golge (zeminden net ayrilir) */
   .lz-card {
-    @apply bg-white rounded-[10px] border border-[#D6CAB4];
+    @apply bg-white rounded-[10px] border border-[#E8DFCE] p-4;
     /* ust uste konmus fisler gibi */
-    box-shadow: 0 1px 0 #EFE6D4, 0 2px 0 -0.5px #DDD1BB, 0 5px 12px rgba(80, 58, 28, 0.07);
+    /* 1.0.307: RaqunAI tarzi temiz, yumusak gölge (agir siyah gölge yok) */
+    box-shadow: 0 1px 2px rgba(26, 23, 18, 0.04), 0 4px 14px rgba(26, 23, 18, 0.05);
   }
   /* Ust arama cubugu: 56 px, 2 px #CFC3AE, 16 px kose, golgeli; odakta domates */
   .lz-arama {
-    @apply w-full h-[56px] rounded-[10px] bg-white pl-12 pr-4 text-[16px] text-[#221C15] outline-none transition border-2 border-[#CFC3AE] placeholder:text-[#6A5F51];
+    @apply w-full h-[56px] rounded-[10px] bg-white pl-12 pr-4 text-[16px] text-[#1A1712] outline-none transition border-2 border-[#CFC3AE] placeholder:text-[#5C5245];
     box-shadow: 0 2px 6px rgba(70, 45, 25, 0.07);
   }
   .lz-arama:focus {
-    border-color: #221C15;
+    border-color: #1A1712;
     box-shadow: 0 0 0 4px rgba(34, 28, 21, 0.1);
   }
   /* Ust alan sayac hapi: "41 tarif · 49 mekan" */
   .lz-hap {
-    @apply inline-flex items-center rounded-full px-2.5 py-[3px] text-[12.5px] font-semibold bg-[#EFE6D4] text-[#3A3228];
+    @apply inline-flex items-center rounded-full px-2.5 py-[3px] text-[12.5px] font-semibold bg-[#F1EEE6] text-[#1A1712];
   }
   /* Hizli erisim simge kutusu: tok acik domates */
   .lz-ikon-kutu {
-    @apply rounded-[8px] flex items-center justify-center flex-shrink-0 bg-[#F0E6D2] text-[#3A3228] border border-[#DDD2BF];
+    @apply rounded-[8px] flex items-center justify-center flex-shrink-0 bg-[#F0E6D2] text-[#1A1712] border border-[#E8DFCE];
   }
   .lz-input {
-    @apply w-full rounded-[10px] bg-white px-4 py-3 text-[#221C15] outline-none transition border border-[#DDD2BF] placeholder:text-[#6b6b73];
-    @apply focus:ring-4 focus:ring-[#221C15]/10 focus:border-[#221C15];
+    @apply w-full rounded-[10px] bg-white px-4 py-3 text-[#1A1712] outline-none transition border border-[#E8DFCE] placeholder:text-[#6b6b73];
+    @apply focus:ring-4 focus:ring-[#1A1712]/10 focus:border-[#1A1712];
   }
   .lz-btn {
     @apply inline-flex items-center justify-center gap-2 rounded-[10px] px-5 py-3 font-semibold transition text-[15px] tracking-[-0.01em] min-h-[48px];
@@ -255,7 +256,7 @@ textarea {
     box-shadow: 0 1px 2px rgba(181, 47, 23, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   .lz-btn-soft {
-    @apply lz-btn bg-white text-[#2A231B] border-[1.5px] border-[#C4B8A3] hover:bg-[#F2EBDD];
+    @apply lz-btn bg-white text-[#1A1712] border-[1.5px] border-[#C4B8A3] hover:bg-[#F1EEE6];
   }
   .lz-btn-danger {
     @apply lz-btn bg-rose-50 text-rose-700 hover:bg-rose-100 border-[1.5px] border-rose-200;
@@ -266,22 +267,22 @@ textarea {
   .lz-chip {
     @apply inline-flex items-center gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[13px] font-medium transition whitespace-nowrap min-h-[48px];
     /* Secili olmayan cip: beyaz zemin, 1,5 px #9C8F7C kenar, koyu kalin yazi (silik degil) */
-    @apply bg-white text-[#221C15] font-semibold border-[1.5px] border-[#9C8F7C];
+    @apply bg-[#F1EEE6] text-[#1A1712] font-semibold border-[1.5px] border-[#E8DFCE];
   }
   .lz-chip-on {
-    @apply bg-[#221C15] text-white font-bold border-[#221C15];
+    @apply bg-[#1A1712] text-white font-bold border-[#1A1712];
   }
-  /* Tarif etiketleri: 15 px, #221C15, orta kalin, 1,5 px #B9AD98 kenar */
+  /* Tarif etiketleri: 15 px, #1A1712, orta kalin, 1,5 px #B9AD98 kenar */
   .lz-etiket {
     @apply inline-flex items-center justify-center rounded-[8px] px-4 min-h-[48px] text-[15px] font-semibold whitespace-nowrap transition;
-    @apply bg-white text-[#221C15] border-[1.5px] border-[#B9AD98];
+    @apply bg-white text-[#1A1712] border-[1.5px] border-[#B9AD98];
   }
   .lz-etiket-on {
-    @apply bg-[#221C15] text-white font-bold border-[#221C15];
+    @apply bg-[#1A1712] text-white font-bold border-[#1A1712];
   }
   /* "+N etiket": duz domates kenar, domates kalin yazi; dokunulabilir oldugu belli */
   .lz-etiket-daha {
-    @apply bg-white text-[#8E2A14] font-bold border-[1.5px] border-[#8E2A14];
+    @apply bg-white text-[#9A2F17] font-bold border-[1.5px] border-[#9A2F17];
   }
   .lz-pill {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold bg-lz-50 text-lz-700;
@@ -295,7 +296,7 @@ textarea {
 .dark .lz-arama {
   background-color: #231E18;
   border-color: #554A3D;
-  color: #F4EFE6;
+  color: #F5EEDD;
 }
 .dark .lz-arama::placeholder {
   color: #BDB3A2;
@@ -315,7 +316,7 @@ textarea {
 .dark .lz-input {
   background-color: #231E18;
   border-color: #342D25;
-  color: #F4EFE6;
+  color: #F5EEDD;
 }
 .dark .lz-btn-soft {
   background-color: #231E18;
@@ -330,12 +331,12 @@ textarea {
 .dark .lz-etiket {
   background-color: #231E18;
   border-color: #8A7E6C;
-  color: #F4EFE6;
+  color: #F5EEDD;
 }
 .dark .lz-etiket-on {
-  background-color: #F4EFE6;
-  border-color: #F4EFE6;
-  color: #221C15;
+  background-color: #F5EEDD;
+  border-color: #F5EEDD;
+  color: #1A1712;
 }
 .dark .lz-etiket-daha {
   background-color: #231E18;
@@ -343,9 +344,9 @@ textarea {
   color: #ff9f88;
 }
 .dark .lz-chip-on {
-  background-color: #F4EFE6;
-  border-color: #F4EFE6;
-  color: #221C15;
+  background-color: #F5EEDD;
+  border-color: #F5EEDD;
+  color: #1A1712;
 }
 .dark .lz-pill {
   background-color: #3a1d16;
@@ -355,7 +356,7 @@ textarea {
   color: #B3A998;
 }
 .lz-app input[type='checkbox'] {
-  accent-color: #d93d20;
+  accent-color: #D0381B;
 }
 
 /* Koyu tema: domates kirmizisi %20 koyu (gece goz almasin) */
@@ -371,7 +372,7 @@ textarea {
 /* MUTFAK MODU: pisirme ekraninda buyuk yazi, yuksek kontrast */
 .mutfak { background: #000 !important; color: #fff !important; }
 .mutfak .mutfak-adim { font-size: 32px !important; line-height: 1.45 !important; color: #fff !important; }
-.mutfak .lz-card { background: #111 !important; border-color: #3A3228 !important; }
+.mutfak .lz-card { background: #111 !important; border-color: #1A1712 !important; }
 .mutfak .mutfak-sonraki { min-height: 88px !important; font-size: 22px !important; }
 
 /* Iskelet kart (liste yuklenirken) */
@@ -379,7 +380,7 @@ textarea {
 .lz-iskelet { background: linear-gradient(90deg, #ecebe8 0px, #f6f5f3 80px, #ecebe8 160px); background-size: 400px 100%; animation: lz-parilti 1.2s infinite linear; border-radius: 12px; }
 .dark .lz-iskelet { background: linear-gradient(90deg, #231E18 0px, #342D25 80px, #231E18 160px); background-size: 400px 100%; }
 @media (prefers-reduced-motion: reduce) { .lz-iskelet { animation: none; } }
-.mutfak p, .mutfak li, .mutfak h2, .mutfak .lz-card div, .mutfak .lz-card span { color: #F4EFE6 !important; }
+.mutfak p, .mutfak li, .mutfak h2, .mutfak .lz-card div, .mutfak .lz-card span { color: #F5EEDD !important; }
 .mutfak .bg-amber-50 { background-color: #33270f !important; }
 .mutfak .lz-card li { font-size: 22px !important; }
 

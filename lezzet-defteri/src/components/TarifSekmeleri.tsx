@@ -7,8 +7,8 @@ export function TarifSekmeleri({ id, aktif }: { id: number; aktif: 'normal' | 't
   // Her cihazin kendi rengi: normal gri, Thermomix koyu yesil, pilav pisirici turuncu kahve
   const sekmeler = [
     { k: 'normal', ad: 'Normal', yol: `/tarif/${id}`, renk: '#4A4239' },
-    { k: 'tm', ad: 'Thermomix', yol: `/thermomix/${id}`, renk: '#2E7D5B' },
-    { k: 'pp', ad: 'Pilav Pişiricide', yol: `/pisirici/${id}`, renk: '#A0603F' }
+    { k: 'tm', ad: 'Thermomix', yol: `/thermomix/${id}`, renk: '#1E4D3B' },
+    { k: 'pp', ad: 'Pilav Pişiricide', yol: `/pisirici/${id}`, renk: '#B06A4F' }
   ] as const
   return (
     <div className="lz-card p-1 grid grid-cols-3 gap-1" role="tablist">

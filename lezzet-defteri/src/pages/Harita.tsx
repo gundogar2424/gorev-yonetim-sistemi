@@ -473,7 +473,7 @@ export default function Harita() {
         {/* Liste: alttan surüklenen panel */}
         <div
           ref={panelKutu}
-          className="absolute inset-x-0 bottom-0 z-[600] bg-[#FAF6EC] dark:bg-[#221C15] rounded-t-[22px] shadow-[0_-6px_24px_rgba(0,0,0,0.18)] flex flex-col transition-[height] duration-200"
+          className="absolute inset-x-0 bottom-0 z-[600] bg-[#FAF6EC] dark:bg-[#1A1712] rounded-t-[22px] shadow-[0_-6px_24px_rgba(0,0,0,0.18)] flex flex-col transition-[height] duration-200"
           style={{ height: !haritaAcik || panel === 'buyuk' ? '100%' : `calc(${PANEL_H[panel]} + 4rem + env(safe-area-inset-bottom))` }}
           data-panel={haritaAcik ? panel : 'tam'}
         >
@@ -497,7 +497,7 @@ export default function Harita() {
             role="button"
             aria-label="Listeyi büyüt / küçült"
           >
-            <span className="w-11 h-1.5 rounded-full bg-[#c4c4c8] dark:bg-[#3A3228]" />
+            <span className="w-11 h-1.5 rounded-full bg-[#c4c4c8] dark:bg-[#554A3D]" />
           </div>
           )}
           {/* En ustte secim: Yemek mekanları / Kültürel yerler */}

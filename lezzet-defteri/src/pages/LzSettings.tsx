@@ -70,7 +70,7 @@ export default function LzSettings() {
                   setTest('')
                 }}
                 className={`text-left rounded-2xl p-3 border transition ${
-                  sag === id ? 'border-lz-500 bg-lz-50 dark:bg-[#3a1d16]' : 'border-[#DDD2BF] dark:border-[#342D25]'
+                  sag === id ? 'border-lz-500 bg-lz-50 dark:bg-[#3a1d16]' : 'border-[#E8DFCE] dark:border-[#342D25]'
                 }`}
               >
                 <span className={`block font-semibold text-[14px] ${T_BASLIK}`}>{ad}</span>
@@ -165,7 +165,7 @@ export default function LzSettings() {
                   sesModeliKaydet(m.id)
                 }}
                 className={`w-full text-left rounded-2xl p-3 border transition ${
-                  ses === m.id ? 'border-lz-500 bg-lz-50 dark:bg-[#3a1d16]' : 'border-[#DDD2BF] dark:border-[#342D25]'
+                  ses === m.id ? 'border-lz-500 bg-lz-50 dark:bg-[#3a1d16]' : 'border-[#E8DFCE] dark:border-[#342D25]'
                 }`}
               >
                 <span className={`block font-semibold text-[14px] ${T_BASLIK}`}>{m.ad}</span>
@@ -432,7 +432,7 @@ function KolaylikKarti() {
   }, [])
   const Satir = ({ id, acik, degis, baslik, alt }: { id: string; acik: boolean; degis: (v: boolean) => void; baslik: string; alt: string }) => (
     <label htmlFor={id} className="flex items-start gap-3 min-h-[48px] cursor-pointer">
-      <input id={id} type="checkbox" className="mt-1 w-5 h-5 accent-[#d93d20] flex-shrink-0" checked={acik} onChange={(e) => degis(e.target.checked)} />
+      <input id={id} type="checkbox" className="mt-1 w-5 h-5 accent-[#D0381B] flex-shrink-0" checked={acik} onChange={(e) => degis(e.target.checked)} />
       <span className="min-w-0">
         <span className={`block font-semibold text-[14.5px] ${T_BASLIK}`}>{baslik}</span>
         <span className={`block text-[12.5px] ${T_SOLUK}`}>{alt}</span>
@@ -758,7 +758,7 @@ function HarcamaKarti() {
       <label className="flex items-start gap-3">
         <input
           type="checkbox"
-          className="w-5 h-5 mt-0.5 accent-[#d93d20]"
+          className="w-5 h-5 mt-0.5 accent-[#D0381B]"
           checked={tasarruf}
           onChange={(e) => {
             tasarrufModuAyarla(e.target.checked)
@@ -787,7 +787,7 @@ function HarcamaKarti() {
         </button>
       </div>
       <p className={`text-[12px] ${T_SOLUK}`}>Sınır dolunca o gün yapay zeka durur; bir şey kontrolden çıkıp kredi eritemez.</p>
-      <div className="rounded-2xl bg-[#F2EBDD] dark:bg-[#2C261F] p-3 space-y-1">
+      <div className="rounded-2xl bg-[#F1EEE6] dark:bg-[#2C261F] p-3 space-y-1">
         {satir('Bugün', k.bugun)}
         {satir('Bu ay', k.buAy)}
       </div>

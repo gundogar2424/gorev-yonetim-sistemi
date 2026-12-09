@@ -123,7 +123,7 @@ export default function Sira() {
                   </button>
                 )}
                 {turSor === x.id && (
-                  <div className="w-full rounded-xl bg-[#EFE7D8] dark:bg-[#2C261F] px-3 py-2.5 space-y-2" data-sira-tur-sor>
+                  <div className="w-full rounded-xl bg-[#F1EEE6] dark:bg-[#2C261F] px-3 py-2.5 space-y-2" data-sira-tur-sor>
                     <p className={`text-[14px] font-semibold ${T_BASLIK}`}>Mekan mı, Dikkatimi Çeken Yer mi?</p>
                     <div className="grid grid-cols-2 gap-2">
                       <button

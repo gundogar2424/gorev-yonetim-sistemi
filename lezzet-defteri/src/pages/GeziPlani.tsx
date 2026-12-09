@@ -149,7 +149,7 @@ export default function GeziPlani() {
           <div className="space-y-1">
             {adaylar.map((m) => (
               <label key={m.id} className={`flex items-center gap-3 py-1.5 text-[14px] ${T_GOVDE}`}>
-                <input type="checkbox" className="w-5 h-5 accent-[#d93d20]" checked={kayit.ids.includes(m.id!)} onChange={() => degis(m.id!)} />
+                <input type="checkbox" className="w-5 h-5 accent-[#D0381B]" checked={kayit.ids.includes(m.id!)} onChange={() => degis(m.id!)} />
                 <span className="flex-1 min-w-0">
                   {m.favori && <Icon name="heart" className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-lz-600 fill-current" />}
                   {m.gitmekIstiyorum && <Icon name="bookmark" className="inline w-3.5 h-3.5 mr-1 -mt-0.5 text-lz-600 fill-current" />}
@@ -181,7 +181,7 @@ export default function GeziPlani() {
                 const onceki = i > 0 ? konumu(secili[i - 1]) : undefined
                 const bu = konumu(m)
                 return (
-                  <li key={m.id} className="flex items-center gap-2 rounded-2xl bg-[#F2EBDD] dark:bg-[#2C261F] px-3 py-2">
+                  <li key={m.id} className="flex items-center gap-2 rounded-2xl bg-[#F1EEE6] dark:bg-[#2C261F] px-3 py-2">
                     <span className="w-6 h-6 rounded-full bg-lz-600 text-white text-[12px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
                     <Link to={`/mekan/${m.id}`} className={`flex-1 min-w-0 text-[14px] ${T_GOVDE}`}>
                       <span className="font-semibold">{m.ad}</span>

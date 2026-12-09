@@ -255,7 +255,7 @@ export default function RecipeDetail() {
           <div className="lz-card p-4" data-pisirme-gecmisi>
             <h2 className={`font-bold text-[17px] mb-2 ${T_BASLIK}`}>Pişirme Günlüğü</h2>
             {r.pisirmeler?.length ? (
-              <ul className="divide-y divide-[#E9E0CF] dark:divide-[#2C261F]">
+              <ul className="divide-y divide-[#E8DFCE] dark:divide-[#2C261F]">
                 {[...r.pisirmeler]
                   .sort((a, b) => b.zaman - a.zaman)
                   .map((p) => (
@@ -363,7 +363,7 @@ export default function RecipeDetail() {
           <div className="flex items-center justify-between mb-2">
             <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>Malzemeler</h2>
             {temel > 0 && (
-              <div className="flex items-center gap-1 bg-[#E9E0CF] dark:bg-[#2C261F] rounded-full p-1">
+              <div className="flex items-center gap-1 bg-[#E8DFCE] dark:bg-[#2C261F] rounded-full p-1">
                 <button className="w-8 h-8 rounded-full bg-white dark:bg-[#231E18] font-bold" onClick={() => setKisi(Math.max(1, hedef - 1))} aria-label="Azalt">
                   −
                 </button>
@@ -393,7 +393,7 @@ export default function RecipeDetail() {
               )}
             </div>
           ) : (
-            <ul className="divide-y divide-[#E9E0CF] dark:divide-[#2C261F]">
+            <ul className="divide-y divide-[#E8DFCE] dark:divide-[#2C261F]">
               {malzemeler.map((m, i) => (
                 <li key={i}>
                   <label className="flex items-start gap-3 py-2.5 cursor-pointer">
@@ -591,7 +591,7 @@ function RoundBtn({ onClick, label, children }: { onClick: () => void; label: st
     <button
       onClick={onClick}
       aria-label={label}
-      className="w-10 h-10 rounded-full bg-white/90 dark:bg-[#16130F]/80 backdrop-blur text-[#221C15] dark:text-[#F4EFE6] flex items-center justify-center shadow-sm active:scale-95 transition"
+      className="w-10 h-10 rounded-full bg-white/90 dark:bg-[#16130F]/80 backdrop-blur text-[#1A1712] dark:text-[#F5EEDD] flex items-center justify-center shadow-sm active:scale-95 transition"
     >
       {children}
     </button>

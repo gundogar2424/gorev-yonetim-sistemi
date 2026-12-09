@@ -159,7 +159,7 @@ export function BiletFormu({ form, setForm, bildir }: { form: BiletForm | null; 
           </label>
           <div>
             <div className={`text-[12.5px] mb-1 ${T_SOLUK}`}>Bilet fotoğrafı</div>
-            {form.foto && <img src={form.foto} alt="Bilet fotoğrafı" className="w-full max-h-48 object-contain rounded-[10px] bg-[#EFE7D8] dark:bg-[#2C261F] mb-2" />}
+            {form.foto && <img src={form.foto} alt="Bilet fotoğrafı" className="w-full max-h-48 object-contain rounded-[10px] bg-[#F1EEE6] dark:bg-[#2C261F] mb-2" />}
             <div className="grid grid-cols-2 gap-2">
               <label className="lz-btn-soft !min-h-[48px] text-[13.5px] cursor-pointer">
                 {fotoYukleniyor ? 'Yükleniyor…' : form.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf yükle'}
@@ -406,7 +406,7 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc, isimKutusu = true }:
           <div key={`${etkinlikAnahtar(e)}|${e.saat}|${e.yer}|${i}`} className="lz-card p-3.5 space-y-2 cursor-pointer" onClick={() => setDetay(e)} data-etkinlik>
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">
-                <span className="inline-block text-[11.5px] font-bold px-2 py-0.5 rounded-md bg-[#EFE7D8] dark:bg-[#2C261F] text-[#3A3228] dark:text-[#DDD5C8]">{e.tur}</span>
+                <span className="inline-block text-[11.5px] font-bold px-2 py-0.5 rounded-md bg-[#F1EEE6] dark:bg-[#2C261F] text-[#1A1712] dark:text-[#DDD5C8]">{e.tur}</span>
                 <div className={`lz-baslik font-semibold text-[16px] leading-snug mt-1 ${T_BASLIK}`}>{e.ad}</div>
               </div>
               {/* Biletli etkinlikte hemen kum saati; yaninda buyuk yaziyla "X gün kaldı" */}

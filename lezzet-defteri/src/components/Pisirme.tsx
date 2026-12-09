@@ -24,8 +24,8 @@ function useSesle(): boolean {
 }
 export const CIHAZ_RENK: Record<CihazRengi, { dolgu: string; yazi: string; ad: string }> = {
   normal: { dolgu: '#4A4239', yazi: '#ffffff', ad: 'Normal' },
-  tm: { dolgu: '#2E7D5B', yazi: '#ffffff', ad: 'Thermomix TM7' },
-  pp: { dolgu: '#A0603F', yazi: '#ffffff', ad: 'Pilav Pişirici' }
+  tm: { dolgu: '#1E4D3B', yazi: '#ffffff', ad: 'Thermomix TM7' },
+  pp: { dolgu: '#B06A4F', yazi: '#ffffff', ad: 'Pilav Pişirici' }
 }
 
 export function useMutfakModu(): [boolean, () => void] {
@@ -185,7 +185,7 @@ export function PisirmeAlti({
     <div className="px-4 pt-2 space-y-2.5" style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
       <button
         className="mutfak-sonraki w-full min-h-[64px] rounded-2xl text-[19px] font-bold text-white active:scale-[0.98] transition disabled:opacity-45"
-        style={{ background: renk === 'normal' ? '#d93d20' : CIHAZ_RENK[renk].dolgu }}
+        style={{ background: renk === 'normal' ? '#D0381B' : CIHAZ_RENK[renk].dolgu }}
         disabled={ileriKapali}
         onClick={() => {
           void sesiDurdur()

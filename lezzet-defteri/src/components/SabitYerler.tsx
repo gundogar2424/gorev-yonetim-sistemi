@@ -16,7 +16,7 @@ import { ILLER, sehrinIli } from '../lib/etkinlik'
 export function KulturelKapak({ className }: { className: string }) {
   return (
     <div
-      className={`${className} bg-gradient-to-br from-[#F3EADB] to-[#E4D6BD] dark:from-[#2C261F] dark:to-[#3A3228] flex items-center justify-center flex-shrink-0 text-[#8A7654] dark:text-[#B3A998]`}
+      className={`${className} bg-gradient-to-br from-[#F3EADB] to-[#E4D6BD] dark:from-[#2C261F] dark:to-[#1A1712] flex items-center justify-center flex-shrink-0 text-[#8A7654] dark:text-[#B3A998]`}
       data-kulturel-kapak
     >
       <svg viewBox="0 0 48 48" className="w-1/4 h-1/2 max-w-[56px] max-h-[56px]" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">

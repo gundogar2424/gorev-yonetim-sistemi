@@ -303,12 +303,12 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
         {/* SOHBET KUTUSU */}
         <div className="lz-card p-3 space-y-2" data-gezi-sohbet>
           <div className="space-y-1.5 max-h-56 overflow-y-auto overscroll-contain">
-            <p className={`text-[14px] rounded-[10px] px-3 py-2 bg-[#EFE7D8] dark:bg-[#2C261F] ${T_BASLIK}`}>{kultur ? KULTUR_ACILIS : GEZI_ACILIS}</p>
+            <p className={`text-[14px] rounded-[10px] px-3 py-2 bg-[#F1EEE6] dark:bg-[#2C261F] ${T_BASLIK}`}>{kultur ? KULTUR_ACILIS : GEZI_ACILIS}</p>
             {d.sohbet.map((m, i) => (
               <p
                 key={i}
                 data-mesaj={m.kim}
-                className={`text-[14px] rounded-[10px] px-3 py-2 whitespace-pre-line ${m.kim === 'ben' ? `ml-8 bg-[#221C15] text-white dark:bg-[#F4EFE6] dark:text-[#221C15]` : `mr-8 bg-[#EFE7D8] dark:bg-[#2C261F] ${T_BASLIK}`}`}
+                className={`text-[14px] rounded-[10px] px-3 py-2 whitespace-pre-line ${m.kim === 'ben' ? `ml-8 bg-[#1A1712] text-white dark:bg-[#F5EEDD] dark:text-[#1A1712]` : `mr-8 bg-[#F1EEE6] dark:bg-[#2C261F] ${T_BASLIK}`}`}
               >
                 {m.metin}
               </p>
@@ -372,7 +372,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
                   ↓ {yolYazi(x)}
                 </div>
               )}
-              <div className={`rounded-[10px] border p-3 space-y-2 ${x.kalsin ? 'border-emerald-600 bg-emerald-50 dark:bg-[#12261b]' : 'border-[#DDD2BF] dark:border-[#2C261F]'}`} data-durak={x.id}>
+              <div className={`rounded-[10px] border p-3 space-y-2 ${x.kalsin ? 'border-emerald-600 bg-emerald-50 dark:bg-[#12261b]' : 'border-[#E8DFCE] dark:border-[#2C261F]'}`} data-durak={x.id}>
                 <div className="flex items-start gap-2.5">
                   <span className="text-[14px] font-bold tabular-nums text-lz-600 w-12 flex-shrink-0 pt-0.5">{x.saat || '—'}</span>
                   <div className="flex-1 min-w-0">
@@ -478,7 +478,7 @@ export default function GezimiPlanla({ mod = 'gezi', gomulu = false }: { mod?: G
         {kultur && (
           <div className="space-y-3 pt-1" data-kultur-etkinlikler>
             {/* Iki sekme: Etkinlikler | Sabit Yerler (varsayilan Etkinlikler). Ikisi de ustteki Şehir seç'i kullanir */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#EFE7D8] dark:bg-[#2C261F]" role="tablist" data-kultur-sekme>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#F1EEE6] dark:bg-[#2C261F]" role="tablist" data-kultur-sekme>
               {(['etkinlik', 'sabit'] as const).map((t) => (
                 <button
                   key={t}

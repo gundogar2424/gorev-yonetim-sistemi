@@ -143,18 +143,18 @@ export default function Influencer() {
       <Header title="" back />
       <div className="px-4 space-y-3 pb-8">
         {/* PROFIL: en ustte buyuk fotograf, ad, platform ve sayilar */}
-        <div className="lz-card overflow-hidden">
+        <div className="lz-card !p-0 overflow-hidden">
           {/* KAPAK: genis fotograf en ustte; dokun → galeriden sec (ekran goruntusu da olur) ve kirp */}
           <label className="relative block cursor-pointer" aria-label="Profil fotoğrafını değiştir">
             {foto ? (
-              <img src={foto} alt="" className="w-full aspect-[4/3] object-cover bg-[#F2EBDD] dark:bg-[#2C261F]" />
+              <img src={foto} alt="" className="w-full aspect-[4/3] object-cover bg-[#F1EEE6] dark:bg-[#2C261F]" />
             ) : (
-              <span className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-lz-50 to-[#F2EBDD] dark:from-[#3a1d16] dark:to-[#231E18]">
+              <span className="w-full aspect-[4/3] flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-lz-50 to-[#F1EEE6] dark:from-[#3a1d16] dark:to-[#231E18]">
                 <SofraRozet ad={hesapNormal(h)} className="w-20 h-20 text-[28px]" kare />
                 <span className={`text-[12.5px] ${T_SOLUK}`}>Fotoğraf eklemek için dokun</span>
               </span>
             )}
-            <span className="absolute bottom-2.5 right-2.5 h-8 px-3 rounded-full bg-white/90 dark:bg-[#2C261F]/90 backdrop-blur flex items-center gap-1.5 text-[12.5px] font-semibold text-[#2A231B] dark:text-[#E8E1D4] shadow-sm">
+            <span className="absolute bottom-2.5 right-2.5 h-8 px-3 rounded-full bg-white/90 dark:bg-[#2C261F]/90 backdrop-blur flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1A1712] dark:text-[#E8E1D4] shadow-sm">
               <Icon name="edit" className="w-3.5 h-3.5" /> Değiştir
             </span>
             <input
@@ -177,7 +177,7 @@ export default function Influencer() {
               <div className={`text-[22px] font-bold tracking-tight ${T_BASLIK}`}>{ad}</div>
               <div className={`text-[13px] ${T_SOLUK}`}>{platform || 'Influencer'}</div>
             </div>
-            <div className="grid grid-cols-3 text-center border-t border-[#EFE7D8] dark:border-[#2C261F] pt-3">
+            <div className="grid grid-cols-3 text-center border-t border-[#F1EEE6] dark:border-[#2C261F] pt-3">
               {(
                 [
                   [onun.length, 'mekan'],
@@ -224,7 +224,7 @@ export default function Influencer() {
                 <button
                   key={k || 'hepsi'}
                   onClick={() => setSehirSekme(k)}
-                  className={`flex-shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${sehirSekme === k ? 'bg-lz-600 text-white' : 'bg-[#F2EBDD] dark:bg-[#2C261F] ' + T_GOVDE}`}
+                  className={`flex-shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${sehirSekme === k ? 'bg-lz-600 text-white' : 'bg-[#F1EEE6] dark:bg-[#2C261F] ' + T_GOVDE}`}
                 >
                   {k || 'Hepsi'} · {n}
                 </button>
@@ -232,7 +232,7 @@ export default function Influencer() {
             </div>
           )}
           {gorunen.map((m) => (
-            <Link key={m.id} to={`/mekan/${m.id}`} className="flex items-start gap-2.5 py-2 border-b last:border-0 border-[#EFE7D8] dark:border-[#2C261F]">
+            <Link key={m.id} to={`/mekan/${m.id}`} className="flex items-start gap-2.5 py-2 border-b last:border-0 border-[#F1EEE6] dark:border-[#2C261F]">
               <span className={`w-2.5 h-2.5 rounded-full mt-1.5 flex-shrink-0 ${m.gidildi ? 'bg-emerald-500' : 'bg-[#DDD5C8]'}`} />
               <span className="flex-1 min-w-0">
                 <span className={`block font-semibold text-[14.5px] ${T_BASLIK}`}>

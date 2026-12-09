@@ -98,7 +98,7 @@ export default function Week() {
                           const r = tarifMap.get(p.recipeId)
                           if (!r) return null
                           return (
-                            <span key={p.id} className="inline-flex items-center gap-1.5 bg-[#E9E0CF] dark:bg-[#2C261F] rounded-full pl-1 pr-1 py-1 max-w-full">
+                            <span key={p.id} className="inline-flex items-center gap-1.5 bg-[#E8DFCE] dark:bg-[#2C261F] rounded-full pl-1 pr-1 py-1 max-w-full">
                               <Thumb src={r.photo} className="w-6 h-6 rounded-full text-xs" />
                               <Link to={`/tarif/${r.id}`} className={`text-[13px] font-medium truncate ${T_BASLIK}`}>
                                 {r.title}
