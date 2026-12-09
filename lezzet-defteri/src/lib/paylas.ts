@@ -563,3 +563,43 @@ h2{font:700 20px/1.2 Georgia,serif;margin:26px 0 10px;border-bottom:2px solid #E
 footer{color:#5C5245;font-size:12.5px;margin-top:28px;text-align:center}
 </style></head><body><main><h1>${k(baslik)}</h1>${ust.length ? `<p class="ust">${ust.join(' · ')}</p>` : ''}${gunler}<footer>My Life ile hazırlandı</footer></main></body></html>`
 }
+
+// 1.0.309 - GÜZELLİK / ANTRENMAN / FİLM / KOKTEYL paylaşımı: tek HTML dosyası, uygulama olmadan açılır
+export async function koleksiyonHtml(x: import('../types').LzKoleksiyon): Promise<string> {
+  const foto = await kucukFoto(x.foto)
+  const satir = (b: string, d?: string) => (d ? `<li><label><b>${k(b)}:</b> ${k(d)}</label></li>` : '')
+  const liste = (b: string, l?: string[]) => (l?.length ? `<div class="kart"><h2>${k(b)}</h2><ul class="m">${l.map((o) => `<li><label>${k(o)}</label></li>`).join('')}</ul></div>` : '')
+  const link = (u: string | undefined, y: string) => (u && /^https?:/.test(u) ? `<a class="btn y" href="${k(u)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">${k(y)}</a>` : '')
+  const turAd = { guzellik: 'Güzellik', antrenman: 'Antrenman', film: 'Film / Dizi', kokteyl: 'Kokteyl' }[x.tur]
+  const ozel =
+    x.tur === 'guzellik'
+      ? `<div class="kart"><ul class="m">${satir('Marka', x.marka)}${satir('Ne işe yarar', x.neIsYarar)}${satir('Ne için', x.neIcin)}${satir('Fiyat', x.fiyat)}</ul></div>` + liste('Nasıl uygulanır', x.adimlar) + liste('İpuçları', x.ipuclari)
+      : x.tur === 'antrenman'
+        ? liste('Hareketler', (x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set && `${h.set} set`, h.tekrar && `${h.tekrar} tekrar`, h.sure, h.dinlenme && `dinlenme ${h.dinlenme}`].filter(Boolean).join(' · ')))
+        : x.tur === 'film'
+          ? `<div class="kart"><ul class="m">${satir('Tür', x.filmTuru)}${satir('Platform', x.platform)}${satir('Durum', x.durum === 'izlendi' ? 'İzlendi' : 'İzlenecek')}${satir('Puan', x.puan ? `${x.puan}/10` : '')}</ul></div>`
+          : `<div class="kart"><ul class="m">${satir('Bardak', x.bardak)}${satir('Alkol', x.alkollu ? 'Alkollü' : 'Alkolsüz')}${satir('Kaç kişilik', x.kisi ? String(x.kisi) : '')}</ul></div>` + liste('Malzemeler', x.malzemeler) + liste('Hazırlanışı', x.adimlar)
+  const govde = `${foto ? `<img class="foto" src="${k(foto)}" alt="">` : ''}
+<h1>${k(x.ad)}</h1><div class="meta">${k(turAd)}</div>
+<div class="kart" style="display:grid;gap:8px">${link(x.kaynak, 'Videoyu aç')}${link(x.urunLinki, 'Ürün linki')}${link(x.alternatifLinki, 'Alternatif ürün')}${link(x.videoLinki && x.videoLinki !== x.kaynak ? x.videoLinki : '', 'Hareket videosu')}</div>
+${ozel}
+<div class="alt">My Life ile paylaşıldı</div>`
+  return sayfa(x.ad, govde, '{}')
+}
+
+// 1.0.309 - LİSTE paylaşımı: listedeki her öğe ad, tür ve (varsa) linkiyle; fotoğraflar gömülü
+export async function listeHtml(l: import('../types').LzListe): Promise<string> {
+  const { ogeBilgi } = await import('./koleksiyon')
+  const satirlar: string[] = []
+  for (const o of l.ogeler) {
+    const b = await ogeBilgi(o)
+    const foto = b ? await kucukFoto(b.foto) : ''
+    satirlar.push(
+      `<li style="display:flex;gap:10px;align-items:center">${foto ? `<img src="${k(foto)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px;flex-shrink:0">` : ''}<label><b>${k(b?.ad ?? o.ad)}</b><br><span style="color:#5C5245;font-size:13px">${k(b?.alt ?? '')}</span>${b?.link && /^https?:/.test(b.link) ? `<br><a href="${k(b.link)}" target="_blank" rel="noopener" style="color:#9A2F17">Aç ↗</a>` : ''}</label></li>`
+    )
+  }
+  const govde = `<h1>${k(l.ad)}</h1><div class="meta">${k([`${l.ogeler.length} öğe`, l.aciklama].filter(Boolean).join(' · '))}</div>
+<div class="kart"><ul class="m">${satirlar.join('')}</ul></div>
+<div class="alt">My Life ile paylaşıldı</div>`
+  return sayfa(l.ad, govde, '{}')
+}

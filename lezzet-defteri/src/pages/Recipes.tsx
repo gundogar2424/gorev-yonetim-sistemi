@@ -218,7 +218,13 @@ export default function Recipes() {
               ['/takip', 'users', 'Influencer'],
               ['/diyet', 'leaf', 'Diyetim'],
               ['/sira', 'inbox', 'Sıra'],
-              ['/dikkat', 'bookmark', 'Dikkatimi Çeken']
+              ['/dikkat', 'bookmark', 'Dikkatimi Çeken'],
+              // 1.0.309: yeni koleksiyonlar
+              ['/koleksiyon/guzellik', 'heart', 'Güzellik'],
+              ['/koleksiyon/antrenman', 'clock', 'Antrenman'],
+              ['/koleksiyon/film', 'play', 'Film / Dizi'],
+              ['/koleksiyon/kokteyl', 'sparkle', 'Kokteyl'],
+              ['/listeler', 'list', 'Listeler']
             ] as const
           ).map(([to, ikon, ad]) => (
             <Link

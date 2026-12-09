@@ -102,6 +102,11 @@ export default function Sira() {
                   </Link>
                 )}
                 {x.durum === 'bitti' && !!mekanHedefi(x) && <AyniVideodakiler id={mekanHedefi(x)!} />}
+                {x.durum === 'bitti' && !!x.kolTur && !!x.kolId && (
+                  <Link to={`/koleksiyon/${x.kolTur}/${x.kolId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-koleksiyon>
+                    Kaydı aç
+                  </Link>
+                )}
                 {x.durum === 'bitti' && x.recipeId > 0 && (
                   <Link to={`/tarif/${x.recipeId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]">
                     Tarifi aç

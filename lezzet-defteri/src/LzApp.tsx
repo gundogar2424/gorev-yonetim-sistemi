@@ -13,6 +13,8 @@ import RecipeDetail from './pages/RecipeDetail'
 import Cook from './pages/Cook'
 import Week from './pages/Week'
 import Shopping from './pages/Shopping'
+import { KoleksiyonDetay, KoleksiyonListe } from './pages/Koleksiyon'
+import { ListeDetay, Listeler } from './pages/Listeler'
 import LzSettings from './pages/LzSettings'
 import NePisirsem from './pages/NePisirsem'
 import Thermomix from './pages/Thermomix'
@@ -157,6 +159,10 @@ export default function LzApp() {
           <Route path="/sakarya-bu-hafta" element={<SakaryaBuHafta />} />
           <Route path="/gezimi-planla" element={<GezimiPlanla />} />
           <Route path="/dikkat" element={<Dikkat />} />
+          <Route path="/koleksiyon/:tur" element={<KoleksiyonListe />} />
+          <Route path="/koleksiyon/:tur/:id" element={<KoleksiyonDetay />} />
+          <Route path="/listeler" element={<Listeler />} />
+          <Route path="/listeler/:id" element={<ListeDetay />} />
           <Route path="/dikkat/:id" element={<DikkatDetay />} />
           <Route path="/sabit/:id" element={<SabitDetay />} />
           <Route path="/kulturel-yerler" element={<Navigate to="/?sekme=kultur" replace />} />

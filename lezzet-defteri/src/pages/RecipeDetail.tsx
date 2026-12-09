@@ -19,6 +19,7 @@ import { CIHAZ_AD, PisirmeNotu, SONUC_AD } from '../components/PisirmeNotu'
 import type { PisirmeKaydi } from '../types'
 import { isaretsiz, kaydiDuzenle, kaydiSil, pisirmeKaydet } from '../lib/gunluk'
 import { pisirmeYazi } from './Recipes'
+import { ListeyeEkle } from '../components/ListeyeEkle'
 
 // Sofralar bolumu gizli (sofra verileri silinmez)
 const SOFRA_GORUNUR: boolean = false
@@ -482,6 +483,7 @@ export default function RecipeDetail() {
             Bu tarif değil, mekan — Mekanlarım’a taşı
           </button>
         )}
+        <ListeyeEkle oge={{ tablo: 'recipes', id: r.id!, ad: r.title }} />
         <button
           className="lz-btn-danger w-full"
           onClick={async () => {

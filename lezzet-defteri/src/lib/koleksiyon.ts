@@ -1,0 +1,150 @@
+// 1.0.309 - Güzellik, Antrenman, Film / Dizi, Kokteyl koleksiyonları ve Listeler.
+// Ayni defterin sayfalari: kart, arama, favori, yedek ve paylasim diger koleksiyonlarla ayni.
+import { lzDb } from '../db'
+import type { LzKolTur, LzKoleksiyon, LzListe, LzListeOge } from '../types'
+import { aiKoleksiyon, type KolJson, type VideoParcalari } from './ai'
+import { uzaktanFotoIndir } from './image'
+
+export const KOL_TURLER: { tur: LzKolTur; ad: string; tekil: string; ikon: string }[] = [
+  { tur: 'guzellik', ad: 'Güzellik', tekil: 'Güzellik ürünü', ikon: 'sparkle' },
+  { tur: 'antrenman', ad: 'Antrenman', tekil: 'Antrenman', ikon: 'leaf' },
+  { tur: 'film', ad: 'Film / Dizi', tekil: 'Film / Dizi', ikon: 'star' },
+  { tur: 'kokteyl', ad: 'Kokteyl', tekil: 'Kokteyl', ikon: 'sparkle' }
+]
+export const kolAd = (t: LzKolTur) => KOL_TURLER.find((x) => x.tur === t)?.ad ?? t
+export const kolTurMu = (t: string): t is LzKolTur => KOL_TURLER.some((x) => x.tur === t)
+
+const linkTemiz = (u: string) => {
+  const v = String(u ?? '').trim()
+  return /^https?:\/\/\S+$/i.test(v) ? v : ''
+}
+const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : []).map((x) => String(x).trim()).filter(Boolean))].slice(0, n)
+
+// Ayni link (ve ayni ad) ikinci kez eklenmez
+async function varMi(tur: LzKolTur, kaynak: string, ad: string): Promise<LzKoleksiyon | undefined> {
+  const s = (x: string) => x.trim().toLocaleLowerCase('tr')
+  return (await lzDb.koleksiyon.where('tur').equals(tur).toArray()).find((x) => (kaynak && x.kaynak === kaynak && s(x.ad) === s(ad)) || (!kaynak && s(x.ad) === s(ad)))
+}
+
+// Yapay zeka sonucunu kayda cevirir; eklenen kayitlarin kimlikleri doner (bos ise tur mekan / diger)
+export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | undefined> {
+  if (!kolTurMu(v.tur) || !v.kayitlar.length) return undefined
+  const tur = v.tur
+  let foto = ''
+  if (/^data:image\//.test(kapak)) foto = kapak
+  else if (/^https:\/\//i.test(kapak)) foto = await uzaktanFotoIndir(kapak).catch(() => '')
+  const ids: number[] = []
+  let yeni = 0
+  for (const k of v.kayitlar.slice(0, 10)) {
+    const ad = String(k.ad ?? '').trim() || (tur === 'antrenman' ? 'Antrenman' : '')
+    if (!ad) continue
+    const eski = await varMi(tur, kaynak, ad)
+    if (eski) {
+      ids.push(eski.id!)
+      continue
+    }
+    const kayit: LzKoleksiyon = {
+      tur,
+      ad,
+      foto,
+      kaynak,
+      etiketler: temiz(k.etiketler, 5),
+      createdAt: Date.now(),
+      ...(tur === 'guzellik'
+        ? {
+            marka: String(k.marka ?? '').trim(),
+            neIsYarar: String(k.ne_ise_yarar ?? '').trim(),
+            adimlar: temiz(k.adimlar, 12),
+            ipuclari: temiz(k.ipuclari, 8),
+            urunLinki: linkTemiz(k.urun_linki),
+            alternatifLinki: linkTemiz(k.alternatif_linki),
+            fiyat: String(k.fiyat ?? '').trim(),
+            neIcin: String(k.ne_icin ?? '').trim()
+          }
+        : {}),
+      ...(tur === 'antrenman'
+        ? {
+            hareketler: (Array.isArray(k.hareketler) ? k.hareketler : [])
+              .map((h) => ({ ad: String(h?.ad ?? '').trim(), kas: String(h?.kas ?? '').trim(), set: String(h?.set ?? '').trim(), tekrar: String(h?.tekrar ?? '').trim(), sure: String(h?.sure ?? '').trim(), dinlenme: String(h?.dinlenme ?? '').trim() }))
+              .filter((h) => h.ad)
+              .slice(0, 30),
+            videoLinki: linkTemiz(k.video_linki) || (/^https?:/.test(kaynak) ? kaynak : '')
+          }
+        : {}),
+      ...(tur === 'film' ? { filmTuru: String(k.film_turu ?? '').trim(), platform: String(k.platform ?? '').trim(), durum: 'izlenecek' as const } : {}),
+      ...(tur === 'kokteyl'
+        ? { malzemeler: temiz(k.malzemeler, 20), adimlar: temiz(k.adimlar, 12), bardak: String(k.bardak ?? '').trim(), alkollu: k.alkollu === true, kisi: Number(k.kisi) > 0 ? Math.round(Number(k.kisi)) : 1 }
+        : {})
+    }
+    ids.push(await lzDb.koleksiyon.add(kayit))
+    yeni++
+  }
+  return ids.length ? { tur, ids, yeni } : undefined
+}
+
+// Paylaşımdan (tarif değil): tür bulunur; Güzellik / Antrenman / Film / Kokteyl ise kaydedilir
+export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalari, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | undefined> {
+  const kaynak = girdi.match(/https?:\/\/\S+/)?.[0] ?? ''
+  const v = await aiKoleksiyon(girdi, parca)
+  return kolSonucuKaydet(v, kaynak, kapak)
+}
+
+// Koleksiyon ekranindaki "Link yapıştır → Kaydet": sayfanin aciklamasi ve kapagi alinir, tur o ekranin turu olur
+export async function elleKoleksiyon(tur: LzKolTur, girdi: string, durum: (s: string) => void = () => undefined): Promise<{ ids: number[]; yeni: number }> {
+  const metin = girdi.trim()
+  if (!metin) throw new Error('Link yapıştır ya da adını yaz.')
+  const kaynak = metin.match(/https?:\/\/\S+/)?.[0] ?? ''
+  let parca: VideoParcalari | undefined
+  let kapak = ''
+  if (kaynak) {
+    durum('Sayfa okunuyor…')
+    try {
+      const { linktenTarif } = await import('./importer')
+      const l = await linktenTarif(kaynak)
+      kapak = l.draft.photo ?? ''
+      parca = { baslik: l.draft.title, aciklama: l.hamMetin || l.draft.notes || '', altyazi: '', konusma: '', kareler: [], yazar: l.draft.author ? `@${l.draft.author}` : undefined }
+    } catch {
+      /* sayfa okunamazsa yalnizca link ile denenir */
+    }
+  }
+  durum('Araştırılıyor…')
+  const v = await aiKoleksiyon(`${metin}\n(Kullanıcı bunu ${kolAd(tur)} olarak kaydediyor; tür "${tur}" olsun.)`, parca)
+  const s = await kolSonucuKaydet({ tur, kayitlar: v.kayitlar }, kaynak, kapak)
+  if (!s) throw new Error('Bu paylaşımdan kayıt çıkarılamadı. Linki ya da adı kontrol et.')
+  return { ids: s.ids, yeni: s.yeni }
+}
+
+// --- Listeler ---------------------------------------------------------------
+
+export async function listeyeEkle(listeId: number, oge: LzListeOge): Promise<boolean> {
+  const l = await lzDb.listeler.get(listeId)
+  if (!l) return false
+  if (l.ogeler.some((o) => o.tablo === oge.tablo && o.id === oge.id)) return false
+  await lzDb.listeler.update(listeId, { ogeler: [...l.ogeler, oge] })
+  return true
+}
+export async function listeOlustur(ad: string, aciklama = ''): Promise<number> {
+  const a = ad.trim()
+  if (!a) throw new Error('Listeye bir ad ver.')
+  return lzDb.listeler.add({ ad: a, aciklama: aciklama.trim(), ogeler: [], createdAt: Date.now() } as LzListe)
+}
+
+// Öğenin bağlantısı ve görünen bilgisi (liste ekranı ve paylaşım için)
+export async function ogeBilgi(o: LzListeOge): Promise<{ ad: string; alt: string; foto: string; yol: string; link: string } | undefined> {
+  if (o.tablo === 'koleksiyon') {
+    const x = await lzDb.koleksiyon.get(o.id)
+    if (!x) return undefined
+    const alt = [kolAd(x.tur), x.marka, x.platform, x.filmTuru].filter(Boolean).join(' · ')
+    return { ad: x.ad, alt, foto: x.foto, yol: `/koleksiyon/${x.tur}/${x.id}`, link: x.urunLinki || x.kaynak }
+  }
+  if (o.tablo === 'recipes') {
+    const r = await lzDb.recipes.get(o.id)
+    return r ? { ad: r.title, alt: 'Tarif', foto: r.photo, yol: `/tarif/${r.id}`, link: r.sourceUrl } : undefined
+  }
+  if (o.tablo === 'mekanlar') {
+    const m = await lzDb.mekanlar.get(o.id)
+    return m ? { ad: m.ad, alt: ['Mekan', m.ilce, m.sehir].filter(Boolean).join(' · '), foto: m.foto, yol: `/mekan/${m.id}`, link: m.sourceUrl ?? '' } : undefined
+  }
+  const d = await lzDb.dikkat.get(o.id)
+  return d ? { ad: d.ad || 'Dikkatimi Çeken', alt: 'Dikkatimi Çeken', foto: d.foto, yol: `/dikkat/${d.id}`, link: d.kaynak } : undefined
+}

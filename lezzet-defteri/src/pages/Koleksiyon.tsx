@@ -1,0 +1,444 @@
+// 1.0.309 - Güzellik, Antrenman, Film / Dizi, Kokteyl: liste, detay, Antrenman takip ekranı.
+// Ayni defterin sayfalari: kart, arama, favori, paylasim ve yedek diger koleksiyonlarla ayni.
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { lzDb } from '../db'
+import type { LzKolTur, LzKoleksiyon } from '../types'
+import { KOL_TURLER, elleKoleksiyon, kolAd, kolTurMu } from '../lib/koleksiyon'
+import { esles } from '../lib/arama'
+import { disariAc } from '../lib/disariAc'
+import { olcekle } from '../lib/qty'
+import { sesliOku, sesiDurdur } from '../lib/ses'
+import { dosyaPaylas, koleksiyonHtml } from '../lib/paylas'
+import { Header, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
+import { ListeyeEkle } from '../components/ListeyeEkle'
+
+const YOK = 'Belirtilmemiş'
+
+export function KoleksiyonListe() {
+  const { tur = '' } = useParams()
+  const t = (kolTurMu(tur) ? tur : 'guzellik') as LzKolTur
+  const liste = useLiveQuery(() => lzDb.koleksiyon.where('tur').equals(t).toArray(), [t]) ?? []
+  const [q, setQ] = useState('')
+  const [fav, setFav] = useState(false)
+  const [girdi, setGirdi] = useState('')
+  const [durum, setDurum] = useState('')
+  const [hata, setHata] = useState('')
+  const navigate = useNavigate()
+  const gorunen = liste
+    .filter((x) => !fav || x.favori)
+    .filter((x) => !q.trim() || esles(q, [x.ad, x.marka, x.neIsYarar, x.platform, x.filmTuru, x.not, ...(x.etiketler ?? []), ...(x.malzemeler ?? []), ...(x.hareketler ?? []).map((h) => h.ad)].filter(Boolean).join(' ')))
+    // Film / Dizi: izlenecekler en üstte, izlenenler altta; diğerlerinde en yeni en üstte
+    .sort((a, b) => (t === 'film' ? Number(a.durum === 'izlendi') - Number(b.durum === 'izlendi') : 0) || b.createdAt - a.createdAt)
+  const kaydet = async () => {
+    setHata('')
+    try {
+      const s = await elleKoleksiyon(t, girdi, setDurum)
+      setGirdi('')
+      if (s.ids.length === 1) navigate(`/koleksiyon/${t}/${s.ids[0]}`)
+      else if (!s.yeni) setHata('Bu kayıt zaten var.')
+    } catch (e) {
+      setHata((e as Error).message)
+    }
+    setDurum('')
+  }
+  return (
+    <div>
+      <Header title={kolAd(t)} subtitle={`${liste.length} kayıt`} back>
+        <input className="lz-arama !pl-4" placeholder={`${kolAd(t)} içinde ara…`} value={q} onChange={(e) => setQ(e.target.value)} data-kol-ara />
+      </Header>
+      <div className="px-4 pt-1 space-y-3">
+        <div className="grid grid-cols-2 gap-2">
+          <button className={`lz-chip !min-h-[48px] justify-center ${!fav ? 'lz-chip-on' : ''}`} onClick={() => setFav(false)}>
+            Hepsi
+          </button>
+          <button className={`lz-chip !min-h-[48px] justify-center ${fav ? 'lz-chip-on' : ''}`} onClick={() => setFav(true)}>
+            ★ Favoriler
+          </button>
+        </div>
+        <div className="lz-card space-y-2">
+          <textarea className="lz-input" rows={2} placeholder="Link yapıştır ya da adını yaz" value={girdi} onChange={(e) => setGirdi(e.target.value)} data-kol-girdi />
+          <button className="lz-btn-primary w-full !min-h-[48px]" disabled={!girdi.trim() || !!durum} onClick={() => void kaydet()} data-kol-kaydet>
+            {durum || 'Kaydet'}
+          </button>
+          <p className={`text-[12.5px] ${T_SOLUK}`}>Paylaş → My Life: Tarif ile gelen {kolAd(t).toLocaleLowerCase('tr')} paylaşımları da buraya kendiliğinden düşer.</p>
+          {hata && <p className="rounded-xl bg-amber-50 text-amber-900 text-[13.5px] px-3 py-2">{hata}</p>}
+        </div>
+        {!liste.length && <div className={`lz-card text-center text-sm ${T_GOVDE}`}>Henüz kayıt yok.</div>}
+        {liste.length > 0 && !gorunen.length && <div className={`lz-card text-center text-sm ${T_GOVDE}`}>Bu seçime uyan kayıt yok.</div>}
+        <div className="grid grid-cols-2 gap-3">
+          {gorunen.map((x) => (
+            <Link key={x.id} to={`/koleksiyon/${t}/${x.id}`} className="lz-card !p-0 overflow-hidden flex flex-col min-w-0" data-kol-kart>
+              <div className="relative">
+                <Thumb src={x.foto} className="w-full aspect-[4/3]" />
+                {x.favori && <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center text-lz-600">★</span>}
+              </div>
+              <div className="p-2.5 space-y-0.5">
+                <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{x.ad}</div>
+                <div className={`text-[12px] ${T_SOLUK} line-clamp-2`}>{kartAlt(x)}</div>
+              </div>
+            </Link>
+          ))}
+        </div>
+        <div className="h-28" />
+      </div>
+    </div>
+  )
+}
+
+function kartAlt(x: LzKoleksiyon): string {
+  if (x.tur === 'guzellik') return [x.marka || YOK, x.fiyat, x.neIcin].filter(Boolean).join(' · ')
+  if (x.tur === 'antrenman') return `${(x.hareketler ?? []).length} hareket` + (x.yapmaSayisi ? ` · ${x.yapmaSayisi} kez yaptın` : '')
+  if (x.tur === 'film') return [x.filmTuru, x.platform || YOK, x.durum === 'izlendi' ? 'İzlendi' : 'İzlenecek', x.puan ? `${x.puan}/10` : ''].filter(Boolean).join(' · ')
+  return [x.alkollu ? 'Alkollü' : 'Alkolsüz', x.bardak, x.kisi ? `${x.kisi} kişilik` : ''].filter(Boolean).join(' · ')
+}
+
+const Satir = ({ ad, deger, link }: { ad: string; deger?: string; link?: string }) => (
+  <div className="flex items-start gap-2 text-[14px]">
+    <b className={`w-[104px] flex-shrink-0 ${T_BASLIK}`}>{ad}</b>
+    {deger && link ? (
+      <button className="flex-1 min-w-0 text-left text-lz-600 font-semibold underline [overflow-wrap:anywhere]" onClick={() => void disariAc(link)}>
+        {deger} ↗
+      </button>
+    ) : (
+      <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${deger ? T_GOVDE : T_SOLUK}`}>{deger || YOK}</span>
+    )}
+  </div>
+)
+const Liste = ({ baslik, l, sirali }: { baslik: string; l?: string[]; sirali?: boolean }) => (
+  <section className="lz-card space-y-2">
+    <h2 className={`font-bold text-[17px] ${T_BASLIK}`}>{baslik}</h2>
+    {l?.length ? (
+      sirali ? (
+        <ol className={`list-decimal pl-5 text-[14.5px] space-y-1 ${T_GOVDE}`}>{l.map((a, i) => <li key={i}>{a}</li>)}</ol>
+      ) : (
+        <ul className={`list-disc pl-5 text-[14.5px] space-y-1 ${T_GOVDE}`}>{l.map((a, i) => <li key={i}>{a}</li>)}</ul>
+      )
+    ) : (
+      <p className={`text-[14px] ${T_SOLUK}`}>{YOK}</p>
+    )}
+  </section>
+)
+
+export function KoleksiyonDetay() {
+  const { tur = '', id } = useParams()
+  const x = useLiveQuery(() => lzDb.koleksiyon.get(Number(id)), [id])
+  const navigate = useNavigate()
+  const [kisi, setKisi] = useState(0)
+  const [takip, setTakip] = useState(false)
+  const [duzenle, setDuzenle] = useState(false)
+  const [silSor, setSilSor] = useState(false)
+  const [toast, goster] = useToast()
+  if (!x) return <Header title={kolTurMu(tur) ? kolAd(tur) : 'Kayıt'} back />
+  if (takip && x.tur === 'antrenman') return <AntrenmanTakip x={x} kapat={() => setTakip(false)} />
+  const g = (p: Partial<LzKoleksiyon>) => void lzDb.koleksiyon.update(x.id!, { ...p, updatedAt: Date.now() })
+  const k0 = x.kisi || 1
+  const kisiSay = kisi || k0
+  return (
+    <div>
+      <Header title={x.ad} subtitle={kolAd(x.tur)} back />
+      <div className="px-4 pt-3 space-y-3">
+        <section className="lz-card space-y-2.5">
+          <div className="relative">
+            <Thumb src={x.foto} className="w-full aspect-[16/10] rounded-[10px]" />
+            {/^https?:/.test(x.kaynak) && (
+              <button className="absolute inset-0 m-auto w-12 h-12 rounded-full bg-black/50 text-white text-[20px]" aria-label="Videoyu aç" onClick={() => void disariAc(x.kaynak)}>
+                ▶
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button className={`lz-btn-soft !min-h-[48px] text-[13.5px] ${x.favori ? '!text-lz-600' : ''}`} onClick={() => g({ favori: !x.favori })} data-kol-favori>
+              {x.favori ? '★ Favori' : '☆ Favori'}
+            </button>
+            <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => void (async () => dosyaPaylas(x.ad, await koleksiyonHtml(x), '', 'Paylaş'))()}>
+              Paylaş
+            </button>
+            <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => setDuzenle(true)}>
+              Düzenle
+            </button>
+          </div>
+          <ListeyeEkle oge={{ tablo: 'koleksiyon', id: x.id!, ad: x.ad }} />
+          {x.tur === 'guzellik' && (
+            <>
+              <Satir ad="Ürün" deger={x.ad} />
+              <Satir ad="Marka" deger={x.marka} />
+              <Satir ad="Ne işe yarar" deger={x.neIsYarar} />
+              <Satir ad="Ne için" deger={x.neIcin} />
+              <Satir ad="Fiyat" deger={x.fiyat} />
+              <Satir ad="Ürün linki" deger={x.urunLinki ? 'Aç' : ''} link={x.urunLinki} />
+              <Satir ad="Alternatif" deger={x.alternatifLinki ? 'Aç' : ''} link={x.alternatifLinki} />
+            </>
+          )}
+          {x.tur === 'film' && (
+            <>
+              <Satir ad="Tür" deger={x.filmTuru} />
+              <Satir ad="Platform" deger={x.platform} />
+              <Satir ad="Durum" deger={x.durum === 'izlendi' ? `İzlendi${x.izlemeTarihi ? ` · ${new Date(x.izlemeTarihi).toLocaleDateString('tr-TR')}` : ''}` : 'İzlenecek'} />
+              <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Puanın</div>
+              <div className="grid grid-cols-5 gap-1.5" data-film-puan>
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                  <button key={n} className={`lz-chip !min-h-[48px] justify-center !px-0 ${x.puan === n ? 'lz-chip-on' : ''}`} onClick={() => g({ puan: x.puan === n ? undefined : n })}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <button className="lz-btn-primary w-full !min-h-[48px]" onClick={() => g(x.durum === 'izlendi' ? { durum: 'izlenecek', izlemeTarihi: undefined } : { durum: 'izlendi', izlemeTarihi: Date.now() })} data-film-izlendi>
+                {x.durum === 'izlendi' ? 'İzlenecek olarak geri al' : 'İzlendi olarak işaretle'}
+              </button>
+            </>
+          )}
+          {x.tur === 'kokteyl' && (
+            <>
+              <Satir ad="Bardak" deger={x.bardak} />
+              <Satir ad="Alkol" deger={x.alkollu ? 'Alkollü' : 'Alkolsüz'} />
+              <div className="flex items-center gap-2" data-kokteyl-kisi>
+                <b className={`w-[104px] flex-shrink-0 text-[14px] ${T_BASLIK}`}>Kaç kişilik</b>
+                <button className="lz-btn-soft !min-h-[48px] w-12" onClick={() => setKisi(Math.max(1, kisiSay - 1))} aria-label="Azalt">−</button>
+                <span className={`text-[16px] font-bold w-10 text-center ${T_BASLIK}`}>{kisiSay}</span>
+                <button className="lz-btn-soft !min-h-[48px] w-12" onClick={() => setKisi(kisiSay + 1)} aria-label="Artır">+</button>
+              </div>
+            </>
+          )}
+          {x.tur === 'antrenman' && (
+            <>
+              <Satir ad="Hareket" deger={`${(x.hareketler ?? []).length} hareket`} />
+              <Satir ad="Video" deger={x.videoLinki ? 'Aç' : ''} link={x.videoLinki} />
+              <Satir ad="Yapma" deger={x.yapmaSayisi ? `${x.yapmaSayisi} kez · Son: ${new Date(x.sonYapma ?? 0).toLocaleDateString('tr-TR')}` : ''} />
+              <button className="lz-btn-primary w-full !min-h-[56px] text-[16px]" disabled={!(x.hareketler ?? []).length} onClick={() => setTakip(true)} data-antrenman-basla>
+                ▶ Takibe başla
+              </button>
+            </>
+          )}
+          <Satir ad="Not" deger={x.not} />
+        </section>
+        {x.tur === 'guzellik' && (
+          <>
+            <Liste baslik="Nasıl uygulanır" l={x.adimlar} sirali />
+            <Liste baslik="İpuçları" l={x.ipuclari} />
+          </>
+        )}
+        {x.tur === 'kokteyl' && (
+          <>
+            <Liste baslik="Malzemeler" l={(x.malzemeler ?? []).map((m) => olcekle(m, kisiSay / k0))} />
+            <Liste baslik="Hazırlanışı" l={x.adimlar} sirali />
+          </>
+        )}
+        {x.tur === 'antrenman' && (
+          <Liste baslik="Hareketler" l={(x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set && `${h.set} set`, h.tekrar && `${h.tekrar} tekrar`, h.sure, h.dinlenme && `dinlenme ${h.dinlenme}`].filter(Boolean).join(' · '))} sirali />
+        )}
+        {x.etiketler.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {x.etiketler.map((e) => (
+              <span key={e} className="lz-chip !min-h-[40px] text-[13px]">
+                {e}
+              </span>
+            ))}
+          </div>
+        )}
+        {!silSor ? (
+          <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => setSilSor(true)}>
+            Sil
+          </button>
+        ) : (
+          <div className="rounded-xl bg-amber-50 px-3 py-2 space-y-2">
+            <p className="text-[13.5px] text-amber-900">Bu kayıt silinsin mi?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="lz-btn-soft !min-h-[48px]" onClick={() => setSilSor(false)}>Vazgeç</button>
+              <button
+                className="lz-btn-primary !min-h-[48px]"
+                onClick={async () => {
+                  await lzDb.koleksiyon.delete(x.id!)
+                  navigate(`/koleksiyon/${x.tur}`, { replace: true })
+                }}
+              >
+                Sil
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="h-28" />
+      </div>
+      <Duzenle x={x} ac={duzenle} kapat={() => setDuzenle(false)} kaydedildi={() => goster('Kaydedildi')} />
+      <Toast text={toast} />
+    </div>
+  )
+}
+
+const satirlar = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
+function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; kapat: () => void; kaydedildi: () => void }) {
+  const [f, setF] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!ac) return
+    setF({
+      ad: x.ad,
+      not: x.not ?? '',
+      etiketler: x.etiketler.join(', '),
+      marka: x.marka ?? '',
+      neIsYarar: x.neIsYarar ?? '',
+      neIcin: x.neIcin ?? '',
+      fiyat: x.fiyat ?? '',
+      urunLinki: x.urunLinki ?? '',
+      alternatifLinki: x.alternatifLinki ?? '',
+      adimlar: (x.adimlar ?? []).join('\n'),
+      ipuclari: (x.ipuclari ?? []).join('\n'),
+      malzemeler: (x.malzemeler ?? []).join('\n'),
+      bardak: x.bardak ?? '',
+      filmTuru: x.filmTuru ?? '',
+      platform: x.platform ?? '',
+      hareketler: (x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set, h.tekrar, h.sure, h.dinlenme].map((v) => v ?? '').join(' | ')).join('\n')
+    })
+  }, [ac])
+  const kutu = (ad: string, k: string, cok = false, ipucu = '') => (
+    <label className={`block text-[13px] font-semibold ${T_BASLIK}`}>
+      {ad}
+      {cok ? (
+        <textarea className="lz-input mt-1 font-normal" rows={3} placeholder={ipucu} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      ) : (
+        <input className="lz-input mt-1 font-normal" placeholder={ipucu} value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      )}
+    </label>
+  )
+  const kaydet = async () => {
+    const ortak: Partial<LzKoleksiyon> = { ad: (f.ad ?? '').trim() || x.ad, not: (f.not ?? '').trim(), etiketler: [...new Set((f.etiketler ?? '').split(',').map((e) => e.trim()).filter(Boolean))].slice(0, 10), updatedAt: Date.now() }
+    const ozel: Partial<LzKoleksiyon> =
+      x.tur === 'guzellik'
+        ? { marka: f.marka.trim(), neIsYarar: f.neIsYarar.trim(), neIcin: f.neIcin.trim(), fiyat: f.fiyat.trim(), urunLinki: f.urunLinki.trim(), alternatifLinki: f.alternatifLinki.trim(), adimlar: satirlar(f.adimlar), ipuclari: satirlar(f.ipuclari) }
+        : x.tur === 'kokteyl'
+          ? { malzemeler: satirlar(f.malzemeler), adimlar: satirlar(f.adimlar), bardak: f.bardak.trim() }
+          : x.tur === 'film'
+            ? { filmTuru: f.filmTuru.trim(), platform: f.platform.trim() }
+            : {
+                hareketler: satirlar(f.hareketler).map((t) => {
+                  const [ad = '', kas = '', set = '', tekrar = '', sure = '', dinlenme = ''] = t.split('|').map((v) => v.trim())
+                  return { ad, kas, set, tekrar, sure, dinlenme }
+                }).filter((h) => h.ad)
+              }
+    await lzDb.koleksiyon.update(x.id!, { ...ortak, ...ozel })
+    kapat()
+    kaydedildi()
+  }
+  return (
+    <Sheet open={ac} onClose={kapat} title="Düzenle">
+      <div className="space-y-3">
+        {kutu('Ad', 'ad')}
+        {x.tur === 'guzellik' && (
+          <>
+            {kutu('Marka', 'marka')}
+            {kutu('Ne işe yarar', 'neIsYarar')}
+            {kutu('Ne için', 'neIcin')}
+            {kutu('Fiyat (TL)', 'fiyat')}
+            {kutu('Ürün linki', 'urunLinki')}
+            {kutu('Alternatif linki', 'alternatifLinki')}
+            {kutu('Nasıl uygulanır (her satıra bir adım)', 'adimlar', true)}
+            {kutu('İpuçları (her satıra bir tane)', 'ipuclari', true)}
+          </>
+        )}
+        {x.tur === 'kokteyl' && (
+          <>
+            {kutu('Malzemeler (her satıra bir tane, oranıyla)', 'malzemeler', true)}
+            {kutu('Hazırlanışı (her satıra bir adım)', 'adimlar', true)}
+            {kutu('Bardak', 'bardak')}
+          </>
+        )}
+        {x.tur === 'film' && (
+          <>
+            {kutu('Tür', 'filmTuru')}
+            {kutu('Platform', 'platform')}
+          </>
+        )}
+        {x.tur === 'antrenman' && kutu('Hareketler (her satıra: ad | kas | set | tekrar | süre | dinlenme)', 'hareketler', true)}
+        {kutu('Not', 'not', true)}
+        {kutu('Etiketler (virgülle)', 'etiketler')}
+        <button className="lz-btn-primary w-full !min-h-[48px]" onClick={() => void kaydet()}>
+          Kaydet
+        </button>
+      </div>
+    </Sheet>
+  )
+}
+
+// ANTRENMAN TAKİP: Pişirme modu gibi; tam ekran, ekran kararmaz, büyük yazı, Sonraki ile ilerler, Oku o anki hareketi okur
+function AntrenmanTakip({ x, kapat }: { x: LzKoleksiyon; kapat: () => void }) {
+  const h = x.hareketler ?? []
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    let kilit: { release: () => Promise<void> } | null = null
+    const al = async () => {
+      try {
+        const wl = (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock
+        if (wl) kilit = await wl.request('screen')
+      } catch {
+        /* desteklenmiyor */
+      }
+    }
+    void al()
+    const gorunur = () => document.visibilityState === 'visible' && void al()
+    document.addEventListener('visibilitychange', gorunur)
+    return () => {
+      document.removeEventListener('visibilitychange', gorunur)
+      void kilit?.release().catch(() => {})
+      void sesiDurdur()
+    }
+  }, [])
+  const a = h[i]
+  const yazi = a ? [a.ad, a.set && `${a.set} set`, a.tekrar && `${a.tekrar} tekrar`, a.sure, a.dinlenme && `dinlenme ${a.dinlenme}`].filter(Boolean).join(', ') : ''
+  const bitir = async () => {
+    await lzDb.koleksiyon.update(x.id!, { yapmaSayisi: (x.yapmaSayisi ?? 0) + 1, sonYapma: Date.now() })
+    kapat()
+  }
+  return (
+    <div className="fixed inset-0 z-50 bg-[#FAF6EC] dark:bg-[#16130F] flex flex-col" data-antrenman-takip>
+      <div className="px-4 py-3 flex items-center gap-3 bg-[#1A1712] text-white">
+        <button className="w-10 h-10 rounded-xl bg-white/15" onClick={kapat} aria-label="Kapat">✕</button>
+        <div className="flex-1 min-w-0 font-semibold truncate">{x.ad}</div>
+        <div className="text-[14px]">
+          {i + 1} / {h.length}
+        </div>
+      </div>
+      <div className="h-1.5 bg-black/10">
+        <div className="h-full bg-lz-600" style={{ width: `${((i + 1) / Math.max(1, h.length)) * 100}%` }} />
+      </div>
+      <div className="flex-1 overflow-y-auto px-5 py-6 space-y-4">
+        <div className={`text-[28px] font-bold leading-tight ${T_BASLIK}`}>{a?.ad}</div>
+        {a?.kas && <div className={`text-[18px] ${T_GOVDE}`}>Kas grubu: {a.kas}</div>}
+        <div className="grid grid-cols-2 gap-3 text-[20px]">
+          {[
+            ['Set', a?.set],
+            ['Tekrar', a?.tekrar],
+            ['Süre', a?.sure],
+            ['Dinlenme', a?.dinlenme]
+          ].map(([b, d]) => (
+            <div key={b} className="lz-card">
+              <div className={`text-[13px] ${T_SOLUK}`}>{b}</div>
+              <div className={`font-bold ${d ? T_BASLIK : T_SOLUK}`}>{d || YOK}</div>
+            </div>
+          ))}
+        </div>
+        {h[i + 1] && <div className={`text-[15px] ${T_SOLUK}`}>Sıradaki: {h[i + 1].ad}</div>}
+      </div>
+      <div className="px-4 pb-6 pt-2 space-y-2">
+        {i < h.length - 1 ? (
+          <button className="lz-btn-primary w-full !min-h-[64px] text-[20px]" onClick={() => setI(i + 1)} data-takip-sonraki>
+            Sonraki
+          </button>
+        ) : (
+          <button className="lz-btn-primary w-full !min-h-[64px] text-[20px]" onClick={() => void bitir()} data-takip-bitir>
+            Bitirdim ✓
+          </button>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <button className="lz-btn-soft !min-h-[48px]" disabled={i === 0} onClick={() => setI(Math.max(0, i - 1))}>
+            ‹ Geri
+          </button>
+          <button className="lz-btn-soft !min-h-[48px]" onClick={() => void sesliOku(yazi)}>
+            🔊 Oku
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export { KOL_TURLER }

@@ -129,6 +129,8 @@ export interface LzSira {
   tur?: 'tarif' | 'mekan' // kullanici acikca sectiyse (Paylas menusundeki ayri secenek)
   basladi?: number // islemeye baslama zamani (yuzde ve kalan sure icin)
   asamaZamani?: number // o anki asamanin basladigi zaman
+  kolTur?: LzKolTur // 1.0.309: Güzellik / Antrenman / Film / Kokteyl'e kaydedildiyse
+  kolId?: number
 }
 
 // Internette gorulen yeme-icme mekanlari (restoran, kafe, pastane…)
@@ -304,4 +306,65 @@ export interface LzSabitEklenen {
   adres?: string
   lat: number
   lon: number
+}
+
+// 1.0.309 - Yeni koleksiyonlar: Güzellik, Antrenman, Film / Dizi, Kokteyl (ayni defterin sayfalari)
+export type LzKolTur = 'guzellik' | 'antrenman' | 'film' | 'kokteyl'
+export interface LzHareket {
+  ad: string
+  kas?: string // kas grubu
+  set?: string
+  tekrar?: string
+  sure?: string
+  dinlenme?: string
+}
+export interface LzKoleksiyon {
+  id?: number
+  tur: LzKolTur
+  ad: string
+  foto: string // data URL ya da ''
+  kaynak: string // paylasilan link
+  etiketler: string[]
+  favori?: boolean
+  not?: string
+  createdAt: number
+  updatedAt?: number
+  // Güzellik
+  marka?: string
+  neIsYarar?: string
+  adimlar?: string[] // Güzellik: nasıl uygulanır; Kokteyl: adımlar
+  ipuclari?: string[]
+  urunLinki?: string
+  alternatifLinki?: string
+  fiyat?: string // TL, yoksa ''
+  neIcin?: string
+  // Antrenman
+  hareketler?: LzHareket[]
+  videoLinki?: string
+  yapmaSayisi?: number
+  sonYapma?: number
+  // Film / Dizi
+  filmTuru?: string
+  platform?: string
+  durum?: 'izlenecek' | 'izlendi'
+  puan?: number // kendi puanın 1-10
+  izlemeTarihi?: number
+  // Kokteyl
+  malzemeler?: string[] // oranlı
+  bardak?: string
+  alkollu?: boolean
+  kisi?: number
+}
+// Listeler: herhangi bir koleksiyondaki öğe; ad yedekten geri yüklemede eşleştirmek için saklanır
+export interface LzListeOge {
+  tablo: 'koleksiyon' | 'recipes' | 'mekanlar' | 'dikkat'
+  id: number
+  ad: string
+}
+export interface LzListe {
+  id?: number
+  ad: string
+  aciklama?: string
+  ogeler: LzListeOge[]
+  createdAt: number
 }

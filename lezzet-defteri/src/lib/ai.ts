@@ -2276,3 +2276,114 @@ export async function aiDikkatBul(girdi: string, neIcin: string, firmaAra = fals
   )
   return v
 }
+
+// 1.0.309 - YENİ KOLEKSİYONLAR: tarif olmayan paylaşım Güzellik / Antrenman / Film / Kokteyl mi?
+// Tek çağrı: tür bulunur ve o türün alanları çıkarılır. Mekan ya da başka bir şeyse kayıt dönmez
+// (eski akış aynen devam eder: mekan olarak kaydedilir). Bulunamayan bilgi boş döner, UYDURULMAZ.
+export interface KolKayitJson {
+  ad: string
+  marka: string
+  ne_ise_yarar: string
+  adimlar: string[]
+  ipuclari: string[]
+  urun_linki: string
+  alternatif_linki: string
+  fiyat: string
+  ne_icin: string
+  hareketler: { ad: string; kas: string; set: string; tekrar: string; sure: string; dinlenme: string }[]
+  video_linki: string
+  film_turu: string
+  platform: string
+  malzemeler: string[]
+  bardak: string
+  alkollu: boolean
+  kisi: number
+  etiketler: string[]
+}
+export interface KolJson {
+  tur: 'mekan' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
+  kayitlar: KolKayitJson[]
+}
+export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<KolJson> {
+  const icerik: Parca[] = []
+  for (const k of (p?.kareler ?? []).slice(0, 6)) {
+    const m = k.match(/^data:(image\/[a-z+]+);base64,(.+)$/)
+    if (m) icerik.push({ type: 'image', mime: m[1], data: m[2] })
+  }
+  const bolumler = [
+    metin && `Paylaşılan: ${metin.slice(0, 2000)}`,
+    p?.baslik && `Paylaşım başlığı: ${p.baslik}`,
+    p?.aciklama && `Paylaşımın açıklaması:\n"""\n${p.aciklama.slice(0, 6000)}\n"""`,
+    p?.altyazi && `Altyazı:\n"""\n${p.altyazi.slice(0, 6000)}\n"""`,
+    p?.konusma && `Videoda söylenenler:\n"""\n${p.konusma.slice(0, 6000)}\n"""`,
+    p?.yazar && `Paylaşan: ${p.yazar}`,
+    icerik.length && 'Ekteki görseller paylaşımdan alınmış karelerdir.'
+  ].filter(Boolean)
+  icerik.push({ type: 'text', text: bolumler.join('\n\n') })
+  const metinA = { type: 'string' }
+  const liste = { type: 'array', items: metinA }
+  const v = await jsonCagri<KolJson>(
+    'Kullanıcı bir paylaşım kaydediyor; bu bir yemek tarifi DEĞİL. Önce türünü bul: ' +
+      '"guzellik": cilt bakımı, makyaj, saç, kozmetik ürünü tanıtımı ya da uygulaması. ' +
+      '"antrenman": egzersiz, spor hareketi, antrenman programı. ' +
+      '"film": film ya da dizi önerisi / tanıtımı. ' +
+      '"kokteyl": kokteyl ya da içecek (alkollü / alkolsüz) tarifi. ' +
+      '"mekan": restoran, kafe, yeme-içme ya da gezilecek mekan tanıtımı. "diger": hiçbiri. ' +
+      'mekan ya da diger ise kayitlar boş liste olsun. ' +
+      'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
+      'Güzellik: ad (ürün adı), marka, ne_ise_yarar, adimlar (nasıl uygulanır), ipuclari, urun_linki (ürünün gerçek satış / marka sayfası linki), alternatif_linki (yakın alternatif ürünün gerçek linki), fiyat (TL; videoda ya da linkte yazıyorsa), ne_icin (ör. "Kuru cilt"). ' +
+      'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
+      'Film: ad, film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
+      'Kokteyl: ad, malzemeler (oranlarıyla, ör. "50 ml cin", "25 ml limon suyu"), adimlar, bardak, alkollu (true/false), kisi (kaç kişilik, söylenmediyse 1). ' +
+      'etiketler: içerikten en fazla 5 kısa etiket. Kullanılmayan alanları boş bırak (metin "", liste [], kisi 0, alkollu false). ' +
+      'Linkleri UYDURMA: yalnızca gerçekten bulduğun linki yaz, bulamazsan boş bırak. Fiyatı, platformu, oranı bulamazsan boş bırak, UYDURMA. Türkçe yaz.',
+    icerik,
+    {
+      type: 'object',
+      additionalProperties: false,
+      required: ['tur', 'kayitlar'],
+      properties: {
+        tur: { type: 'string', enum: ['mekan', 'guzellik', 'antrenman', 'film', 'kokteyl', 'diger'] },
+        kayitlar: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'etiketler'],
+            properties: {
+              ad: metinA,
+              marka: metinA,
+              ne_ise_yarar: metinA,
+              adimlar: liste,
+              ipuclari: liste,
+              urun_linki: metinA,
+              alternatif_linki: metinA,
+              fiyat: metinA,
+              ne_icin: metinA,
+              hareketler: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['ad', 'kas', 'set', 'tekrar', 'sure', 'dinlenme'],
+                  properties: { ad: metinA, kas: metinA, set: metinA, tekrar: metinA, sure: metinA, dinlenme: metinA }
+                }
+              },
+              video_linki: metinA,
+              film_turu: metinA,
+              platform: metinA,
+              malzemeler: liste,
+              bardak: metinA,
+              alkollu: { type: 'boolean' },
+              kisi: { type: 'number' },
+              etiketler: liste
+            }
+          }
+        }
+      }
+    },
+    5000,
+    true
+  )
+  return { tur: v?.tur ?? 'diger', kayitlar: Array.isArray(v?.kayitlar) ? v.kayitlar : [] }
+}

@@ -8,6 +8,7 @@ import { ALAKA, GUVEN, alakaYazi, guvenYazi, DIKKAT_CIPLER, YOK, dikkatHarita, d
 import type { DikkatBilgi } from '../lib/ai'
 import { disariAc } from '../lib/disariAc'
 import { fotoOku } from '../lib/image'
+import { ListeyeEkle } from '../components/ListeyeEkle'
 import { dikkatHtml, dosyaPaylas } from '../lib/paylas'
 import { mesafeKm, mesafeYaz } from '../lib/mekan'
 import { merkezAl, useMerkez } from '../lib/merkez'
@@ -93,6 +94,7 @@ function SecimDetay({ x }: { x: LzDikkat }) {
       {satir('Güven?', x.guven ? guvenYazi(x) : '', x.guven === 'supheli')}
       {x.guven === 'supheli' && satir('Neden?', x.guvenNot ?? '')}
       <TamDuzenle x={x} />
+      <ListeyeEkle oge={{ tablo: 'dikkat', id: x.id!, ad: x.ad }} />
     </>
   )
 }

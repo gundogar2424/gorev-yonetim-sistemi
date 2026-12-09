@@ -1,7 +1,7 @@
 // Lezzet Defteri yedegi: tarifler, sofralar, haftalik plan ve alisveris listesi
 // tek JSON dosyasina indirilir; istenince geri yuklenir. API anahtari YAZILMAZ.
 import { lzDb } from '../db'
-import type { LzBilet, LzDikkat, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
+import type { LzBilet, LzDikkat, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
 
 interface LzBackup {
   app: 'lezzet-defteri'
@@ -17,6 +17,8 @@ interface LzBackup {
   sabitEklenen?: LzSabitEklenen[] // senin eklediğin sabit yerler
   sabitIsaret?: LzSabitIsaret[] // sabit kulturel yer isaretleri (veritabaninin kendisi girmez)
   dikkat?: LzDikkat[] // Dikkatimi Çeken Yerler: Firma Detayı bilgileri, iletisim ve etiketlerle
+  koleksiyon?: LzKoleksiyon[] // 1.0.309: Güzellik, Antrenman, Film / Dizi, Kokteyl
+  listeler?: LzListe[] // 1.0.309: Listeler
   ayarlar?: Record<string, string> // takip edilen influencer'lar, fotograflari, kendi etiketlerim, profil… (API anahtari YOK)
 }
 
@@ -69,6 +71,8 @@ export async function downloadBackup(): Promise<void> {
     mekanlar: await lzDb.mekanlar.toArray(),
     biletler: await lzDb.biletler.toArray(),
     dikkat: await lzDb.dikkat.toArray(),
+    koleksiyon: await lzDb.koleksiyon.toArray(),
+    listeler: await lzDb.listeler.toArray(),
     sabitIsaret: await lzDb.sabitIsaret.toArray(),
     sabitEklenen: await lzDb.sabitEklenen.toArray(),
     ayarlar: ayarlariOku()
@@ -113,7 +117,7 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   let eklendi = 0
   let atlandi = 0
   let mekan = 0
-  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret, lzDb.sabitEklenen], async () => {
+  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret, lzDb.sabitEklenen, lzDb.koleksiyon, lzDb.listeler], async () => {
     // Senin eklediğin sabit yerler: ayni kimlik bir kez
     for (const x of data.sabitEklenen ?? []) if (x?.id && !(await lzDb.sabitEklenen.get(x.id))) await lzDb.sabitEklenen.put(x)
     // Sabit yer isaretleri: uzerine yazilmaz, birlestirilir; eski isaret silinmez (Gitmek istiyorum / Gittim / Favori acik kalir,
@@ -145,6 +149,21 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
       if (!x?.ad || mevcutDikkat.some((y) => (x.kaynak && y.kaynak === x.kaynak) || (y.ad === x.ad && y.sehir === x.sehir))) continue
       const { id: _did, ...kalan } = x
       await lzDb.dikkat.add(kalan)
+    }
+    // 1.0.309 Koleksiyonlar: ayni tur + ayni ad (+ ayni link) atlanir; eski kimlik -> yeni kimlik (listeler icin)
+    const kolEsle = new Map<number, number>()
+    const mevcutKol = await lzDb.koleksiyon.toArray()
+    const ks = (x: LzKoleksiyon) => `${x.tur}|${x.ad}|${x.kaynak}`.toLocaleLowerCase('tr')
+    for (const x of data.koleksiyon ?? []) {
+      if (!x?.ad || !x.tur) continue
+      const ayni = mevcutKol.find((y) => ks(y) === ks(x))
+      if (ayni) {
+        if (x.id) kolEsle.set(x.id, ayni.id!)
+        continue
+      }
+      const { id: eskiId, ...kalan } = x
+      const yeniId = await lzDb.koleksiyon.add(kalan)
+      if (eskiId) kolEsle.set(eskiId, yeniId)
     }
     // Biletler: ayni adli ve ayni tarihli bilet atlanir
     const mevcutBilet = await lzDb.biletler.toArray()
@@ -227,6 +246,23 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
       const { id: _id, ...rest } = i
       await lzDb.shopping.add({ ...rest, recipeId: tarifEsle.get(rest.recipeId) ?? 0 })
     }
+    // 1.0.309 Listeler: ayni adli liste atlanir; ogeler yeni kimliklere baglanir (koleksiyon eslemesi, digerleri ada gore)
+    const mevcutListe = await lzDb.listeler.toArray()
+    const s2 = (x: string) => x.trim().toLocaleLowerCase('tr')
+    for (const l of data.listeler ?? []) {
+      if (!l?.ad || mevcutListe.some((y) => s2(y.ad) === s2(l.ad))) continue
+      const ogeler = []
+      for (const o of l.ogeler ?? []) {
+        let id: number | undefined
+        if (o.tablo === 'koleksiyon') id = kolEsle.get(o.id)
+        else if (o.tablo === 'recipes') id = (await lzDb.recipes.toArray()).find((r) => s2(r.title) === s2(o.ad))?.id
+        else if (o.tablo === 'mekanlar') id = (await lzDb.mekanlar.toArray()).find((m) => s2(m.ad) === s2(o.ad))?.id
+        else id = (await lzDb.dikkat.toArray()).find((d) => s2(d.ad) === s2(o.ad))?.id
+        if (id) ogeler.push({ ...o, id })
+      }
+      const { id: _lid, ...kalan } = l
+      await lzDb.listeler.add({ ...kalan, ogeler })
+    }
   })
   return { eklendi, atlandi, mekan }
 }
@@ -267,6 +303,8 @@ export async function otomatikYedek(zorla = false): Promise<string> {
     mekanlar,
     biletler: await lzDb.biletler.toArray(),
     dikkat: await lzDb.dikkat.toArray(),
+    koleksiyon: await lzDb.koleksiyon.toArray(),
+    listeler: await lzDb.listeler.toArray(),
     sabitIsaret: await lzDb.sabitIsaret.toArray(),
     sabitEklenen: await lzDb.sabitEklenen.toArray(),
     ayarlar: ayarlariOku()

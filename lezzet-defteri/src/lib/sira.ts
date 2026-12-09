@@ -211,6 +211,28 @@ async function birIsle(is: LzSira, g: (patch: Partial<LzSira>) => Promise<void>,
     if (e instanceof TarifYokHatasi) {
       try {
         if (iptal.v) return
+        // 1.0.309: Güzellik / Antrenman / Film / Kokteyl ise o koleksiyona gider; değilse eskisi gibi mekan
+        try {
+          const { paylasimdanKoleksiyon, kolAd } = await import('./koleksiyon')
+          void g({ mesaj: 'Türü bulunuyor…' })
+          const k = await paylasimdanKoleksiyon(is.girdi, e.parca, e.kapak)
+          if (k) {
+            const ilk = await lzDb.koleksiyon.get(k.ids[0])
+            await g({
+              durum: 'bitti',
+              mesaj: k.yeni ? `${kolAd(k.tur)} koleksiyonuna kaydedildi.` + (k.ids.length > 1 ? ` (${k.ids.length} kayıt)` : '') : `Bu kayıt ${kolAd(k.tur)} koleksiyonunda zaten var.`,
+              recipeId: 0,
+              kolTur: k.tur,
+              kolId: k.ids[0],
+              baslik: ilk?.ad ?? is.baslik
+            })
+            return
+          }
+        } catch (ek) {
+          // Sınır dolduysa yarım kayıt yapılmaz
+          if (SINIR.test((ek as Error).message || '')) throw ek
+        }
+        if (iptal.v) return
         const sonuc = await mekanLinktenEkle(is.girdi, (m) => void g({ mesaj: m }), { parca: e.parca, kapak: e.kapak })
         const mk = await lzDb.mekanlar.get(sonuc.id)
         await g({
