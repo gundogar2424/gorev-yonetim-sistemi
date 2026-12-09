@@ -224,11 +224,19 @@ async function wikiAdaylari(a: string, yil: string): Promise<string[]> {
   for (const dil of ['en', 'tr']) {
     try {
       const q = encodeURIComponent(`${a} ${yil} ${dil === 'tr' ? 'film' : 'film OR series'}`.replace(/\s+/g, ' ').trim())
-      const j = (await jsonGetir(`https://${dil}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${q}&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=500`)) as
-        | { query?: { pages?: Record<string, { title: string; index: number; thumbnail?: { source: string } }> } }
+      const j = (await jsonGetir(`https://${dil}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${q}&gsrlimit=8&prop=pageimages|description&piprop=thumbnail&pithumbsize=500&pilicense=any`)) as
+        | { query?: { pages?: Record<string, { title: string; index: number; description?: string; thumbnail?: { source: string } }> } }
         | undefined
       const sayfalar = Object.values(j?.query?.pages ?? {}).sort((x, y) => x.index - y.index)
-      const uygun = sayfalar.find((p) => p.thumbnail && sade(p.title).startsWith(sade(a))) ?? sayfalar.find((p) => p.thumbnail && /film|series|dizi/i.test(p.title))
+      // 1.0.318: yalnızca film / dizi sayfaları (açıklaması ya da başlığı film / dizi diyen); afişler Wikipedia'da
+      // "serbest olmayan" görsel sayıldığı için pilicense=any gerekir (yoksa ilgisiz bir fotoğraf gelirdi)
+      const filmMi = (p: { title: string; description?: string }) => /film|movie|series|miniseries|television|sitcom|dizi|sinema/i.test(`${p.title} ${p.description ?? ''}`)
+      const yilUyar = (p: { title: string; description?: string }) => !yil || `${p.title} ${p.description ?? ''}`.includes(yil)
+      const adUyar = (p: { title: string }) => sade(p.title.replace(/\s*\(.*\)\s*$/, '')) === sade(a)
+      const uygun =
+        sayfalar.find((p) => p.thumbnail && filmMi(p) && adUyar(p) && yilUyar(p)) ??
+        sayfalar.find((p) => p.thumbnail && filmMi(p) && adUyar(p)) ??
+        sayfalar.find((p) => p.thumbnail && filmMi(p) && sade(p.title).startsWith(sade(a)))
       if (uygun?.thumbnail?.source) out.push(uygun.thumbnail.source)
     } catch {
       /* sıradaki */

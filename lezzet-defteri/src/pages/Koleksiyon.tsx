@@ -170,7 +170,7 @@ function AfisAra({ x }: { x: LzKoleksiyon }) {
       }}
       data-afis-ara
     >
-      {durum || '🖼 Afişi bul'}
+      {durum || (x.foto ? '🖼 Afişi yeniden bul (yanlışsa)' : '🖼 Afişi bul')}
     </button>
   )
 }
@@ -228,7 +228,7 @@ export function KoleksiyonDetay() {
           )}
           {x.tur === 'film' && (
             <>
-              {!x.foto && <AfisAra x={x} />}
+              <AfisAra x={x} />
               <Satir ad="Tür" deger={x.filmTuru} />
               <Satir ad="Yıl" deger={x.yil} />
               <Satir ad="Platform" deger={x.platform} />
