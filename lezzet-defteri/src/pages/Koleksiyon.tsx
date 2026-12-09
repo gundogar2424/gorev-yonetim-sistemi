@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { KOL_TURLER, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu } from '../lib/koleksiyon'
+import { KOL_TURLER, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
@@ -166,7 +166,7 @@ function AfisAra({ x }: { x: LzKoleksiyon }) {
         setDurum('Afiş aranıyor…')
         const foto = await filmAfisi(x.ad, x.yil ?? '').catch(() => '')
         if (foto) await lzDb.koleksiyon.update(x.id!, { foto, afisDenendi: true })
-        setDurum(foto ? '' : 'Afiş bulunamadı.')
+        setDurum(foto ? '' : `Afiş bulunamadı${sonAfisHatasi ? ` (${sonAfisHatasi})` : ''}. Tekrar dene.`)
       }}
       data-afis-ara
     >

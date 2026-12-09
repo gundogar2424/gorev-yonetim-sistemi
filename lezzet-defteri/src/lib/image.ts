@@ -35,14 +35,15 @@ export async function fotoOku(file: File, maxKenar = 1000, kalite = 0.82): Promi
 // Neden iki yol var: tarayicida uzak sunucular CORS yuzunden okunamaz. APK'da
 // (Capacitor) istek yerel katmandan gider, CORS engeli yoktur. Once yerel yol
 // denenir, olmazsa normal fetch; ikisi de olmazsa anlasilir bir hata doner.
-export async function uzaktanFotoIndir(url: string): Promise<string> {
+export async function uzaktanFotoIndir(url: string, basliklar?: Record<string, string>): Promise<string> {
   if (!/^https:\/\//i.test(url)) throw new Error('Bu fotoğraf zaten cihazda saklı.')
 
   let dataUri = ''
   try {
     const { Capacitor, CapacitorHttp } = await import('@capacitor/core')
     if (Capacitor.isNativePlatform()) {
-      const r = await CapacitorHttp.get({ url, responseType: 'blob' })
+      const r = await CapacitorHttp.get({ url, responseType: 'blob', ...(basliklar ? { headers: basliklar } : {}) })
+      if (r.status >= 400) throw new Error(String(r.status))
       const tip = (r.headers?.['Content-Type'] || r.headers?.['content-type'] || 'image/jpeg')
         .split(';')[0]
         .trim()
