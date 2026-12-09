@@ -2298,13 +2298,15 @@ export interface KolKayitJson {
   bardak: string
   alkollu: boolean
   kisi: number
+  kategori: string
+  ozet: string
   etiketler: string[]
 }
 export interface KolJson {
   tur: 'mekan' | 'dikkat' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
   kayitlar: KolKayitJson[]
 }
-export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<KolJson> {
+export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategoriler: string[] = []): Promise<KolJson> {
   const icerik: Parca[] = []
   for (const k of (p?.kareler ?? []).slice(0, 6)) {
     const m = k.match(/^data:(image\/[a-z+]+);base64,(.+)$/)
@@ -2329,8 +2331,12 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<K
       '"film": film ya da dizi önerisi / tanıtımı. ' +
       '"kokteyl": kokteyl ya da içecek (alkollü / alkolsüz) tarifi. ' +
       '"mekan": restoran, kafe, yeme-içme ya da gezilecek mekan tanıtımı. ' +
-      '"dikkat": ürün satan mağaza / atölye / firma (vazo, duvar paneli, mobilya, dekor…), bir şeyin yapılışı / tekniği (fikir: CNC, kesim, montaj, boya, el işi, dekor yapımı), market / mağaza alışverişi (haul) ya da etkinlik mekanı, sahne gibi kültürel yer. "diger": hiçbiri. ' +
-      'mekan, dikkat ya da diger ise kayitlar boş liste olsun. ' +
+      '"dikkat": ürün satan mağaza / atölye / firma (vazo, duvar paneli, mobilya, dekor…), bir şeyin yapılışı / tekniği (fikir: CNC, kesim, montaj, boya, el işi, dekor yapımı), market / mağaza alışverişi (haul) ya da etkinlik mekanı, sahne gibi kültürel yer. ' +
+      '"diger": yukarıdakilerin hiçbiri (ör. finans, teknoloji, yazılım, makale, hayat tüyosu, kişisel gelişim, bahçe, evcil hayvan, seyahat bilgisi…). ' +
+      'mekan ya da dikkat ise kayitlar boş liste olsun. ' +
+      'diger ise TEK kayıt: ad (kısa başlık), kategori (içeriğe en uygun kısa Türkçe kategori adı, 1-2 kelime, ör. "Finans", "Teknoloji", "Bahçe"; ' +
+      (kategoriler.length ? `mevcut kategoriler: ${kategoriler.slice(0, 40).join(', ')} — uygun olan varsa AYNEN onu kullan, yoksa yeni kategori aç; ` : 'uygun yeni bir kategori aç; ') +
+      'kategori her zaman dolu olsun), ozet (2-3 cümle, içerikte ne anlatılıyor), etiketler. ' +
       'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
       'Güzellik: ad (ürün adı), marka, ne_ise_yarar, adimlar (nasıl uygulanır), ipuclari, urun_linki (ürünün gerçek satış / marka sayfası linki), alternatif_linki (yakın alternatif ürünün gerçek linki), fiyat (TL; videoda ya da linkte yazıyorsa), ne_icin (ör. "Kuru cilt"). ' +
       'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
@@ -2350,7 +2356,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<K
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'etiketler'],
+            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'etiketler'],
             properties: {
               ad: metinA,
               marka: metinA,
@@ -2377,6 +2383,8 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<K
               bardak: metinA,
               alkollu: { type: 'boolean' },
               kisi: { type: 'number' },
+              kategori: metinA,
+              ozet: metinA,
               etiketler: liste
             }
           }

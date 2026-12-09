@@ -570,9 +570,11 @@ export async function koleksiyonHtml(x: import('../types').LzKoleksiyon): Promis
   const satir = (b: string, d?: string) => (d ? `<li><label><b>${k(b)}:</b> ${k(d)}</label></li>` : '')
   const liste = (b: string, l?: string[]) => (l?.length ? `<div class="kart"><h2>${k(b)}</h2><ul class="m">${l.map((o) => `<li><label>${k(o)}</label></li>`).join('')}</ul></div>` : '')
   const link = (u: string | undefined, y: string) => (u && /^https?:/.test(u) ? `<a class="btn y" href="${k(u)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">${k(y)}</a>` : '')
-  const turAd = { guzellik: 'Güzellik', antrenman: 'Antrenman', film: 'Film / Dizi', kokteyl: 'Kokteyl' }[x.tur]
+  const turAd = { guzellik: 'Güzellik', antrenman: 'Antrenman', film: 'Film / Dizi', kokteyl: 'Kokteyl', diger: `Diğer · ${x.kategori ?? ''}` }[x.tur]
   const ozel =
-    x.tur === 'guzellik'
+    x.tur === 'diger'
+      ? (x.ozet ? `<div class="kart"><p>${k(x.ozet)}</p></div>` : '')
+      : x.tur === 'guzellik'
       ? `<div class="kart"><ul class="m">${satir('Marka', x.marka)}${satir('Ne işe yarar', x.neIsYarar)}${satir('Ne için', x.neIcin)}${satir('Fiyat', x.fiyat)}</ul></div>` + liste('Nasıl uygulanır', x.adimlar) + liste('İpuçları', x.ipuclari)
       : x.tur === 'antrenman'
         ? liste('Hareketler', (x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set && `${h.set} set`, h.tekrar && `${h.tekrar} tekrar`, h.sure, h.dinlenme && `dinlenme ${h.dinlenme}`].filter(Boolean).join(' · ')))

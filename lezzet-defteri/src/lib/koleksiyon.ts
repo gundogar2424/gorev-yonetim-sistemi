@@ -9,7 +9,8 @@ export const KOL_TURLER: { tur: LzKolTur; ad: string; tekil: string; ikon: strin
   { tur: 'guzellik', ad: 'Güzellik', tekil: 'Güzellik ürünü', ikon: 'sparkle' },
   { tur: 'antrenman', ad: 'Antrenman', tekil: 'Antrenman', ikon: 'leaf' },
   { tur: 'film', ad: 'Film / Dizi', tekil: 'Film / Dizi', ikon: 'star' },
-  { tur: 'kokteyl', ad: 'Kokteyl', tekil: 'Kokteyl', ikon: 'sparkle' }
+  { tur: 'kokteyl', ad: 'Kokteyl', tekil: 'Kokteyl', ikon: 'sparkle' },
+  { tur: 'diger', ad: 'Diğer', tekil: 'Diğer', ikon: 'file' }
 ]
 export const kolAd = (t: LzKolTur) => KOL_TURLER.find((x) => x.tur === t)?.ad ?? t
 export const kolTurMu = (t: string): t is LzKolTur => KOL_TURLER.some((x) => x.tur === t)
@@ -24,6 +25,12 @@ const temiz = (l: unknown, n: number) => [...new Set((Array.isArray(l) ? l : [])
 async function varMi(tur: LzKolTur, kaynak: string, ad: string): Promise<LzKoleksiyon | undefined> {
   const s = (x: string) => x.trim().toLocaleLowerCase('tr')
   return (await lzDb.koleksiyon.where('tur').equals(tur).toArray()).find((x) => (kaynak && x.kaynak === kaynak && s(x.ad) === s(ad)) || (!kaynak && s(x.ad) === s(ad)))
+}
+
+// Diğer: daha önce açılmış kategoriler (yapay zeka uygun olanı aynen kullanır, yoksa yenisini açar)
+export async function kategoriler(): Promise<string[]> {
+  const l = await lzDb.koleksiyon.where('tur').equals('diger').toArray()
+  return [...new Set(l.map((x) => (x.kategori ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
 }
 
 // Yapay zeka sonucunu kayda cevirir; eklenen kayitlarin kimlikleri doner (bos ise tur mekan / diger)
@@ -72,6 +79,7 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
           }
         : {}),
       ...(tur === 'film' ? { filmTuru: String(k.film_turu ?? '').trim(), platform: String(k.platform ?? '').trim(), durum: 'izlenecek' as const } : {}),
+      ...(tur === 'diger' ? { kategori: String(k.kategori ?? '').trim() || 'Genel', ozet: String(k.ozet ?? '').trim() } : {}),
       ...(tur === 'kokteyl'
         ? { malzemeler: temiz(k.malzemeler, 20), adimlar: temiz(k.adimlar, 12), bardak: String(k.bardak ?? '').trim(), alkollu: k.alkollu === true, kisi: Number(k.kisi) > 0 ? Math.round(Number(k.kisi)) : 1 }
         : {})
@@ -85,7 +93,7 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
 // Paylaşımdan (tarif değil): tür bulunur; Güzellik / Antrenman / Film / Kokteyl ise kaydedilir
 export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalari, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | { tur: 'dikkat' } | undefined> {
   const kaynak = girdi.match(/https?:\/\/\S+/)?.[0] ?? ''
-  const v = await aiKoleksiyon(girdi, parca)
+  const v = await aiKoleksiyon(girdi, parca, await kategoriler())
   // Tek "My Life: Kaydet": firma / fikir / alışveriş / kültürel ise Dikkatimi Çeken Yerler'e gider
   if (v.tur === 'dikkat') return { tur: 'dikkat' }
   return kolSonucuKaydet(v, kaynak, kapak)
@@ -110,7 +118,7 @@ export async function elleKoleksiyon(tur: LzKolTur, girdi: string, durum: (s: st
     }
   }
   durum('Araştırılıyor…')
-  const v = await aiKoleksiyon(`${metin}\n(Kullanıcı bunu ${kolAd(tur)} olarak kaydediyor; tür "${tur}" olsun.)`, parca)
+  const v = await aiKoleksiyon(`${metin}\n(Kullanıcı bunu ${kolAd(tur)} olarak kaydediyor; tür "${tur}" olsun.)`, parca, await kategoriler())
   const s = await kolSonucuKaydet({ tur, kayitlar: v.kayitlar }, kaynak, kapak)
   if (!s) throw new Error('Bu paylaşımdan kayıt çıkarılamadı. Linki ya da adı kontrol et.')
   return { ids: s.ids, yeni: s.yeni }

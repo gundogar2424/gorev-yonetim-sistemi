@@ -22,13 +22,16 @@ export function KoleksiyonListe() {
   const liste = useLiveQuery(() => lzDb.koleksiyon.where('tur').equals(t).toArray(), [t]) ?? []
   const [q, setQ] = useState('')
   const [fav, setFav] = useState(false)
+  const [kat, setKat] = useState('') // Diğer: kategori süzgeci
+  const katlar = [...new Set(liste.map((x) => (x.kategori ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
   const [girdi, setGirdi] = useState('')
   const [durum, setDurum] = useState('')
   const [hata, setHata] = useState('')
   const navigate = useNavigate()
   const gorunen = liste
     .filter((x) => !fav || x.favori)
-    .filter((x) => !q.trim() || esles(q, [x.ad, x.marka, x.neIsYarar, x.platform, x.filmTuru, x.not, ...(x.etiketler ?? []), ...(x.malzemeler ?? []), ...(x.hareketler ?? []).map((h) => h.ad)].filter(Boolean).join(' ')))
+    .filter((x) => !kat || x.kategori === kat)
+    .filter((x) => !q.trim() || esles(q, [x.ad, x.kategori, x.ozet, x.marka, x.neIsYarar, x.platform, x.filmTuru, x.not, ...(x.etiketler ?? []), ...(x.malzemeler ?? []), ...(x.hareketler ?? []).map((h) => h.ad)].filter(Boolean).join(' ')))
     // Film / Dizi: izlenecekler en üstte, izlenenler altta; diğerlerinde en yeni en üstte
     .sort((a, b) => (t === 'film' ? Number(a.durum === 'izlendi') - Number(b.durum === 'izlendi') : 0) || b.createdAt - a.createdAt)
   const kaydet = async () => {
@@ -57,6 +60,15 @@ export function KoleksiyonListe() {
             ★ Favoriler
           </button>
         </div>
+        {t === 'diger' && katlar.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" data-kategoriler>
+            {katlar.map((k) => (
+              <button key={k} className={`lz-chip !min-h-[48px] text-[13.5px] ${kat === k ? 'lz-chip-on' : ''}`} onClick={() => setKat(kat === k ? '' : k)}>
+                {k} <span className="ml-1 opacity-70">{liste.filter((x) => x.kategori === k).length}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="lz-card space-y-2">
           <textarea className="lz-input" rows={2} placeholder="Link yapıştır ya da adını yaz" value={girdi} onChange={(e) => setGirdi(e.target.value)} data-kol-girdi />
           <button className="lz-btn-primary w-full !min-h-[48px]" disabled={!girdi.trim() || !!durum} onClick={() => void kaydet()} data-kol-kaydet>
@@ -88,6 +100,7 @@ export function KoleksiyonListe() {
 }
 
 function kartAlt(x: LzKoleksiyon): string {
+  if (x.tur === 'diger') return [x.kategori || YOK, x.ozet].filter(Boolean).join(' · ')
   if (x.tur === 'guzellik') return [x.marka || YOK, x.fiyat, x.neIcin].filter(Boolean).join(' · ')
   if (x.tur === 'antrenman') return `${(x.hareketler ?? []).length} hareket` + (x.yapmaSayisi ? ` · ${x.yapmaSayisi} kez yaptın` : '')
   if (x.tur === 'film') return [x.filmTuru, x.platform || YOK, x.durum === 'izlendi' ? 'İzlendi' : 'İzlenecek', x.puan ? `${x.puan}/10` : ''].filter(Boolean).join(' · ')
@@ -201,6 +214,13 @@ export function KoleksiyonDetay() {
               </div>
             </>
           )}
+          {x.tur === 'diger' && (
+            <>
+              <Satir ad="Kategori" deger={x.kategori} />
+              <Satir ad="Özet" deger={x.ozet} />
+              <Satir ad="Kaynak" deger={/^https?:/.test(x.kaynak) ? 'Aç' : ''} link={x.kaynak} />
+            </>
+          )}
           {x.tur === 'antrenman' && (
             <>
               <Satir ad="Hareket" deger={`${(x.hareketler ?? []).length} hareket`} />
@@ -287,6 +307,8 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
       bardak: x.bardak ?? '',
       filmTuru: x.filmTuru ?? '',
       platform: x.platform ?? '',
+      kategori: x.kategori ?? '',
+      ozet: x.ozet ?? '',
       hareketler: (x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set, h.tekrar, h.sure, h.dinlenme].map((v) => v ?? '').join(' | ')).join('\n')
     })
   }, [ac])
@@ -309,6 +331,8 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
           ? { malzemeler: satirlar(f.malzemeler), adimlar: satirlar(f.adimlar), bardak: f.bardak.trim() }
           : x.tur === 'film'
             ? { filmTuru: f.filmTuru.trim(), platform: f.platform.trim() }
+            : x.tur === 'diger'
+              ? { kategori: f.kategori.trim() || 'Genel', ozet: f.ozet.trim() }
             : {
                 hareketler: satirlar(f.hareketler).map((t) => {
                   const [ad = '', kas = '', set = '', tekrar = '', sure = '', dinlenme = ''] = t.split('|').map((v) => v.trim())
@@ -346,6 +370,12 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
           <>
             {kutu('Tür', 'filmTuru')}
             {kutu('Platform', 'platform')}
+          </>
+        )}
+        {x.tur === 'diger' && (
+          <>
+            {kutu('Kategori', 'kategori', false, 'örn. Finans, Teknoloji, Bahçe')}
+            {kutu('Özet', 'ozet', true)}
           </>
         )}
         {x.tur === 'antrenman' && kutu('Hareketler (her satıra: ad | kas | set | tekrar | süre | dinlenme)', 'hareketler', true)}

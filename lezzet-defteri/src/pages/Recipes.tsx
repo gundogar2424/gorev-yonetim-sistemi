@@ -224,6 +224,7 @@ export default function Recipes() {
               ['/koleksiyon/antrenman', 'clock', 'Antrenman'],
               ['/koleksiyon/film', 'play', 'Film / Dizi'],
               ['/koleksiyon/kokteyl', 'sparkle', 'Kokteyl'],
+              ['/koleksiyon/diger', 'file', 'Diğer'],
               ['/listeler', 'list', 'Listeler']
             ] as const
           ).map(([to, ikon, ad]) => (

@@ -311,7 +311,7 @@ export interface LzSabitEklenen {
 }
 
 // 1.0.309 - Yeni koleksiyonlar: Güzellik, Antrenman, Film / Dizi, Kokteyl (ayni defterin sayfalari)
-export type LzKolTur = 'guzellik' | 'antrenman' | 'film' | 'kokteyl'
+export type LzKolTur = 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
 export interface LzHareket {
   ad: string
   kas?: string // kas grubu
@@ -351,6 +351,9 @@ export interface LzKoleksiyon {
   durum?: 'izlenecek' | 'izlendi'
   puan?: number // kendi puanın 1-10
   izlemeTarihi?: number
+  // Diğer: yapay zekanın içeriğe göre koyduğu kategori (ör. Finans, Teknoloji, Bahçe) ve kısa özet
+  kategori?: string
+  ozet?: string
   // Kokteyl
   malzemeler?: string[] // oranlı
   bardak?: string
