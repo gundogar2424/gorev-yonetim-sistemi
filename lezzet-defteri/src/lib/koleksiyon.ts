@@ -79,11 +79,17 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
             videoLinki: linkTemiz(k.video_linki) || (/^https?:/.test(kaynak) ? kaynak : '')
           }
         : {}),
-      ...(tur === 'film' ? { filmTuru: String(k.film_turu ?? '').trim(), platform: String(k.platform ?? '').trim(), durum: 'izlenecek' as const } : {}),
+      ...(tur === 'film' ? { filmTuru: String(k.film_turu ?? '').trim(), platform: String(k.platform ?? '').trim(), yil: String(k.yil ?? '').trim(), durum: 'izlenecek' as const } : {}),
       ...(tur === 'diger' ? { kategori: String(k.kategori ?? '').trim() || 'Genel', ozet: String(k.ozet ?? '').trim() } : {}),
       ...(tur === 'kokteyl'
         ? { malzemeler: temiz(k.malzemeler, 20), adimlar: temiz(k.adimlar, 12), bardak: String(k.bardak ?? '').trim(), alkollu: k.alkollu === true, kisi: Number(k.kisi) > 0 ? Math.round(Number(k.kisi)) : 1 }
         : {})
+    }
+    if (tur === 'film') {
+      // Her filmin kendi afişi (videonun kapağı değil); bulunamazsa video kapağı kalır
+      const afis = await filmAfisi(kayit.ad, kayit.yil ?? '').catch(() => '')
+      if (afis) kayit.foto = afis
+      kayit.afisDenendi = true
     }
     ids.push(await lzDb.koleksiyon.add(kayit))
     yeni++
@@ -167,4 +173,65 @@ export async function ogeBilgi(o: LzListeOge): Promise<{ ad: string; alt: string
   }
   const d = await lzDb.dikkat.get(o.id)
   return d ? { ad: d.ad || 'Dikkatimi Çeken', alt: 'Dikkatimi Çeken', foto: d.foto, yol: '', link: d.kaynak } : undefined
+}
+
+// --- Film afişi -------------------------------------------------------------
+// Önce Wikipedia'daki film / dizi sayfasının görseli (afiş), bulunamazsa iTunes'taki film / dizi görseli.
+// Görsel bir kez indirilip telefonda saklanır (internetsiz görünür). Bulunamazsa '' döner, uydurulmaz.
+async function jsonGetir(url: string): Promise<unknown> {
+  try {
+    const { Capacitor, CapacitorHttp } = await import('@capacitor/core')
+    if (Capacitor.isNativePlatform()) {
+      const r = await CapacitorHttp.get({ url, headers: { Accept: 'application/json' } })
+      return typeof r.data === 'string' ? JSON.parse(r.data) : r.data
+    }
+  } catch {
+    /* tarayıcıda normal fetch */
+  }
+  const c = await fetch(url)
+  return c.ok ? c.json() : undefined
+}
+export async function filmAfisi(ad: string, yil = ''): Promise<string> {
+  const a = ad.trim()
+  if (!a) return ''
+  let adres = ''
+  try {
+    const q = encodeURIComponent(`${a} ${yil} film OR series`.replace(/\s+/g, ' ').trim())
+    const j = (await jsonGetir(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${q}&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=500`)) as
+      | { query?: { pages?: Record<string, { title: string; index: number; thumbnail?: { source: string } }> } }
+      | undefined
+    const sayfalar = Object.values(j?.query?.pages ?? {}).sort((x, y) => x.index - y.index)
+    const sade = (x: string) => x.toLocaleLowerCase('tr').replace(/[^0-9a-zçğıöşü]/g, '')
+    const uygun = sayfalar.find((p) => p.thumbnail && sade(p.title).startsWith(sade(a))) ?? sayfalar.find((p) => p.thumbnail && /film|series|dizi/i.test(p.title))
+    adres = uygun?.thumbnail?.source ?? ''
+  } catch {
+    adres = ''
+  }
+  if (!adres) {
+    for (const medya of ['movie', 'tvShow']) {
+      try {
+        const j = (await jsonGetir(`https://itunes.apple.com/search?term=${encodeURIComponent(a)}&media=${medya}&limit=5&country=tr`)) as
+          | { results?: { trackName?: string; collectionName?: string; artworkUrl100?: string; releaseDate?: string }[] }
+          | undefined
+        const r = (j?.results ?? []).find((x) => !yil || (x.releaseDate ?? '').startsWith(yil)) ?? j?.results?.[0]
+        if (r?.artworkUrl100) {
+          adres = r.artworkUrl100.replace(/\/\d+x\d+[a-z]*\.(jpg|png)$/i, '/600x600bb.jpg')
+          break
+        }
+      } catch {
+        /* sıradaki */
+      }
+    }
+  }
+  if (!/^https:\/\//i.test(adres)) return ''
+  return uzaktanFotoIndir(adres).catch(() => '')
+}
+
+// Afişi olmayan eski film kayıtları: liste açılınca arka planda en fazla 10 tanesine afiş aranır (her biri bir kez)
+export async function afisleriTamamla(): Promise<void> {
+  const eksik = (await lzDb.koleksiyon.where('tur').equals('film').toArray()).filter((x) => !x.foto && !x.afisDenendi).slice(0, 10)
+  for (const x of eksik) {
+    const foto = await filmAfisi(x.ad, x.yil ?? '').catch(() => '')
+    await lzDb.koleksiyon.update(x.id!, { afisDenendi: true, ...(foto ? { foto } : {}) })
+  }
 }

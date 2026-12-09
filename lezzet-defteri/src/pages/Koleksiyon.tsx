@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { KOL_TURLER, elleKoleksiyon, kolAd, kolTurMu } from '../lib/koleksiyon'
+import { KOL_TURLER, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
@@ -28,6 +28,10 @@ export function KoleksiyonListe() {
   const [durum, setDurum] = useState('')
   const [hata, setHata] = useState('')
   const navigate = useNavigate()
+  // Film / Dizi: afişi olmayan kayıtlara arka planda afiş aranır (her biri bir kez)
+  useEffect(() => {
+    if (t === 'film') void afisleriTamamla()
+  }, [t])
   const gorunen = liste
     .filter((x) => !fav || x.favori)
     .filter((x) => !kat || x.kategori === kat)
@@ -152,6 +156,25 @@ function AyniPaylasim({ x }: { x: LzKoleksiyon }) {
   )
 }
 
+function AfisAra({ x }: { x: LzKoleksiyon }) {
+  const [durum, setDurum] = useState('')
+  return (
+    <button
+      className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]"
+      disabled={durum === 'Afiş aranıyor…'}
+      onClick={async () => {
+        setDurum('Afiş aranıyor…')
+        const foto = await filmAfisi(x.ad, x.yil ?? '').catch(() => '')
+        if (foto) await lzDb.koleksiyon.update(x.id!, { foto, afisDenendi: true })
+        setDurum(foto ? '' : 'Afiş bulunamadı.')
+      }}
+      data-afis-ara
+    >
+      {durum || '🖼 Afişi bul'}
+    </button>
+  )
+}
+
 export function KoleksiyonDetay() {
   const { tur = '', id } = useParams()
   const x = useLiveQuery(() => lzDb.koleksiyon.get(Number(id)), [id])
@@ -205,7 +228,9 @@ export function KoleksiyonDetay() {
           )}
           {x.tur === 'film' && (
             <>
+              {!x.foto && <AfisAra x={x} />}
               <Satir ad="Tür" deger={x.filmTuru} />
+              <Satir ad="Yıl" deger={x.yil} />
               <Satir ad="Platform" deger={x.platform} />
               <Satir ad="Durum" deger={x.durum === 'izlendi' ? `İzlendi${x.izlemeTarihi ? ` · ${new Date(x.izlemeTarihi).toLocaleDateString('tr-TR')}` : ''}` : 'İzlenecek'} />
               <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Puanın</div>

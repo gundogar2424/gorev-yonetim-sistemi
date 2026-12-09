@@ -352,6 +352,8 @@ export interface LzKoleksiyon {
   durum?: 'izlenecek' | 'izlendi'
   puan?: number // kendi puanın 1-10
   izlemeTarihi?: number
+  yil?: string // çıkış yılı (afiş doğru filmden gelsin diye)
+  afisDenendi?: boolean // afiş bir kez arandı (bulunamadıysa tekrar tekrar aranmaz)
   // Diğer: yapay zekanın içeriğe göre koyduğu kategori (ör. Finans, Teknoloji, Bahçe) ve kısa özet
   kategori?: string
   ozet?: string

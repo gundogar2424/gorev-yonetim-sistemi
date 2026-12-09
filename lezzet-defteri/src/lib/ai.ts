@@ -2294,6 +2294,7 @@ export interface KolKayitJson {
   video_linki: string
   film_turu: string
   platform: string
+  yil: string
   malzemeler: string[]
   bardak: string
   alkollu: boolean
@@ -2349,7 +2350,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
       'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur; videoda 10 film sayılıyorsa 10 ayrı kayıt yaz, hiçbirini atlama (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
       'Güzellik: ad (ürün adı), marka, ne_ise_yarar, adimlar (nasıl uygulanır), ipuclari, urun_linki (ürünün gerçek satış / marka sayfası linki), alternatif_linki (yakın alternatif ürünün gerçek linki), fiyat (TL; videoda ya da linkte yazıyorsa), ne_icin (ör. "Kuru cilt"). ' +
       'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
-      'Film: ad, film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
+      'Film: ad (filmin / dizinin özgün adı), yil (çıkış yılı, bilmiyorsan boş), film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
       'Kokteyl: ad, malzemeler (oranlarıyla, ör. "50 ml cin", "25 ml limon suyu"), adimlar, bardak, alkollu (true/false), kisi (kaç kişilik, söylenmediyse 1). ' +
       'etiketler: içerikten en fazla 5 kısa etiket. Kullanılmayan alanları boş bırak (metin "", liste [], kisi 0, alkollu false). ' +
       'Linkleri UYDURMA: yalnızca gerçekten bulduğun linki yaz, bulamazsan boş bırak. Fiyatı, platformu, oranı bulamazsan boş bırak, UYDURMA. Türkçe yaz.',
@@ -2365,7 +2366,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'etiketler'],
+            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'yil', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'etiketler'],
             properties: {
               ad: metinA,
               marka: metinA,
@@ -2388,6 +2389,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
               video_linki: metinA,
               film_turu: metinA,
               platform: metinA,
+              yil: metinA,
               malzemeler: liste,
               bardak: metinA,
               alkollu: { type: 'boolean' },
