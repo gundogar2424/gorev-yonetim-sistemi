@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { anlasilirHata, kalanYaz, siraIlerleme } from '../lib/siraIlerleme'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { temelLink } from '../lib/kopya'
 import { lzDb } from '../db'
 import type { LzSira } from '../types'
 import { Header, Icon, T_BASLIK, T_SOLUK } from '../components/ui'
-import { dikkatOlarakTekrar, mekanOlarakTekrar, siraDurdur, siraIsle, siraTekrar } from '../lib/sira'
+import { mekanOlarakTekrar, siraDurdur, siraIsle, siraTekrar } from '../lib/sira'
 
 // Durum isareti: renkli nokta (emojisiz)
 const IKON: Record<LzSira['durum'], string> = { bekliyor: 'bg-[#B3A998]', isleniyor: 'bg-amber-400 animate-pulse', bitti: 'bg-emerald-500', hata: 'bg-rose-500' }
@@ -24,12 +24,6 @@ export default function Sira() {
   const liste = useLiveQuery(() => lzDb.sira.orderBy('createdAt').reverse().toArray(), [], [] as LzSira[]) ?? []
   // Yuzde ve kalan sure saniyede bir guncellensin
   const [simdi, setSimdi] = useState(Date.now())
-  const navigate = useNavigate()
-  const [turSor, setTurSor] = useState(0) // "Bu bir mekan": Mekan mı, Dikkatimi Çeken Yer mi? (sira kimligi)
-  const dikkateGonder = async (id: number) => {
-    const girdi = await dikkatOlarakTekrar(id)
-    navigate(`/dikkat?ekle=${encodeURIComponent(girdi.trim())}`)
-  }
   useEffect(() => {
     const t = window.setInterval(() => setSimdi(Date.now()), 1000)
     return () => window.clearInterval(t)
@@ -102,16 +96,6 @@ export default function Sira() {
                   </Link>
                 )}
                 {x.durum === 'bitti' && !!mekanHedefi(x) && <AyniVideodakiler id={mekanHedefi(x)!} />}
-                {x.durum === 'bitti' && !!x.dikkatId && (
-                  <Link to={`/dikkat/${x.dikkatId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-dikkat-ac>
-                    Kaydı aç
-                  </Link>
-                )}
-                {x.durum === 'bitti' && x.dikkatSor && (
-                  <Link to={`/dikkat?ekle=${encodeURIComponent(x.girdi.trim())}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]">
-                    Fikir mi, firma mı? Seç
-                  </Link>
-                )}
                 {x.durum === 'bitti' && !!x.kolTur && !!x.kolId && (
                   <Link to={`/koleksiyon/${x.kolTur}/${x.kolId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-koleksiyon>
                     Kaydı aç
@@ -128,33 +112,9 @@ export default function Sira() {
                   </button>
                 )}
                 {x.tur !== 'mekan' && !x.mekanId && (x.durum === 'hata' || (x.durum === 'bitti' && x.recipeId > 0)) && (
-                  <button className="lz-btn-soft px-3 py-1.5 text-[12.5px]" onClick={() => setTurSor(turSor === x.id ? 0 : x.id!)} data-sira-mekan>
+                  <button className="lz-btn-soft px-3 py-1.5 text-[12.5px]" onClick={() => void mekanOlarakTekrar(x.id!)} data-sira-mekan>
                     Bu bir mekan
                   </button>
-                )}
-                {!x.mekanId && (x.durum === 'hata' || (x.durum === 'bitti' && x.recipeId > 0)) && (
-                  <button className="lz-btn-soft px-3 py-1.5 text-[12.5px]" onClick={() => void dikkateGonder(x.id!)} data-sira-dikkat>
-                    Bu Dikkatimi Çeken Yer
-                  </button>
-                )}
-                {turSor === x.id && (
-                  <div className="w-full rounded-xl bg-[#F1EEE6] dark:bg-[#2C261F] px-3 py-2.5 space-y-2" data-sira-tur-sor>
-                    <p className={`text-[14px] font-semibold ${T_BASLIK}`}>Mekan mı, Dikkatimi Çeken Yer mi?</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        className="lz-btn-primary !min-h-[48px] text-[13.5px]"
-                        onClick={() => {
-                          setTurSor(0)
-                          void mekanOlarakTekrar(x.id!)
-                        }}
-                      >
-                        Mekan
-                      </button>
-                      <button className="lz-btn-soft !min-h-[48px] text-[13.5px] !whitespace-normal leading-tight" onClick={() => void dikkateGonder(x.id!)}>
-                        Dikkatimi Çeken Yer
-                      </button>
-                    </div>
-                  </div>
                 )}
                 {x.durum === 'hata' && (
                   <button className="lz-btn-primary px-3 py-1.5 text-[12.5px]" onClick={() => void siraTekrar(x.id!)}>

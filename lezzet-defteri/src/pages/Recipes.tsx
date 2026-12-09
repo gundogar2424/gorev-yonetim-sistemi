@@ -218,7 +218,6 @@ export default function Recipes() {
               ['/takip', 'users', 'Influencer'],
               ['/diyet', 'leaf', 'Diyetim'],
               ['/sira', 'inbox', 'Sıra'],
-              ['/dikkat', 'bookmark', 'Dikkatimi Çeken'],
               // 1.0.309: yeni koleksiyonlar
               ['/koleksiyon/guzellik', 'heart', 'Güzellik'],
               ['/koleksiyon/antrenman', 'clock', 'Antrenman'],

@@ -33,7 +33,6 @@ import MekanOner from './pages/MekanOner'
 import CevreHype from './pages/CevreHype'
 import SakaryaBuHafta from './pages/SakaryaBuHafta'
 import GezimiPlanla from './pages/GezimiPlanla'
-import Dikkat, { DikkatDetay } from './pages/Dikkat'
 import SabitDetay from './pages/SabitDetay'
 import { hatirlatSenkron } from './lib/etkinlik'
 import HypeTarifler from './pages/HypeTarifler'
@@ -70,11 +69,7 @@ export default function LzApp() {
     // Paylasimlar siraya girer: art arda gelenler tek tek islenir.
     // Paylas menusunde "My Life: Mekan" secildiyse tur = 'mekan'
     w.__lzPaylasim = (t: string, tur?: string) => {
-      // Paylas menusunde "My Life: Dikkatimi Çeken Yer": o ekrana gider, "Ne için dikkatini çekti?" sorulur
-      if (tur === 'dikkat') {
-        navigate(`/dikkat?ekle=${encodeURIComponent(t)}`)
-        return
-      }
+      // 1.0.313: Dikkatimi Çeken Yerler kaldırıldı; her paylaşım sıraya girer, türü kendiliğinden bulunur
       void siraEkle(t, tur === 'mekan' ? 'mekan' : tur === 'tarif' ? 'tarif' : undefined)
       navigate('/sira')
     }
@@ -158,12 +153,13 @@ export default function LzApp() {
           <Route path="/cevre-hype" element={<CevreHype />} />
           <Route path="/sakarya-bu-hafta" element={<SakaryaBuHafta />} />
           <Route path="/gezimi-planla" element={<GezimiPlanla />} />
-          <Route path="/dikkat" element={<Dikkat />} />
+          {/* 1.0.313: Dikkatimi Çeken Yerler kaldırıldı; eski bağlantılar ana sayfaya döner, kayıtlar yedekte durur */}
+          <Route path="/dikkat" element={<Navigate to="/" replace />} />
           <Route path="/koleksiyon/:tur" element={<KoleksiyonListe />} />
           <Route path="/koleksiyon/:tur/:id" element={<KoleksiyonDetay />} />
           <Route path="/listeler" element={<Listeler />} />
           <Route path="/listeler/:id" element={<ListeDetay />} />
-          <Route path="/dikkat/:id" element={<DikkatDetay />} />
+          <Route path="/dikkat/:id" element={<Navigate to="/" replace />} />
           <Route path="/sabit/:id" element={<SabitDetay />} />
           <Route path="/kulturel-yerler" element={<Navigate to="/?sekme=kultur" replace />} />
           <Route path="/hype" element={<HypeTarifler />} />

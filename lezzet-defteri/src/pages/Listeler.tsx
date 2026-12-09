@@ -34,7 +34,7 @@ export function Listeler() {
           >
             Liste kur
           </button>
-          <p className={`text-[12.5px] ${T_SOLUK}`}>Öğeleri tarif, mekan, Dikkatimi Çeken, Güzellik, Antrenman, Film / Dizi ve Kokteyl sayfalarındaki "Listeye ekle" ile eklersin.</p>
+          <p className={`text-[12.5px] ${T_SOLUK}`}>Öğeleri tarif, mekan, Güzellik, Antrenman, Film / Dizi ve Kokteyl sayfalarındaki "Listeye ekle" ile eklersin.</p>
         </div>
         {!listeler.length && <div className={`lz-card text-center text-sm ${T_GOVDE}`}>Henüz liste yok.</div>}
         {listeler.map((l) => (

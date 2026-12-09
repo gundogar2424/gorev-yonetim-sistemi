@@ -216,25 +216,6 @@ async function birIsle(is: LzSira, g: (patch: Partial<LzSira>) => Promise<void>,
           const { paylasimdanKoleksiyon, kolAd } = await import('./koleksiyon')
           void g({ mesaj: 'Türü bulunuyor…' })
           const k = await paylasimdanKoleksiyon(is.girdi, e.parca, e.kapak)
-          if (k && k.tur === 'dikkat') {
-            // Firma / Fikir / Alışveriş / Kültürel: Dikkatimi Çeken Yerler'deki aynı akış (tür orada bulunur)
-            const { dikkatKaydet } = await import('./dikkat')
-            let d: Awaited<ReturnType<typeof dikkatKaydet>>
-            try {
-              d = await dikkatKaydet(is.girdi, '', (m) => void g({ mesaj: m }))
-            } catch (de) {
-              const m = (de as Error).message || 'İşlenemedi.'
-              await g({ durum: 'hata', mesaj: SINIR.test(m) ? SINIR_MESAJ : m })
-              return
-            }
-            if (d.belirsiz) {
-              await g({ durum: 'bitti', mesaj: 'Dikkatimi Çeken Yer: fikir mi, firma mı? Seçmek için aç.', recipeId: 0, dikkatSor: true })
-              return
-            }
-            const dk = await lzDb.dikkat.get(d.id)
-            await g({ durum: 'bitti', mesaj: d.yeni ? 'Dikkatimi Çeken Yerler’e kaydedildi.' : 'Bu kayıt Dikkatimi Çeken Yerler’de zaten var.', recipeId: 0, dikkatId: d.id, baslik: dk?.ad || is.baslik })
-            return
-          }
           if (k && 'ids' in k) {
             const ilk = await lzDb.koleksiyon.get(k.ids[0])
             await g({

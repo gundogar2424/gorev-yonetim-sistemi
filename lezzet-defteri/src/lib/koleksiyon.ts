@@ -91,11 +91,9 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
 }
 
 // Paylaşımdan (tarif değil): tür bulunur; Güzellik / Antrenman / Film / Kokteyl ise kaydedilir
-export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalari, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | { tur: 'dikkat' } | undefined> {
+export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalari, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | undefined> {
   const kaynak = girdi.match(/https?:\/\/\S+/)?.[0] ?? ''
   const v = await aiKoleksiyon(girdi, parca, await kategoriler())
-  // Tek "My Life: Kaydet": firma / fikir / alışveriş / kültürel ise Dikkatimi Çeken Yerler'e gider
-  if (v.tur === 'dikkat') return { tur: 'dikkat' }
   return kolSonucuKaydet(v, kaynak, kapak)
 }
 
@@ -156,5 +154,5 @@ export async function ogeBilgi(o: LzListeOge): Promise<{ ad: string; alt: string
     return m ? { ad: m.ad, alt: ['Mekan', m.ilce, m.sehir].filter(Boolean).join(' · '), foto: m.foto, yol: `/mekan/${m.id}`, link: m.sourceUrl ?? '' } : undefined
   }
   const d = await lzDb.dikkat.get(o.id)
-  return d ? { ad: d.ad || 'Dikkatimi Çeken', alt: 'Dikkatimi Çeken', foto: d.foto, yol: `/dikkat/${d.id}`, link: d.kaynak } : undefined
+  return d ? { ad: d.ad || 'Dikkatimi Çeken', alt: 'Dikkatimi Çeken', foto: d.foto, yol: '', link: d.kaynak } : undefined
 }
