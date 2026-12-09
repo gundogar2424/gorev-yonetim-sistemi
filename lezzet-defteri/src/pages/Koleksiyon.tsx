@@ -62,7 +62,7 @@ export function KoleksiyonListe() {
           <button className="lz-btn-primary w-full !min-h-[48px]" disabled={!girdi.trim() || !!durum} onClick={() => void kaydet()} data-kol-kaydet>
             {durum || 'Kaydet'}
           </button>
-          <p className={`text-[12.5px] ${T_SOLUK}`}>Paylaş → My Life: Tarif ile gelen {kolAd(t).toLocaleLowerCase('tr')} paylaşımları da buraya kendiliğinden düşer.</p>
+          <p className={`text-[12.5px] ${T_SOLUK}`}>Paylaş → My Life: Kaydet ile gelen {kolAd(t).toLocaleLowerCase('tr')} paylaşımları da buraya kendiliğinden düşer.</p>
           {hata && <p className="rounded-xl bg-amber-50 text-amber-900 text-[13.5px] px-3 py-2">{hata}</p>}
         </div>
         {!liste.length && <div className={`lz-card text-center text-sm ${T_GOVDE}`}>Henüz kayıt yok.</div>}

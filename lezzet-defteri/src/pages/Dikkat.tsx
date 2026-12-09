@@ -468,7 +468,7 @@ export default function Dikkat() {
           {hata && <p className="rounded-xl bg-amber-50 dark:bg-[#33270f] text-amber-900 dark:text-amber-200 text-[13.5px] px-3 py-2">{hata}</p>}
         </div>
 
-        {!liste.length && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>Henüz kayıt yok. Yukarıdaki kutudan ya da Paylaş → My Life: Dikkatimi Çeken Yer ile ekle.</div>}
+        {!liste.length && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>Henüz kayıt yok. Yukarıdaki kutudan ya da Paylaş → My Life: Kaydet ile ekle.</div>}
         {liste.length > 0 && !gorunen.length && <div className={`lz-card p-5 text-center text-sm ${T_GOVDE}`}>Bu seçime uyan kayıt yok.</div>}
         {gorunen.length > 0 && <p className={`text-[12px] ${T_SOLUK}`}>{mz.konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}</p>}
         <div className="grid grid-cols-2 gap-3">

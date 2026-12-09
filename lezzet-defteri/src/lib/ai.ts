@@ -2301,7 +2301,7 @@ export interface KolKayitJson {
   etiketler: string[]
 }
 export interface KolJson {
-  tur: 'mekan' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
+  tur: 'mekan' | 'dikkat' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
   kayitlar: KolKayitJson[]
 }
 export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<KolJson> {
@@ -2328,8 +2328,9 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<K
       '"antrenman": egzersiz, spor hareketi, antrenman programı. ' +
       '"film": film ya da dizi önerisi / tanıtımı. ' +
       '"kokteyl": kokteyl ya da içecek (alkollü / alkolsüz) tarifi. ' +
-      '"mekan": restoran, kafe, yeme-içme ya da gezilecek mekan tanıtımı. "diger": hiçbiri. ' +
-      'mekan ya da diger ise kayitlar boş liste olsun. ' +
+      '"mekan": restoran, kafe, yeme-içme ya da gezilecek mekan tanıtımı. ' +
+      '"dikkat": ürün satan mağaza / atölye / firma (vazo, duvar paneli, mobilya, dekor…), bir şeyin yapılışı / tekniği (fikir: CNC, kesim, montaj, boya, el işi, dekor yapımı), market / mağaza alışverişi (haul) ya da etkinlik mekanı, sahne gibi kültürel yer. "diger": hiçbiri. ' +
+      'mekan, dikkat ya da diger ise kayitlar boş liste olsun. ' +
       'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
       'Güzellik: ad (ürün adı), marka, ne_ise_yarar, adimlar (nasıl uygulanır), ipuclari, urun_linki (ürünün gerçek satış / marka sayfası linki), alternatif_linki (yakın alternatif ürünün gerçek linki), fiyat (TL; videoda ya da linkte yazıyorsa), ne_icin (ör. "Kuru cilt"). ' +
       'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
@@ -2343,7 +2344,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari): Promise<K
       additionalProperties: false,
       required: ['tur', 'kayitlar'],
       properties: {
-        tur: { type: 'string', enum: ['mekan', 'guzellik', 'antrenman', 'film', 'kokteyl', 'diger'] },
+        tur: { type: 'string', enum: ['mekan', 'dikkat', 'guzellik', 'antrenman', 'film', 'kokteyl', 'diger'] },
         kayitlar: {
           type: 'array',
           items: {

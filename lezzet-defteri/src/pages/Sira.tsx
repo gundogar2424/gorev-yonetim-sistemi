@@ -102,6 +102,16 @@ export default function Sira() {
                   </Link>
                 )}
                 {x.durum === 'bitti' && !!mekanHedefi(x) && <AyniVideodakiler id={mekanHedefi(x)!} />}
+                {x.durum === 'bitti' && !!x.dikkatId && (
+                  <Link to={`/dikkat/${x.dikkatId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-dikkat-ac>
+                    Kaydı aç
+                  </Link>
+                )}
+                {x.durum === 'bitti' && x.dikkatSor && (
+                  <Link to={`/dikkat?ekle=${encodeURIComponent(x.girdi.trim())}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]">
+                    Fikir mi, firma mı? Seç
+                  </Link>
+                )}
                 {x.durum === 'bitti' && !!x.kolTur && !!x.kolId && (
                   <Link to={`/koleksiyon/${x.kolTur}/${x.kolId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-koleksiyon>
                     Kaydı aç

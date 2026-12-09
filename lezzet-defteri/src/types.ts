@@ -131,6 +131,8 @@ export interface LzSira {
   asamaZamani?: number // o anki asamanin basladigi zaman
   kolTur?: LzKolTur // 1.0.309: Güzellik / Antrenman / Film / Kokteyl'e kaydedildiyse
   kolId?: number
+  dikkatId?: number // tek My Life: Kaydet - Dikkatimi Çeken Yerler'e kaydedildiyse
+  dikkatSor?: boolean // "Bu fikir mi, firma mı?" sorusu Dikkatimi Çeken ekranında sorulacak
 }
 
 // Internette gorulen yeme-icme mekanlari (restoran, kafe, pastane…)
