@@ -42,7 +42,8 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
   else if (/^https:\/\//i.test(kapak)) foto = await uzaktanFotoIndir(kapak).catch(() => '')
   const ids: number[] = []
   let yeni = 0
-  for (const k of v.kayitlar.slice(0, 10)) {
+  // Bir videoda birden çok film / ürün / kokteyl: her biri ayrı kayıt (en fazla 30)
+  for (const k of v.kayitlar.slice(0, 30)) {
     const ad = String(k.ad ?? '').trim() || (tur === 'antrenman' ? 'Antrenman' : '')
     if (!ad) continue
     const eski = await varMi(tur, kaynak, ad)

@@ -224,6 +224,7 @@ async function birIsle(is: LzSira, g: (patch: Partial<LzSira>) => Promise<void>,
               recipeId: 0,
               kolTur: k.tur,
               kolId: k.ids[0],
+              kolAdet: k.ids.length,
               baslik: ilk?.ad ?? is.baslik
             })
             return

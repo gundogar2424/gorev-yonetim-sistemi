@@ -43,11 +43,11 @@ export default function Sira() {
 
   return (
     <div>
-      <Header title="Tarif sırası" subtitle={bekleyen ? `${bekleyen} tarif işleniyor / sırada` : 'Sıra boş'} back />
+      <Header title="Kayıt sırası" subtitle={bekleyen ? `${bekleyen} kayıt işleniyor / sırada` : 'Sıra boş'} back />
       <div className="px-4 space-y-2.5 pb-8">
         <p className={`text-[12.5px] px-1 ${T_SOLUK}`}>
-          Instagram, TikTok ya da YouTube’dan art arda “Paylaş → My Life” diyebilirsin; tarifler sırayla işlenip deftere kendiliğinden
-          eklenir. Uygulama kapanırsa sıra kaybolmaz, açınca devam eder.
+          Instagram, TikTok ya da YouTube’dan art arda “Paylaş → My Life: Kaydet” diyebilirsin; tarif, mekan, film, kokteyl… ne olduğu bulunup sırayla
+          doğru yere kendiliğinden kaydedilir. Uygulama kapanırsa sıra kaybolmaz, açınca devam eder.
         </p>
         {hatali.length > 1 && (
           <button
@@ -97,8 +97,8 @@ export default function Sira() {
                 )}
                 {x.durum === 'bitti' && !!mekanHedefi(x) && <AyniVideodakiler id={mekanHedefi(x)!} />}
                 {x.durum === 'bitti' && !!x.kolTur && !!x.kolId && (
-                  <Link to={`/koleksiyon/${x.kolTur}/${x.kolId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-koleksiyon>
-                    Kaydı aç
+                  <Link to={(x.kolAdet ?? 1) > 1 ? `/koleksiyon/${x.kolTur}` : `/koleksiyon/${x.kolTur}/${x.kolId}`} className="lz-btn-primary px-3 py-1.5 text-[12.5px]" data-sira-koleksiyon>
+                    {(x.kolAdet ?? 1) > 1 ? `${x.kolAdet} kaydı gör` : 'Kaydı aç'}
                   </Link>
                 )}
                 {x.durum === 'bitti' && x.recipeId > 0 && (
@@ -166,7 +166,7 @@ export function useSiraOzeti(): { bekleyen: number; hata: number; biten: number;
   const hata = liste.filter((x) => x.durum === 'hata').length
   const biten = liste.filter((x) => x.durum === 'bitti').length
   // Durum seridi her yerde ayni dil: yalnizca "N tarif sırada işleniyor" (biten ve hatali isler Sıra ekraninda / rozetinde)
-  const metin = bekleyen ? `${bekleyen} tarif sırada işleniyor` : ''
+  const metin = bekleyen ? `${bekleyen} kayıt sırada işleniyor` : ''
   return { bekleyen, hata, biten, metin }
 }
 

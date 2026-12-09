@@ -134,6 +134,24 @@ const Liste = ({ baslik, l, sirali }: { baslik: string; l?: string[]; sirali?: b
   </section>
 )
 
+// Aynı paylaşımdan (aynı video) çıkan diğer kayıtlar, ör. bir videoda önerilen 10 filmin diğerleri
+function AyniPaylasim({ x }: { x: LzKoleksiyon }) {
+  const digerleri = useLiveQuery(async () => (x.kaynak ? (await lzDb.koleksiyon.where('tur').equals(x.tur).toArray()).filter((y) => y.kaynak === x.kaynak && y.id !== x.id) : []), [x.id, x.kaynak]) ?? []
+  if (!digerleri.length) return null
+  return (
+    <div className="space-y-1.5" data-ayni-paylasim>
+      <div className={`text-[13px] font-semibold ${T_BASLIK}`}>Aynı videodaki diğerleri ({digerleri.length})</div>
+      <div className="flex flex-wrap gap-1.5">
+        {digerleri.map((y) => (
+          <Link key={y.id} to={`/koleksiyon/${y.tur}/${y.id}`} className="lz-chip !min-h-[48px] text-[13px]">
+            {y.ad}
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function KoleksiyonDetay() {
   const { tur = '', id } = useParams()
   const x = useLiveQuery(() => lzDb.koleksiyon.get(Number(id)), [id])
@@ -173,6 +191,7 @@ export function KoleksiyonDetay() {
             </button>
           </div>
           <ListeyeEkle oge={{ tablo: 'koleksiyon', id: x.id!, ad: x.ad }} />
+          <AyniPaylasim x={x} />
           {x.tur === 'guzellik' && (
             <>
               <Satir ad="Ürün" deger={x.ad} />

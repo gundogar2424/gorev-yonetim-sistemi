@@ -2346,7 +2346,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
       'diger ise TEK kayıt: ad (kısa başlık), kategori (içeriğe en uygun kısa Türkçe kategori adı, 1-2 kelime, ör. "Finans", "Teknoloji", "Bahçe"; ' +
       (kategoriler.length ? `mevcut kategoriler: ${kategoriler.slice(0, 40).join(', ')} — uygun olan varsa AYNEN onu kullan, yoksa yeni kategori aç; ` : 'uygun yeni bir kategori aç; ') +
       'kategori her zaman dolu olsun), ozet (2-3 cümle, içerikte ne anlatılıyor), etiketler. ' +
-      'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
+      'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur; videoda 10 film sayılıyorsa 10 ayrı kayıt yaz, hiçbirini atlama (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
       'Güzellik: ad (ürün adı), marka, ne_ise_yarar, adimlar (nasıl uygulanır), ipuclari, urun_linki (ürünün gerçek satış / marka sayfası linki), alternatif_linki (yakın alternatif ürünün gerçek linki), fiyat (TL; videoda ya da linkte yazıyorsa), ne_icin (ör. "Kuru cilt"). ' +
       'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
       'Film: ad, film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
@@ -2400,7 +2400,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
         }
       }
     },
-    5000,
+    12000,
     true
   )
   return { tur: v?.tur ?? 'diger', kayitlar: Array.isArray(v?.kayitlar) ? v.kayitlar : [] }
