@@ -93,6 +93,17 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
 // Paylaşımdan (tarif değil): tür bulunur; Güzellik / Antrenman / Film / Kokteyl ise kaydedilir
 export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalari, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | undefined> {
   const kaynak = girdi.match(/https?:\/\/\S+/)?.[0] ?? ''
+  // Tarif yalnızca açıklamadan denendiyse video parçası yoktur: sayfanın başlığı, açıklaması ve kapağı alınır
+  if (!parca && kaynak) {
+    try {
+      const { linktenTarif } = await import('./importer')
+      const l = await linktenTarif(kaynak)
+      kapak ||= l.draft.photo ?? ''
+      parca = { baslik: l.draft.title, aciklama: l.hamMetin || l.draft.notes || '', altyazi: '', konusma: '', kareler: [], yazar: l.draft.author ? `@${l.draft.author}` : undefined }
+    } catch {
+      /* sayfa okunamazsa yalnizca link (YouTube'da video) ile denenir */
+    }
+  }
   const v = await aiKoleksiyon(girdi, parca, await kategoriler())
   return kolSonucuKaydet(v, kaynak, kapak)
 }

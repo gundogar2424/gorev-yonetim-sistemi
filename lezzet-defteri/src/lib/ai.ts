@@ -2308,6 +2308,14 @@ export interface KolJson {
 }
 export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategoriler: string[] = []): Promise<KolJson> {
   const icerik: Parca[] = []
+  // 1.0.314: Gemini videonun kendisini de izler (YouTube / Shorts linki, indirilen video ya da ses); film adları çoğu zaman
+  // yalnızca videoda söylenir ya da ekranda yazar. Parça yoksa linkteki YouTube videosu doğrudan verilir.
+  if (saglayici() === 'gemini') {
+    const yt = p?.youtube || (metin.match(/https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:shorts\/|watch\?v=)|youtu\.be\/)[\w-]+/)?.[0] ?? '')
+    if (p?.video) icerik.push({ type: 'video', mime: p.video.mime, data: p.video.data })
+    else if (yt) icerik.push({ type: 'youtube', url: yt })
+    if (p?.ses && !p.video) icerik.push({ type: 'audio', mime: p.ses.mime, data: p.ses.data })
+  }
   for (const k of (p?.kareler ?? []).slice(0, 6)) {
     const m = k.match(/^data:(image\/[a-z+]+);base64,(.+)$/)
     if (m) icerik.push({ type: 'image', mime: m[1], data: m[2] })
@@ -2319,7 +2327,8 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
     p?.altyazi && `Altyazı:\n"""\n${p.altyazi.slice(0, 6000)}\n"""`,
     p?.konusma && `Videoda söylenenler:\n"""\n${p.konusma.slice(0, 6000)}\n"""`,
     p?.yazar && `Paylaşan: ${p.yazar}`,
-    icerik.length && 'Ekteki görseller paylaşımdan alınmış karelerdir.'
+    icerik.some((x) => x.type === 'video' || x.type === 'youtube') && 'Ekteki video paylaşımın kendisidir: söylenenleri dinle, ekrandaki yazılara bak (film / dizi adı, platform logosu, ürün, hareket).',
+    icerik.some((x) => x.type === 'image') && 'Ekteki görseller paylaşımdan alınmış karelerdir.'
   ].filter(Boolean)
   icerik.push({ type: 'text', text: bolumler.join('\n\n') })
   const metinA = { type: 'string' }
