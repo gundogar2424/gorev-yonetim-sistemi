@@ -280,6 +280,9 @@ const SINIR_MESAJ = 'Bugünkü yapay zeka sınırı doldu; yarın uygulamayı a�
 export async function siraBaslat(): Promise<void> {
   const yarim = await lzDb.sira.where('durum').equals('isleniyor').toArray()
   for (const x of yarim) await lzDb.sira.update(x.id!, { durum: 'bekliyor', mesaj: 'Sırada (yeniden)' })
+  // 1.0.312: "Fikir mi, firma mı?" diye bekleyen eski işler bir kez yeniden işlenir; artık kendisi karar verir
+  const soran = (await lzDb.sira.where('durum').equals('bitti').toArray()).filter((x) => x.dikkatSor)
+  for (const x of soran) await lzDb.sira.update(x.id!, { durum: 'bekliyor', dikkatSor: false, mesaj: 'Sırada (yeniden)', updatedAt: Date.now() })
   // Gunluk sinira takilanlar sinir acildiysa (yeni gun / sinir artirildi) tekrar siraya
   if (kullanimOku().bugun.istek < gunlukSinir()) {
     const bekleyen = await lzDb.sira.where('durum').equals('hata').filter((x) => x.mesaj === SINIR_MESAJ).toArray()

@@ -142,10 +142,15 @@ export async function dikkatKaydet(girdi: string, neIcin: string, durum: (s: str
     profildenDoldur(b, prof)
     turkiyeAdresi = true
   }
-  // Ikisi de net degilse tek soru: "Bu fikir mi, firma mı?" (secim hatirlanir, bir daha sorulmaz)
+  // 1.0.312: "Bu fikir mi, firma mı?" sorulmaz, kendisi karar verir; yanlışsa Düzenle'den Tür değiştirilir.
+  // Yapılış adımı varsa Fikir; Türkiye adresi / telefon / mail bulunduysa Firma (Ürün / Mağaza); ikisi de yoksa Fikir.
   if (b.kategori === 'emin_degil') {
-    profildenDoldur(b, prof)
-    return { belirsiz: b, kaynak, neIcin }
+    if (Array.isArray(b.adimlar) && b.adimlar.some((x) => String(x).trim())) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
+    if (turkiyeAdresi) {
+      profildenDoldur(b, prof)
+      return dikkatTamamla(b, kaynak, neIcin, 'urun', durum)
+    }
+    return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
   }
   if (b.kategori !== 'fikir' && !turkiyeAdresi) return dikkatTamamla(b, kaynak, neIcin, 'fikir', durum)
   return dikkatTamamla(b, kaynak, neIcin, b.kategori, durum)
