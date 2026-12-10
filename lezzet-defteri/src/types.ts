@@ -355,6 +355,7 @@ export interface LzKoleksiyon {
   yil?: string // çıkış yılı (afiş doğru filmden gelsin diye)
   afisDenendi?: boolean // afiş bir kez arandı (bulunamadıysa tekrar tekrar aranmaz)
   afisDeneme?: number // son afiş arama zamanı (bulunamazsa 6 saat sonra yeniden)
+  afisSurum?: number // hangi arama yöntemiyle denendi (yöntem değişince yeniden aranır)
   // Diğer: yapay zekanın içeriğe göre koyduğu kategori (ör. Finans, Teknoloji, Bahçe) ve kısa özet
   kategori?: string
   ozet?: string

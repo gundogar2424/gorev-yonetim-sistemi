@@ -91,6 +91,7 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
       if (afis) kayit.foto = afis
       kayit.afisDenendi = true
       kayit.afisDeneme = Date.now()
+      kayit.afisSurum = AFIS_SURUM
     }
     ids.push(await lzDb.koleksiyon.add(kayit))
     yeni++
@@ -180,7 +181,12 @@ export async function ogeBilgi(o: LzListeOge): Promise<{ ad: string; alt: string
 // 1.0.317: Önce iTunes (film / dizi görseli), sonra Wikipedia (film / dizi sayfasının afişi). Wikipedia ve Wikimedia
 // tanımlı bir User-Agent ister; yoksa görseli vermez (1.0.316'da afişlerin gelmemesinin sebebi buydu).
 // Bir aday indirilemezse sıradaki denenir. Görsel bir kez indirilip telefonda saklanır. Bulunamazsa '' döner, uydurulmaz.
-const UA = { 'User-Agent': 'MyLife/1.0 (Android; kisisel defter uygulamasi)', 'Api-User-Agent': 'MyLife/1.0 (Android; kisisel defter uygulamasi)' }
+const UA = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36 MyLife/1.0',
+  'Api-User-Agent': 'MyLife/1.0 (Android; https://github.com/gundogar2424)'
+}
+// Arama yöntemi değişince (sürüm artınca) afişi olmayan kayıtlar beklemeden yeniden aranır
+const AFIS_SURUM = 3
 export let sonAfisHatasi = ''
 async function jsonGetir(url: string): Promise<unknown> {
   try {
@@ -219,6 +225,24 @@ async function itunesAdaylari(a: string, yil: string): Promise<string[]> {
   }
   return out
 }
+// 1.0.319: IMDb'nin öneri araması (anahtar istemez): film / dizi adı + yıl + afiş; Netflix filmleri de dahil
+async function imdbAdaylari(a: string, yil: string): Promise<string[]> {
+  try {
+    const q = a.toLocaleLowerCase('en').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, '_').replace(/^_|_$/g, '')
+    if (!q) return []
+    const j = (await jsonGetir(`https://v2.sg.media-imdb.com/suggestion/${q[0]}/${encodeURIComponent(q)}.json`)) as
+      | { d?: { l?: string; y?: number; q?: string; qid?: string; i?: { imageUrl?: string } }[] }
+      | undefined
+    const l = (j?.d ?? []).filter((x) => x.i?.imageUrl && /movie|series|feature|tv/i.test(`${x.q ?? ''} ${x.qid ?? ''}`))
+    const adUyan = l.filter((x) => sade(x.l ?? '') === sade(a))
+    const sec = adUyan.find((x) => !yil || String(x.y ?? '') === yil) ?? adUyan[0] ?? l.find((x) => sade(x.l ?? '').startsWith(sade(a)))
+    const u = sec?.i?.imageUrl ?? ''
+    // Küçük boy (telefonda saklanacak): ._V1_.jpg -> ._V1_SX500.jpg
+    return u ? [u.replace(/\._V1_.*\.jpg$/i, '._V1_SX500.jpg')] : []
+  } catch {
+    return []
+  }
+}
 async function wikiAdaylari(a: string, yil: string): Promise<string[]> {
   const out: string[] = []
   for (const dil of ['en', 'tr']) {
@@ -249,7 +273,7 @@ export async function filmAfisi(ad: string, yil = ''): Promise<string> {
   const a = ad.trim()
   if (!a) return ''
   sonAfisHatasi = ''
-  for (const bul of [itunesAdaylari, wikiAdaylari]) {
+  for (const bul of [imdbAdaylari, itunesAdaylari, wikiAdaylari]) {
     for (const adres of await bul(a, yil)) {
       if (!/^https:\/\//i.test(adres)) continue
       try {
@@ -266,9 +290,9 @@ export async function filmAfisi(ad: string, yil = ''): Promise<string> {
 // Bulunamayan 6 saatte bir yeniden denenir (önceki sürümde denenip bulunamayanlar da tekrar denenir).
 export async function afisleriTamamla(): Promise<void> {
   const simdi = Date.now()
-  const eksik = (await lzDb.koleksiyon.where('tur').equals('film').toArray()).filter((x) => !x.foto && (x.afisDeneme ?? 0) < simdi - 6 * 3600e3).slice(0, 10)
+  const eksik = (await lzDb.koleksiyon.where('tur').equals('film').toArray()).filter((x) => !x.foto && ((x.afisSurum ?? 0) < AFIS_SURUM || (x.afisDeneme ?? 0) < simdi - 6 * 3600e3)).slice(0, 10)
   for (const x of eksik) {
     const foto = await filmAfisi(x.ad, x.yil ?? '').catch(() => '')
-    await lzDb.koleksiyon.update(x.id!, { afisDenendi: true, afisDeneme: simdi, ...(foto ? { foto } : {}) })
+    await lzDb.koleksiyon.update(x.id!, { afisDenendi: true, afisDeneme: simdi, afisSurum: AFIS_SURUM, ...(foto ? { foto } : {}) })
   }
 }
