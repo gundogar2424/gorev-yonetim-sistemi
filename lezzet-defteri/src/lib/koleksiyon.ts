@@ -58,6 +58,8 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
       kaynak,
       etiketler: temiz(k.etiketler, 5),
       createdAt: Date.now(),
+      // Paylaşımda geçen yer (yol tarifi için); yoksa boş
+      ...(String(k.yer_adi ?? '').trim() ? { yerAd: String(k.yer_adi).trim(), yerAdres: String(k.yer_adres ?? '').trim(), yerSehir: String(k.yer_sehir ?? '').trim(), yerArandi: true } : {}),
       ...(tur === 'guzellik'
         ? {
             marka: String(k.marka ?? '').trim(),

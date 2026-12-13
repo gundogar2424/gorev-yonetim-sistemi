@@ -138,6 +138,57 @@ const Liste = ({ baslik, l, sirali }: { baslik: string; l?: string[]; sirali?: b
   </section>
 )
 
+// 1.0.320 - Paylaşımda geçen yer (ürünün yapıldığı / satıldığı mağaza, atölye, bar, salon): adres, Yol tarifi, Haritada aç.
+// Yer kaydedilmemişse "Yerini bul" tek Google aramasıyla arar; bulunamazsa uydurulmaz.
+function YerBolumu({ x }: { x: LzKoleksiyon }) {
+  const [durum, setDurum] = useState('')
+  const hedef = [x.yerAd, x.yerAdres, x.yerSehir].filter(Boolean).join(', ')
+  if (x.yerAd) {
+    return (
+      <div className="space-y-2" data-yer>
+        <Satir ad="Yer" deger={x.yerAd} />
+        <Satir ad="Adres" deger={[x.yerAdres, x.yerSehir].filter(Boolean).join(', ')} />
+        <div className="grid grid-cols-2 gap-2">
+          <button className="lz-btn-primary !min-h-[48px] text-[13.5px]" onClick={() => void disariAc(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(hedef)}`)} data-yer-yol>
+            Yol tarifi
+          </button>
+          <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => void disariAc(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hedef)}`)}>
+            Haritada aç
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-1">
+      <button
+        className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]"
+        disabled={durum === 'Yer aranıyor…'}
+        onClick={async () => {
+          setDurum('Yer aranıyor…')
+          try {
+            const { aiYerBul } = await import('../lib/ai')
+            const y = await aiYerBul([`Kayıt: ${x.ad}`, x.marka && `Marka: ${x.marka}`, x.neIsYarar && `Açıklama: ${x.neIsYarar}`, x.ozet && `Özet: ${x.ozet}`, x.kaynak && `Paylaşım linki: ${x.kaynak}`].filter(Boolean).join('\n'))
+            if (y.ad) {
+              await lzDb.koleksiyon.update(x.id!, { yerAd: y.ad, yerAdres: y.adres, yerSehir: y.sehir, yerArandi: true })
+              setDurum('')
+            } else {
+              await lzDb.koleksiyon.update(x.id!, { yerArandi: true })
+              setDurum('Yer bulunamadı. Biliyorsan Düzenle\'den kendin yazabilirsin.')
+            }
+          } catch (e) {
+            setDurum((e as Error).message || 'Aranamadı.')
+          }
+        }}
+        data-yer-bul
+      >
+        {durum === 'Yer aranıyor…' ? durum : '📍 Yapıldığı / satıldığı yeri bul'}
+      </button>
+      {durum && durum !== 'Yer aranıyor…' && <p className={`text-[12.5px] ${T_SOLUK}`}>{durum}</p>}
+    </div>
+  )
+}
+
 // Aynı paylaşımdan (aynı video) çıkan diğer kayıtlar, ör. bir videoda önerilen 10 filmin diğerleri
 function AyniPaylasim({ x }: { x: LzKoleksiyon }) {
   const digerleri = useLiveQuery(async () => (x.kaynak ? (await lzDb.koleksiyon.where('tur').equals(x.tur).toArray()).filter((y) => y.kaynak === x.kaynak && y.id !== x.id) : []), [x.id, x.kaynak]) ?? []
@@ -215,6 +266,7 @@ export function KoleksiyonDetay() {
           </div>
           <ListeyeEkle oge={{ tablo: 'koleksiyon', id: x.id!, ad: x.ad }} />
           <AyniPaylasim x={x} />
+          <YerBolumu x={x} />
           {x.tur === 'guzellik' && (
             <>
               <Satir ad="Ürün" deger={x.ad} />
@@ -352,6 +404,9 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
       filmTuru: x.filmTuru ?? '',
       platform: x.platform ?? '',
       kategori: x.kategori ?? '',
+      yerAd: x.yerAd ?? '',
+      yerAdres: x.yerAdres ?? '',
+      yerSehir: x.yerSehir ?? '',
       ozet: x.ozet ?? '',
       hareketler: (x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set, h.tekrar, h.sure, h.dinlenme].map((v) => v ?? '').join(' | ')).join('\n')
     })
@@ -367,7 +422,7 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
     </label>
   )
   const kaydet = async () => {
-    const ortak: Partial<LzKoleksiyon> = { ad: (f.ad ?? '').trim() || x.ad, not: (f.not ?? '').trim(), etiketler: [...new Set((f.etiketler ?? '').split(',').map((e) => e.trim()).filter(Boolean))].slice(0, 10), updatedAt: Date.now() }
+    const ortak: Partial<LzKoleksiyon> = { yerAd: (f.yerAd ?? '').trim(), yerAdres: (f.yerAdres ?? '').trim(), yerSehir: (f.yerSehir ?? '').trim(), ad: (f.ad ?? '').trim() || x.ad, not: (f.not ?? '').trim(), etiketler: [...new Set((f.etiketler ?? '').split(',').map((e) => e.trim()).filter(Boolean))].slice(0, 10), updatedAt: Date.now() }
     const ozel: Partial<LzKoleksiyon> =
       x.tur === 'guzellik'
         ? { marka: f.marka.trim(), neIsYarar: f.neIsYarar.trim(), neIcin: f.neIcin.trim(), fiyat: f.fiyat.trim(), urunLinki: f.urunLinki.trim(), alternatifLinki: f.alternatifLinki.trim(), adimlar: satirlar(f.adimlar), ipuclari: satirlar(f.ipuclari) }
@@ -423,6 +478,9 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
           </>
         )}
         {x.tur === 'antrenman' && kutu('Hareketler (her satıra: ad | kas | set | tekrar | süre | dinlenme)', 'hareketler', true)}
+        {kutu('Yer (mağaza, atölye, bar…)', 'yerAd')}
+        {kutu('Yer adresi', 'yerAdres')}
+        {kutu('Yer şehri', 'yerSehir')}
         {kutu('Not', 'not', true)}
         {kutu('Etiketler (virgülle)', 'etiketler')}
         <button className="lz-btn-primary w-full !min-h-[48px]" onClick={() => void kaydet()}>

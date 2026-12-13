@@ -2301,6 +2301,9 @@ export interface KolKayitJson {
   kisi: number
   kategori: string
   ozet: string
+  yer_adi: string
+  yer_adres: string
+  yer_sehir: string
   etiketler: string[]
 }
 export interface KolJson {
@@ -2352,6 +2355,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
       'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
       'Film: ad (filmin / dizinin özgün adı), yil (çıkış yılı, bilmiyorsan boş), film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
       'Kokteyl: ad, malzemeler (oranlarıyla, ör. "50 ml cin", "25 ml limon suyu"), adimlar, bardak, alkollu (true/false), kisi (kaç kişilik, söylenmediyse 1). ' +
+      'yer_adi, yer_adres, yer_sehir: paylaşımda bir yer geçiyorsa (ürünün yapıldığı ya da satıldığı mağaza / atölye / parfümeri, kokteylin yapıldığı bar, antrenmanın yapıldığı salon…) adı, açık adresi (sokak + ilçe) ve şehri; adresi Google\'da ara, bulamazsan boş bırak, UYDURMA. ' +
       'etiketler: içerikten en fazla 5 kısa etiket. Kullanılmayan alanları boş bırak (metin "", liste [], kisi 0, alkollu false). ' +
       'Linkleri UYDURMA: yalnızca gerçekten bulduğun linki yaz, bulamazsan boş bırak. Fiyatı, platformu, oranı bulamazsan boş bırak, UYDURMA. Türkçe yaz.',
     icerik,
@@ -2366,7 +2370,7 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'yil', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'etiketler'],
+            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'yil', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'yer_adi', 'yer_adres', 'yer_sehir', 'etiketler'],
             properties: {
               ad: metinA,
               marka: metinA,
@@ -2396,6 +2400,9 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
               kisi: { type: 'number' },
               kategori: metinA,
               ozet: metinA,
+              yer_adi: metinA,
+              yer_adres: metinA,
+              yer_sehir: metinA,
               etiketler: liste
             }
           }
@@ -2406,4 +2413,19 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
     true
   )
   return { tur: v?.tur ?? 'diger', kayitlar: Array.isArray(v?.kayitlar) ? v.kayitlar : [] }
+}
+
+// 1.0.320 - Kayıttaki ürünün yapıldığı / satıldığı yeri bul (eski kayıtlar için "Yerini bul"): tek Google araması.
+export async function aiYerBul(bilgi: string): Promise<{ ad: string; adres: string; sehir: string }> {
+  const m = { type: 'string' }
+  const v = await jsonCagri<{ ad: string; adres: string; sehir: string }>(
+    'Kullanıcı kaydettiği bir paylaşımda geçen yere gitmek istiyor. Verilen bilgilerden (ürün, marka, paylaşım linki, açıklama) ' +
+      'ürünün yapıldığı ya da satıldığı mağazayı / atölyeyi / yeri bul: ad, açık adres (sokak + ilçe), şehir. Google\'da ara. ' +
+      'Markanın Türkiye\'deki mağazası / atölyesi varsa onu yaz. Bulamazsan hepsini boş bırak, UYDURMA. Türkçe yaz.',
+    bilgi,
+    { type: 'object', additionalProperties: false, required: ['ad', 'adres', 'sehir'], properties: { ad: m, adres: m, sehir: m } },
+    800,
+    true
+  )
+  return { ad: String(v?.ad ?? '').trim(), adres: String(v?.adres ?? '').trim(), sehir: String(v?.sehir ?? '').trim() }
 }

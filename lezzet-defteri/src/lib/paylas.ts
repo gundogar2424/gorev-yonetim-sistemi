@@ -583,7 +583,7 @@ export async function koleksiyonHtml(x: import('../types').LzKoleksiyon): Promis
           : `<div class="kart"><ul class="m">${satir('Bardak', x.bardak)}${satir('Alkol', x.alkollu ? 'Alkollü' : 'Alkolsüz')}${satir('Kaç kişilik', x.kisi ? String(x.kisi) : '')}</ul></div>` + liste('Malzemeler', x.malzemeler) + liste('Hazırlanışı', x.adimlar)
   const govde = `${foto ? `<img class="foto" src="${k(foto)}" alt="">` : ''}
 <h1>${k(x.ad)}</h1><div class="meta">${k(turAd)}</div>
-<div class="kart" style="display:grid;gap:8px">${link(x.kaynak, 'Videoyu aç')}${link(x.urunLinki, 'Ürün linki')}${link(x.alternatifLinki, 'Alternatif ürün')}${link(x.videoLinki && x.videoLinki !== x.kaynak ? x.videoLinki : '', 'Hareket videosu')}</div>
+<div class="kart" style="display:grid;gap:8px">${link(x.kaynak, 'Videoyu aç')}${link(x.urunLinki, 'Ürün linki')}${link(x.alternatifLinki, 'Alternatif ürün')}${link(x.videoLinki && x.videoLinki !== x.kaynak ? x.videoLinki : '', 'Hareket videosu')}${x.yerAd ? link(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([x.yerAd, x.yerAdres, x.yerSehir].filter(Boolean).join(', '))}`, `Yol tarifi: ${x.yerAd}`) : ''}</div>
 ${ozel}
 <div class="alt">My Life ile paylaşıldı</div>`
   return sayfa(x.ad, govde, '{}')
