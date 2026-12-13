@@ -207,7 +207,8 @@ OSM_SON = [0.0]  # OpenStreetMap adiminin bitmesi gereken an (toplam sure siniri
 def _getir(url, q, kutu):
     try:
         req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': UA})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        # Overpass cevabi sorgu bitince gelir: okuma beklemesi sorgu suresinden (180 sn) uzun olmali
+        with urllib.request.urlopen(req, timeout=220) as r:
             kutu['el'] = json.load(r).get('elements', [])
     except Exception as e:  # noqa: BLE001
         kutu['hata'] = e
@@ -223,7 +224,7 @@ def osm_calistir(q):
         kutu = {}
         t = threading.Thread(target=_getir, args=(OVERPASS[deneme % len(OVERPASS)], q, kutu), daemon=True)
         t.start()
-        t.join(min(240, kalan))
+        t.join(min(260, kalan))
         if 'el' in kutu:
             return kutu['el']
         print(f'  overpass hatasi ({deneme + 1}/2): {kutu.get("hata", "süre doldu")}', file=sys.stderr)
@@ -251,14 +252,14 @@ def mesafe_m(a, b):
     return (dx * dx + dy * dy) ** 0.5
 
 
-def osm_ekle(yerler):
+def osm_ekle(yerler, iller=None, sure_dk=20, tamam=None):
     # Ayni yer iki kez girmez: ayni Wikidata kimligi, ya da ayni il icinde ayni ad ve 1 km'den yakin, ya da 50 m icinde
     il_index = {}
     for y in yerler.values():
         il_index.setdefault(y['il'], []).append((sade(y['ad']), (y['lat'], y['lon'])))
     eklenen = 0
-    OSM_SON[0] = time.time() + 20 * 60  # OpenStreetMap icin toplam 20 dakika; dolarsa gelenlerle devam edilir
-    for il in [x for x in ILLER if x != 'Hakkâri']:
+    OSM_SON[0] = time.time() + sure_dk * 60  # toplam sure; dolarsa gelenlerle devam edilir
+    for il in (iller if iller is not None else [x for x in ILLER if x != 'Hakkâri']):
         if time.time() > OSM_SON[0]:
             print(f'  OpenStreetMap süre sınırı doldu, {il} ve sonrası atlandı', file=sys.stderr)
             break
@@ -295,9 +296,40 @@ def osm_ekle(yerler):
             il_index.setdefault(il, []).append((sa, nokta))
             eklenen += 1
         print(f'  {il}: OpenStreetMap tamam')
+        if tamam is not None:
+            tamam.append(il)
         time.sleep(2)
     return eklenen
 
 
+def osm_tamamla(dosya, sure_dk=int(os.environ.get('OSM_DK', '35'))):
+    # 1.0.321: SAKLANAN veriye yalnizca OpenStreetMap mesire / piknik / rekreasyon / tabiat parki alanlari eklenir.
+    # Var olan yerlere dokunulmaz. Her derlemede kalan iller sure_dk dakika boyunca islenir, biten iller dosyada
+    # "osmTamam" olarak saklanir; hepsi bitince bu adim hic calismaz (veri sabit kalir).
+    # Cikis kodu: 0 = dosya degisti (yuklenmeli), 3 = degisiklik yok
+    with open(dosya, encoding='utf-8') as f:
+        veri = json.load(f)
+    tamam = list(veri.get('osmTamam', []))
+    tum = [x for x in ILLER if x != 'Hakkâri']
+    kalan = [x for x in tum if x not in tamam]
+    if not kalan:
+        print('OpenStreetMap: tüm iller tamam, veri sabit')
+        return 3
+    yerler = {y['id']: y for y in veri.get('yerler', [])}
+    once = len(yerler)
+    bas = len(tamam)
+    n = osm_ekle(yerler, kalan, sure_dk, tamam)
+    print(f'OpenStreetMap: {len(tamam)}/{len(tum)} il tamam, {n} yer eklendi ({once} -> {len(yerler)})')
+    if len(tamam) == bas:
+        return 3
+    veri['yerler'] = sorted(yerler.values(), key=lambda x: (x['sehir'], x['ad']))
+    veri['osmTamam'] = tamam
+    with open(dosya, 'w', encoding='utf-8') as f:
+        json.dump(veri, f, ensure_ascii=False, separators=(',', ':'))
+    return 0
+
+
 if __name__ == '__main__':
+    if len(sys.argv) > 2 and sys.argv[1] == '--osm-tamamla':
+        sys.exit(osm_tamamla(sys.argv[2]))
     main()

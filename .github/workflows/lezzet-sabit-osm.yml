@@ -1,0 +1,40 @@
+name: Sabit yer verisi - mesire / piknik ekle (Lezzet Defteri)
+
+# Yalnizca elle baslatilir. Saklanan sabit yer verisine (lezzet-sabit-veri surumu) OpenStreetMap'ten
+# mesire, piknik, rekreasyon ve tabiat parki alanlarini ekler; var olan yerlere dokunmaz.
+# Biten iller dosyada saklanir; yarida kalirsa yeniden baslatinca kaldigi ilden devam eder.
+# APK derlemesi bu dosyayi aynen kullanir (her derlemede yeniden cekilmez).
+on:
+  workflow_dispatch: {}
+  # Bu dosya degisince bir kez calisir (yalnizca bu dosya; uygulama degisiklikleri tetiklemez)
+  push:
+    branches: ['claude/**']
+    paths:
+      - '.github/workflows/lezzet-sabit-osm.yml'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: lezzet-defteri
+
+jobs:
+  osm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mesire / piknik / park alanlarini ekle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OSM_DK: '300'
+        run: |
+          set +e
+          gh release download lezzet-sabit-veri -p sabit-yerler.json -D public --clobber || { echo "Saklanan veri yok"; exit 1; }
+          python3 -c "import json;print('önce', len(json.load(open('public/sabit-yerler.json'))['yerler']), 'yer')"
+          python3 scripts/sabit_yerler.py --osm-tamamla public/sabit-yerler.json
+          kod=$?
+          python3 -c "import json,collections;d=json.load(open('public/sabit-yerler.json'));print('sonra', len(d['yerler']), 'yer');print(collections.Counter(y['tur'] for y in d['yerler']).most_common())"
+          if [ "$kod" = "0" ]; then gh release upload lezzet-sabit-veri public/sabit-yerler.json --clobber && echo "Saklanan veri güncellendi"; fi
+          exit 0

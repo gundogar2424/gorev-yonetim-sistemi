@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { bulunmaEki } from '../lib/etkinlik'
+import { bulunmaEki, etkinlikSehri } from '../lib/etkinlik'
+import { useSabitYerler } from '../lib/sabit'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { etkilesimEski, etkilesimGetir } from '../lib/begeni'
 import { esles, sonAramaEkle, sonAramalar } from '../lib/arama'
@@ -45,7 +46,11 @@ export default function Recipes() {
   const yazi = useSyncExternalStore(yaziDinle, yaziBoyutu)
   const mekanSayisi = useLiveQuery(() => lzDb.mekanlar.count(), [], 0) ?? 0
   const sofralar = useLiveQuery(() => lzDb.sofralar.orderBy('name').toArray(), [], [] as LzTable[]) ?? []
-  const kulturelSayisi = useLiveQuery(async () => (await lzDb.mekanlar.toArray()).filter((m) => kulturelMi(m)).length, [], 0) ?? 0
+  const kulturelMekan = useLiveQuery(async () => (await lzDb.mekanlar.toArray()).filter((m) => kulturelMi(m)).length, [], 0) ?? 0
+  // 1.0.321: sekmedeki sayı seçili şehrin sabit kültürel yerlerini de sayar (müze, ören yeri, kale, mesire, park…; telefonda gömülü, sabit)
+  const sabitler = useSabitYerler()
+  const kulturSehir = etkinlikSehri()
+  const kulturelSayisi = kulturelMekan + (sabitler ?? []).filter((y) => y.sehir === kulturSehir || y.il === kulturSehir).length
   // ?sekme=mekanlar ile gelindiyse (Etiketler, mekan sayfasi vb.) o sekme acilir; hatirlanan sekme degismez
   const [params, setParams] = useSearchParams()
   const [sekme, setSekmeHam] = useState<Sekme>(() => {
