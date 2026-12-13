@@ -181,24 +181,20 @@ def main():
     print(' · '.join(ozet), f'· toplam {len(liste)} yer, {os.path.getsize(cikti) // 1024} KB')
 
 
-OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
+OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 OSM_ANAHTAR = 'Mesire|Piknik|Rekreasyon|Millet Bahçesi|Kent Ormanı|Tabiat Parkı|Milli Park'
 
 
 def osm_sorgu(il):
+    # Ilce dongusu yok (sunucuyu yoruyordu): il alani icinde tek hafif sorgu
     ad = '^(Hakkari|Hakkâri)$' if il == 'Hakkari' else f'^{il}$'
-    return f"""[out:json][timeout:180];
+    return f"""[out:json][timeout:120];
 area["boundary"="administrative"]["admin_level"="4"]["name"~"{ad}"]["ISO3166-2"~"^TR-"]->.il;
-rel(area.il)["boundary"="administrative"]["admin_level"="6"];
-map_to_area->.ilceler;
-foreach.ilceler->.i(
-  .i out tags;
-  (
-    nwr(area.i)["name"]["leisure"~"^(picnic_site|nature_reserve|common)$"];
-    nwr(area.i)["name"~"{OSM_ANAHTAR}",i]["leisure"="park"];
-  );
-  out center tags qt;
-);"""
+(
+  nwr(area.il)["name"]["leisure"~"^(picnic_site|nature_reserve)$"];
+  nwr(area.il)["name"]["leisure"="park"]["name"~"{OSM_ANAHTAR}",i];
+);
+out center tags qt;"""
 
 
 OSM_SON = [0.0]  # OpenStreetMap adiminin bitmesi gereken an (toplam sure siniri)
@@ -208,7 +204,7 @@ def _getir(url, q, kutu):
     try:
         req = urllib.request.Request(url, data=urllib.parse.urlencode({'data': q}).encode(), headers={'User-Agent': UA})
         # Overpass cevabi sorgu bitince gelir: okuma beklemesi sorgu suresinden (180 sn) uzun olmali
-        with urllib.request.urlopen(req, timeout=220) as r:
+        with urllib.request.urlopen(req, timeout=160) as r:
             kutu['el'] = json.load(r).get('elements', [])
     except Exception as e:  # noqa: BLE001
         kutu['hata'] = e
@@ -224,7 +220,7 @@ def osm_calistir(q):
         kutu = {}
         t = threading.Thread(target=_getir, args=(OVERPASS[deneme % len(OVERPASS)], q, kutu), daemon=True)
         t.start()
-        t.join(min(260, kalan))
+        t.join(min(180, kalan))
         if 'el' in kutu:
             return kutu['el']
         print(f'  overpass hatasi ({deneme + 1}/2): {kutu.get("hata", "süre doldu")}', file=sys.stderr)
@@ -267,16 +263,13 @@ def osm_ekle(yerler, iller=None, sure_dk=20, tamam=None):
         if el is None:
             print(f'  {il}: OpenStreetMap alınamadı', file=sys.stderr)
             continue
-        ilce = ''
         for e in el:
             t = e.get('tags', {})
-            if e.get('type') == 'area':
-                ilce = t.get('name', '').replace(' İlçesi', '').strip()
-                continue
+            ilce = t.get('addr:district', '').replace(' İlçesi', '').strip()  # yoksa bos (uygulamada Belirtilmemiş)
             ad = t.get('name:tr') or t.get('name', '')
             c = e.get('center') or ({'lat': e.get('lat'), 'lon': e.get('lon')} if e.get('lat') is not None else None)
-            if not ad or not c or not ilce:
-                continue  # adi, ilcesi, koordinati olmayan eklenmez
+            if not ad or not c:
+                continue  # adi, koordinati olmayan eklenmez
             nokta = (round(c['lat'], 6), round(c['lon'], 6))
             qid = t.get('wikidata', '')
             if qid and qid in yerler:
@@ -286,7 +279,11 @@ def osm_ekle(yerler, iller=None, sure_dk=20, tamam=None):
                 continue
             sehir = il
             if il == 'İstanbul':
-                sehir = 'İstanbul Anadolu Yakası' if ilce in ANADOLU else 'İstanbul Avrupa Yakası'
+                if ilce:
+                    sehir = 'İstanbul Anadolu Yakası' if ilce in ANADOLU else 'İstanbul Avrupa Yakası'
+                else:  # ilce yoksa yaka en yakin kayitli Istanbul yerinden (bogazin hangi yaninda oldugu)
+                    yakin = min((y for y in yerler.values() if y['il'] == 'İstanbul' and y.get('kaynak') != 'osm'), key=lambda y: mesafe_m((y['lat'], y['lon']), nokta), default=None)
+                    sehir = yakin['sehir'] if yakin else 'İstanbul Avrupa Yakası'
             kimlik = f"O{e['type'][0]}{e['id']}"
             if kimlik in yerler:
                 continue  # iki ilce sinirindaki ayni yer bir kez
