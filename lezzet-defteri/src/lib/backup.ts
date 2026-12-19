@@ -267,7 +267,7 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   return { eklendi, atlandi, mekan }
 }
 
-// OTOMATIK YEDEK: gunde bir kez telefonun Belgeler/MyLife klasorune yazilir (1.0.323 oncesi: Belgeler/LezzetRotasi; eskiler orada kalir, silinmez).
+// OTOMATIK YEDEK: gunde bir kez telefonun Belgeler/MyLife klasorune yazilir (1.0.324 oncesi: Belgeler/LezzetRotasi; eskiler orada kalir, silinmez).
 // Bu klasor uygulamaya ait degildir: uygulama silinse ya da verileri temizlense bile dosyalar kalir;
 // geri yuklerken "Yedekten geri yukle" ile secilir. Bos veri yedeklenmez (iyi yedegin yerine gecmesin).
 const KEY_OTO = 'lz-oto-yedek-son'

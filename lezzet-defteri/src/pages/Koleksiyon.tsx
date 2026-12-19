@@ -13,6 +13,7 @@ import { sesliOku, sesiDurdur } from '../lib/ses'
 import { dosyaPaylas, koleksiyonHtml } from '../lib/paylas'
 import { Header, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
 import { ListeyeEkle } from '../components/ListeyeEkle'
+import { etiketLinki } from './EtiketSonuc'
 
 const YOK = 'Belirtilmemiş'
 
@@ -347,9 +348,9 @@ export function KoleksiyonDetay() {
         {x.etiketler.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {x.etiketler.map((e) => (
-              <span key={e} className="lz-chip !min-h-[40px] text-[13px]">
-                {e}
-              </span>
+              <Link key={e} to={etiketLinki(e)} className="lz-chip !min-h-[40px] text-[13px]">
+                {e} ›
+              </Link>
             ))}
           </div>
         )}

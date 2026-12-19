@@ -593,7 +593,7 @@ function OtoYedekSatiri() {
   return (
     <div className={`text-[12.5px] space-y-1 ${T_SOLUK}`}>
       <p>
-        Otomatik yedek: her gün telefonun <b>Belgeler → MyLife</b> klasörüne (son 10 gün). Uygulama silinse de kalır; geri yüklerken oradan seç. 1.0.323'ten önceki yedekler <b>Belgeler → LezzetRotasi</b> klasöründe durur, silinmez; onlar da aynı şekilde geri yüklenir.
+        Otomatik yedek: her gün telefonun <b>Belgeler → MyLife</b> klasörüne (son 10 gün). Uygulama silinse de kalır; geri yüklerken oradan seç. 1.0.324'ten önceki yedekler <b>Belgeler → LezzetRotasi</b> klasöründe durur, silinmez; onlar da aynı şekilde geri yüklenir.
         {son ? ` Son: ${new Date(son.zaman).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${son.tarif} tarif, ${son.mekan} mekan.` : ' Henüz alınmadı.'}
       </p>
       <button

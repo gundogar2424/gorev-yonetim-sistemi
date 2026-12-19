@@ -6,11 +6,13 @@ import type { LzMekan } from '../types'
 import { Header, T_BASLIK, T_SOLUK } from '../components/ui'
 import { esles } from '../lib/arama'
 import { etiketAdi } from '../lib/mekanGoster'
+import { etiketLinki, tumEtiketler, useTumKayitlar } from './EtiketSonuc'
 
 // ETIKETLER: mekan etiketleri ve mekanlarda yenen yemekler tek sayfada; dokununca o mekanlar yakindan uzaga
 export default function Etiketler() {
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const [ara, setAra] = useState('')
+  const tum = useTumKayitlar()
   const q = ara.trim().toLocaleLowerCase('tr')
 
   const etiketSay = new Map<string, number>()
@@ -34,9 +36,29 @@ export default function Etiketler() {
 
   return (
     <div>
-      <Header title="Etiketler" subtitle="Dokun: o mekanlar yakından uzağa" back />
+      <Header title="Etiketler" subtitle="Dokun: o etiketteki kayıtlar" back />
       <div className="px-4 space-y-3 pb-8">
         <input className="lz-input py-2 text-[14px] w-full" placeholder="Ara: pide, kahvaltı, deniz ürünü…" value={ara} onChange={(e) => setAra(e.target.value)} />
+        {(() => {
+          // 1.0.324: tarif, mekan, film, guzellik, kokteyl, antrenman, diger: hepsinin etiketleri; dokununca hepsi bir arada
+          const l = tumEtiketler(tum.tarifler, tum.mekanlar, tum.kol).filter((e) => esles(q, etiketAdi(e.ad)))
+          return (
+            <div className="lz-card p-4 space-y-2.5" data-tum-etiketler>
+              <div className={`font-semibold ${T_BASLIK}`}>
+                Tüm etiketler <span className={`text-[13px] font-medium ${T_SOLUK}`}>{l.length}</span>
+              </div>
+              <p className={`text-[12px] ${T_SOLUK}`}>Tarif, mekan, film, güzellik, kokteyl, antrenman ve diğer kayıtlar; dokununca o etiketteki her şey.</p>
+              {!l.length && <p className={`text-[13px] ${T_SOLUK}`}>Etiket yok.</p>}
+              <div className="flex flex-wrap gap-1.5">
+                {l.slice(0, 200).map((e) => (
+                  <Link key={e.ad} to={etiketLinki(e.ad)} className="lz-chip text-[13.5px]">
+                    {etiketAdi(e.ad)} <span className="text-[11px] text-[#5C5245] dark:text-[#B3A998]">{e.n}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )
+        })()}
         <div className="lz-card p-4 space-y-2.5">
           <div className={`font-semibold ${T_BASLIK}`}>
             Mekan etiketleri <span className={`text-[13px] font-medium ${T_SOLUK}`}>{etiketler.length}</span>

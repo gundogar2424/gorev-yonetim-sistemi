@@ -20,6 +20,7 @@ import type { PisirmeKaydi } from '../types'
 import { isaretsiz, kaydiDuzenle, kaydiSil, pisirmeKaydet } from '../lib/gunluk'
 import { pisirmeYazi } from './Recipes'
 import { ListeyeEkle } from '../components/ListeyeEkle'
+import { etiketLinki } from './EtiketSonuc'
 
 // Sofralar bolumu gizli (sofra verileri silinmez)
 const SOFRA_GORUNUR: boolean = false
@@ -232,9 +233,9 @@ export default function RecipeDetail() {
           {r.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3">
               {r.tags.map((t) => (
-                <span key={t} className="lz-pill">
-                  {t}
-                </span>
+                <Link key={t} to={etiketLinki(t)} className="lz-pill">
+                  {t} ›
+                </Link>
               ))}
             </div>
           )}

@@ -15,6 +15,7 @@ import GezimiPlanla from './GezimiPlanla'
 import { YAZI_BOYUTLARI, yaziBoyutu, yaziDinle, yaziSonraki } from '../lib/yazi'
 import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
+import { AramaEtiketleri } from './EtiketSonuc'
 import type { LzRecipe, LzTable } from '../types'
 import { Header, Icon, IskeletKartlar, Logo, PlatformLabel, Sheet, SofraRozet, T_BASLIK, T_SOLUK, Thumb, sureYaz } from '../components/ui'
 
@@ -213,6 +214,8 @@ export default function Recipes() {
       </Header>
 
       <div className="px-4 space-y-3">
+        {/* 1.0.324: aramada tum bolumlerin etiketleri ve diger bolumlerdeki kayitlar da cikar */}
+        {sekme !== 'kultur' && <AramaEtiketleri q={q} />}
         {/* Hizli erisim: emojisiz, ayni boyda simgeli kutular */}
         <div className="grid grid-cols-3 gap-3">
           {(
