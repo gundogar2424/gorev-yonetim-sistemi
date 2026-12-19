@@ -580,7 +580,7 @@ function YedekOzeti() {
         {son
           ? `${new Date(son.zaman).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${son.tarif} tarif · ${son.mekan} mekan`
           : 'henüz alınmadı'}
-        <div className="text-[12px] opacity-80">Belgeler → LezzetRotasi klasöründe. Aşağıdaki Yedekleme bölümünden “Şimdi yedekle”.</div>
+        <div className="text-[12px] opacity-80">Belgeler → MyLife klasöründe (eski yedekler Belgeler → LezzetRotasi'de durur). Aşağıdaki Yedekleme bölümünden “Şimdi yedekle”.</div>
       </div>
     </div>
   )
@@ -593,7 +593,7 @@ function OtoYedekSatiri() {
   return (
     <div className={`text-[12.5px] space-y-1 ${T_SOLUK}`}>
       <p>
-        Otomatik yedek: her gün telefonun <b>Belgeler → LezzetRotasi</b> klasörüne (son 10 gün). Uygulama silinse de kalır; geri yüklerken oradan seç.
+        Otomatik yedek: her gün telefonun <b>Belgeler → MyLife</b> klasörüne (son 10 gün). Uygulama silinse de kalır; geri yüklerken oradan seç. 1.0.323'ten önceki yedekler <b>Belgeler → LezzetRotasi</b> klasöründe durur, silinmez; onlar da aynı şekilde geri yüklenir.
         {son ? ` Son: ${new Date(son.zaman).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${son.tarif} tarif, ${son.mekan} mekan.` : ' Henüz alınmadı.'}
       </p>
       <button

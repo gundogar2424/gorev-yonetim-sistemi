@@ -57,7 +57,7 @@ Aşağıdaki özelliklere sahip, Türkçe arayüzlü bir Android uygulaması yap
 
 ## 7. Yedekleme
 - **Elle yedek:** paylaşım menüsüyle Drive/e-postaya; tarifler, mekanlar, ziyaretler, plan, alışveriş, diyet, influencer listeleri ve ayarlar (anahtarlar hariç). Geri yükleme mevcut veriyi silmez, aynı başlıklıları atlar.
-- **Otomatik yedek:** her gün telefonun **Belgeler/LezzetRotasi** klasörüne (son 10 gün); uygulama silinse de kalır. Boş veri yedeklenmez.
+- **Otomatik yedek:** her gün telefonun **Belgeler/MyLife** klasörüne (1.0.323 öncesi yedekler Belgeler/LezzetRotasi'de kalır) (son 10 gün); uygulama silinse de kalır. Boş veri yedeklenmez.
 - Telefonda hiç tarif yoksa açılışta sitedeki yedekten tarifler kendiliğinden geri yüklenir.
 
 ## Davranış kuralları

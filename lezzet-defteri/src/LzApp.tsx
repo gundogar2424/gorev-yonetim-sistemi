@@ -106,7 +106,7 @@ export default function LzApp() {
     bekciBaslat()
     // Takip edilen hesaplarin yeni mekanlari (3 gunde bir, tek istek)
     const yeniT = setTimeout(() => void yeniMekanOtoKontrol(), 20000)
-    // Gunluk otomatik yedek (Belgeler/LezzetRotasi; uygulama silinse de kalir)
+    // Gunluk otomatik yedek (Belgeler/MyLife; uygulama silinse de kalir)
     // Telefonda tarif yoksa sitedeki yedekten kendiliginden yukle; yedek ondan sonra alinir
     void sitedenGeriYukle()
     const yedekT = setTimeout(() => void otomatikYedek().catch(() => undefined), 30000)

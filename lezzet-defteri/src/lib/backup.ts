@@ -79,7 +79,7 @@ export async function downloadBackup(): Promise<void> {
   }
   const metin = JSON.stringify(data)
   const d = new Date()
-  const ad = `lezzet-rotasi-yedek-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`
+  const ad = `my-life-yedek-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`
   // Telefonda (APK) indirme baglantisi calismaz: dosya yazilip paylasim menusu acilir (Drive, e-posta, WhatsApp, Dosyalar…)
   const { Capacitor } = await import('@capacitor/core')
   if (Capacitor.isNativePlatform()) {
@@ -267,11 +267,11 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   return { eklendi, atlandi, mekan }
 }
 
-// OTOMATIK YEDEK: gunde bir kez telefonun Belgeler/LezzetRotasi klasorune yazilir.
+// OTOMATIK YEDEK: gunde bir kez telefonun Belgeler/MyLife klasorune yazilir (1.0.323 oncesi: Belgeler/LezzetRotasi; eskiler orada kalir, silinmez).
 // Bu klasor uygulamaya ait degildir: uygulama silinse ya da verileri temizlense bile dosyalar kalir;
 // geri yuklerken "Yedekten geri yukle" ile secilir. Bos veri yedeklenmez (iyi yedegin yerine gecmesin).
 const KEY_OTO = 'lz-oto-yedek-son'
-const OTO_KLASOR = 'LezzetRotasi'
+const OTO_KLASOR = 'MyLife'
 const SAKLANAN = 10
 
 export function sonOtomatikYedek(): { zaman: number; tarif: number; mekan: number } | null {
@@ -311,14 +311,14 @@ export async function otomatikYedek(zorla = false): Promise<string> {
   }
   const d = new Date()
   const iki = (n: number) => String(n).padStart(2, '0')
-  const ad = `lezzet-rotasi-oto-${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}-${iki(d.getHours())}${iki(d.getMinutes())}.json`
+  const ad = `my-life-oto-${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}-${iki(d.getHours())}${iki(d.getMinutes())}.json`
   const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
   await Filesystem.writeFile({ path: `${OTO_KLASOR}/${ad}`, data: JSON.stringify(data), directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true })
   localStorage.setItem(KEY_OTO, JSON.stringify({ zaman: Date.now(), tarif: recipes.length, mekan: mekanlar.length }))
   // Eskileri temizle (son 10 gun kalir)
   try {
     const l = await Filesystem.readdir({ path: OTO_KLASOR, directory: Directory.Documents })
-    const eski = l.files.map((f) => f.name).filter((n) => /^lezzet-rotasi-oto-.*\.json$/.test(n)).sort().slice(0, -SAKLANAN)
+    const eski = l.files.map((f) => f.name).filter((n) => /^my-life-oto-.*\.json$/.test(n)).sort().slice(0, -SAKLANAN)
     for (const n of eski) await Filesystem.deleteFile({ path: `${OTO_KLASOR}/${n}`, directory: Directory.Documents })
   } catch {
     /* temizlenemezse sorun degil */
