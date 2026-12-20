@@ -12,6 +12,7 @@ import { etiketLinki, tumEtiketler, useTumKayitlar } from './EtiketSonuc'
 export default function Etiketler() {
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const [ara, setAra] = useState('')
+  const [mekanAc, setMekanAc] = useState(false) // 1.0.327: sade görünüm; mekana özel bölümler kapalı başlar
   const tum = useTumKayitlar()
   const q = ara.trim().toLocaleLowerCase('tr')
 
@@ -47,7 +48,7 @@ export default function Etiketler() {
               <div className={`font-semibold ${T_BASLIK}`}>
                 Tüm etiketler <span className={`text-[13px] font-medium ${T_SOLUK}`}>{l.length}</span>
               </div>
-              <p className={`text-[12px] ${T_SOLUK}`}>Tarif, mekan, film, güzellik, kokteyl, antrenman ve diğer kayıtlar; dokununca o etiketteki her şey.</p>
+              <p className={`text-[12px] ${T_SOLUK}`}>Tarif, mekan, iş &amp; alışveriş, film, güzellik, antrenman ve diğer kayıtlar; dokununca o etiketteki her şey.</p>
               {!l.length && <p className={`text-[13px] ${T_SOLUK}`}>Etiket yok.</p>}
               <div className="flex flex-wrap gap-1.5">
                 {l.slice(0, 200).map((e) => (
@@ -59,6 +60,10 @@ export default function Etiketler() {
             </div>
           )
         })()}
+        <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => setMekanAc(!mekanAc)} data-mekan-etiket-ac>
+          {mekanAc ? 'Mekan etiketlerini ve yemekleri gizle' : 'Mekan etiketleri ve yemekler'}
+        </button>
+        {mekanAc && (<>
         <div className="lz-card p-4 space-y-2.5">
           <div className={`font-semibold ${T_BASLIK}`}>
             Mekan etiketleri <span className={`text-[13px] font-medium ${T_SOLUK}`}>{etiketler.length}</span>
@@ -85,6 +90,7 @@ export default function Etiketler() {
             ))}
           </div>
         </div>
+        </>)}
       </div>
     </div>
   )

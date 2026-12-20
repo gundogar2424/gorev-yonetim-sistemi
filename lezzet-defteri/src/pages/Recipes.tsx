@@ -222,6 +222,9 @@ export default function Recipes() {
         <div className="grid grid-cols-3 gap-3">
           {(
             [
+              // 1.0.327: Favoriler ve Etiketler en üstte; Listeler kaldırıldı (liste adları etikete dönüştü)
+              ['/favoriler', 'star', 'Favoriler'],
+              ['/etiketler', 'list', 'Etiketler'],
               ['/ne-pisirsem', 'sparkle', 'Ne pişirsem'],
               ['/hype', 'star', 'Hype tarifler'],
               ['/mekanlar', 'pin', 'Mekanlar'],
@@ -235,8 +238,7 @@ export default function Recipes() {
               ['/koleksiyon/guzellik', 'heart', 'Güzellik'],
               ['/koleksiyon/antrenman', 'clock', 'Antrenman'],
               ['/koleksiyon/film', 'play', 'Film / Dizi'],
-              ['/koleksiyon/diger', 'file', 'Diğer'],
-              ['/listeler', 'list', 'Listeler']
+              ['/koleksiyon/diger', 'file', 'Diğer']
             ] as const
           ).map(([to, ikon, ad]) => (
             <Link

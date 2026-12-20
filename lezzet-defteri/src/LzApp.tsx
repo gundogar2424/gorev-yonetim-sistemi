@@ -31,6 +31,8 @@ import Harita from './pages/Harita'
 import Etiketler from './pages/Etiketler'
 import EtiketSonuc from './pages/EtiketSonuc'
 import Fuarlar from './pages/Fuarlar'
+import Favoriler from './pages/Favoriler'
+import { listeleriEtiketeCevir } from './lib/koleksiyon'
 import MekanOner from './pages/MekanOner'
 import CevreHype from './pages/CevreHype'
 import SakaryaBuHafta from './pages/SakaryaBuHafta'
@@ -103,6 +105,8 @@ export default function LzApp() {
 
   useEffect(() => {
     void siraBaslat()
+    // 1.0.327: liste adlari kayitlara etiket olur (Listeler kaldirildi)
+    void listeleriEtiketeCevir().catch(() => undefined)
     // Biletli etkinliklerin hatirlatmalari (7, 3, 1 gun kala; etkinlik sabahi; 2 saat once)
     void hatirlatSenkron()
     bekciBaslat()
@@ -153,6 +157,7 @@ export default function LzApp() {
           <Route path="/etiketler" element={<Etiketler />} />
           <Route path="/etiket/:ad" element={<EtiketSonuc />} />
           <Route path="/fuarlar" element={<Fuarlar />} />
+          <Route path="/favoriler" element={<Favoriler />} />
           <Route path="/oner" element={<MekanOner />} />
           <Route path="/cevre-hype" element={<CevreHype />} />
           <Route path="/sakarya-bu-hafta" element={<SakaryaBuHafta />} />

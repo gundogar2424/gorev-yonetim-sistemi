@@ -343,3 +343,32 @@ export async function yeriHaritaLinkinden(id: number, link: string, eskiAd = '')
     return { cozuldu: false, hata: (e as Error)?.message }
   }
 }
+
+// 1.0.327 - Listeler kaldırıldı: her listenin adı, içindeki kayıtlara ETİKET olarak eklenir (hiçbir şey kaybolmaz).
+// Her açılışta çalışır, zaten varsa eklemez; liste tablosu ve yedekteki listeler silinmez.
+export async function listeleriEtiketeCevir(): Promise<void> {
+  const k = (x: string) => x.trim().toLocaleLowerCase('tr')
+  const ekle = (l: string[] | undefined, ad: string) => (l ?? []).some((e) => k(e) === k(ad)) ? null : [...(l ?? []), ad.trim()]
+  for (const liste of await lzDb.listeler.toArray()) {
+    if (!liste.ad?.trim()) continue
+    for (const o of liste.ogeler ?? []) {
+      if (o.tablo === 'koleksiyon') {
+        const x = await lzDb.koleksiyon.get(o.id)
+        const y = x && ekle(x.etiketler, liste.ad)
+        if (y) await lzDb.koleksiyon.update(o.id, { etiketler: y })
+      } else if (o.tablo === 'recipes') {
+        const x = await lzDb.recipes.get(o.id)
+        const y = x && ekle(x.tags, liste.ad)
+        if (y) await lzDb.recipes.update(o.id, { tags: y })
+      } else if (o.tablo === 'mekanlar') {
+        const x = await lzDb.mekanlar.get(o.id)
+        const y = x && ekle(x.etiketler, liste.ad)
+        if (y) await lzDb.mekanlar.update(o.id, { etiketler: y })
+      } else if (o.tablo === 'dikkat') {
+        const x = await lzDb.dikkat.get(o.id)
+        const y = x && ekle(x.etiketler, liste.ad)
+        if (y) await lzDb.dikkat.update(o.id, { etiketler: y })
+      }
+    }
+  }
+}

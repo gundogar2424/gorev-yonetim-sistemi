@@ -12,7 +12,6 @@ import { olcekle } from '../lib/qty'
 import { sesliOku, sesiDurdur } from '../lib/ses'
 import { dosyaPaylas, koleksiyonHtml } from '../lib/paylas'
 import { Header, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
-import { ListeyeEkle } from '../components/ListeyeEkle'
 import { etiketLinki } from './EtiketSonuc'
 
 const YOK = 'Belirtilmemiş'
@@ -309,7 +308,6 @@ export function KoleksiyonDetay() {
               Düzenle
             </button>
           </div>
-          <ListeyeEkle oge={{ tablo: 'koleksiyon', id: x.id!, ad: x.ad }} />
           <AyniPaylasim x={x} />
           <YerBolumu x={x} />
           {x.tur === 'guzellik' && (

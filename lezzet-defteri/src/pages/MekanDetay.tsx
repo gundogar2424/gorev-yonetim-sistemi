@@ -15,7 +15,6 @@ import { PLATFORM_AD } from '../lib/importer'
 import { dosyaPaylas, mekanHtml } from '../lib/paylas'
 import { hesapFoto, hesapNormal, hesapTakipEt, hesaplariOku, takipEdiliyor } from '../lib/hesaplar'
 import { etiketAdi, fiyatYazi } from '../lib/mekanGoster'
-import { ListeyeEkle } from '../components/ListeyeEkle'
 
 // Paylasanin influencer sayfasi anahtari: takip ediliyorsa listedeki kaydi, degilse ad (+ platform)
 function influencerAnahtari(m: LzMekan): string {
@@ -535,7 +534,6 @@ export default function MekanDetay() {
             Düzenle
           </button>
         )}
-        <ListeyeEkle oge={{ tablo: 'mekanlar', id: m.id!, ad: m.ad }} />
         <button
           className={`text-[13px] w-full py-2 ${T_SOLUK}`}
           onClick={async () => {
