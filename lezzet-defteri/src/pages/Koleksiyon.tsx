@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { IS_KATEGORI, KOL_TURLER, kapaklariTamamla, videoKapagi, sonKapakHatasi, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
+import { DIGER_KATEGORILER, IS_KATEGORI, KOL_TURLER, kapaklariTamamla, videoKapagi, sonKapakHatasi, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
@@ -614,7 +614,14 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
         )}
         {x.tur === 'diger' && (
           <>
-            {kutu('Kategori', 'kategori', false, 'örn. Finans, Teknoloji, Bahçe')}
+            {kutu('Kategori', 'kategori', false, 'aşağıdan seç')}
+            <div className="flex flex-wrap gap-1.5" data-kategori-sec>
+              {DIGER_KATEGORILER.map((k) => (
+                <button key={k} type="button" className={`lz-chip !min-h-[40px] text-[13px] ${f.kategori === k ? 'lz-chip-on' : ''}`} onClick={() => setF({ ...f, kategori: k })}>
+                  {k}
+                </button>
+              ))}
+            </div>
             {kutu('Özet', 'ozet', true)}
           </>
         )}

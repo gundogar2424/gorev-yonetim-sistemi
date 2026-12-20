@@ -32,9 +32,25 @@ async function varMi(tur: LzKolTur, kaynak: string, ad: string): Promise<LzKolek
 }
 
 // Diğer: daha önce açılmış kategoriler (yapay zeka uygun olanı aynen kullanır, yoksa yenisini açar)
+// 1.0.330: Diğer'in kategorileri SABİT liste; yapay zeka yalnızca bunlardan seçer (eski kayıtların kategorisi aynen kalır)
+export const DIGER_KATEGORILER = ['Yemek & Market', 'Ev & Dekorasyon', 'Sağlık', 'Kişisel Gelişim', 'Finans & Para', 'Teknoloji', 'Seyahat', 'Bahçe & Bitki', 'Evcil Hayvan', 'Din & Maneviyat', 'Eğitim', 'Hayat Tüyosu', 'Diğer']
 export async function kategoriler(): Promise<string[]> {
-  const l = await lzDb.koleksiyon.where('tur').equals('diger').toArray()
-  return [...new Set(l.map((x) => (x.kategori ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
+  return DIGER_KATEGORILER
+}
+function digerKategori(k: string): string {
+  const s = (x: string) => x.toLocaleLowerCase('tr').replace(/[^a-zçğıöşü]/g, '')
+  return DIGER_KATEGORILER.find((x) => s(x) === s(k)) ?? DIGER_KATEGORILER.find((x) => s(k) && s(x).startsWith(s(k).slice(0, 5))) ?? 'Diğer'
+}
+// Var olan etiketler (en çok kullanılan önce): yapay zeka aynı konuya aynı etiketi verir, ikiz etiket oluşmaz
+export async function etiketHavuzu(): Promise<string[]> {
+  const say = new Map<string, { ad: string; n: number }>()
+  const ekle = (l?: string[]) => (l ?? []).forEach((e) => {
+    const k = e.trim().toLocaleLowerCase('tr')
+    if (k) say.set(k, { ad: say.get(k)?.ad ?? e.trim(), n: (say.get(k)?.n ?? 0) + 1 })
+  })
+  ;(await lzDb.koleksiyon.toArray()).forEach((x) => ekle(x.etiketler))
+  ;(await lzDb.recipes.toArray()).forEach((x) => ekle(x.tags))
+  return [...say.values()].sort((a, b) => b.n - a.n).slice(0, 120).map((x) => x.ad)
 }
 
 // Yapay zeka sonucunu kayda cevirir; eklenen kayitlarin kimlikleri doner (bos ise tur mekan / diger)
@@ -64,7 +80,7 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = '', ye
       ad,
       foto,
       kaynak,
-      etiketler: temiz(k.etiketler, 5),
+      etiketler: temiz(k.etiketler, 8),
       createdAt: Date.now(),
       // Paylaşımda geçen yer (yol tarifi için); yoksa boş
       ...(String(k.yer_adi ?? '').trim() ? { yerAd: String(k.yer_adi).trim(), yerAdres: String(k.yer_adres ?? '').trim(), yerSehir: String(k.yer_sehir ?? '').trim(), yerArandi: true } : {}),
@@ -90,7 +106,7 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = '', ye
           }
         : {}),
       ...(tur === 'film' ? { filmTuru: String(k.film_turu ?? '').trim(), platform: String(k.platform ?? '').trim(), yil: String(k.yil ?? '').trim(), durum: 'izlenecek' as const } : {}),
-      ...(tur === 'diger' ? { kategori: String(k.kategori ?? '').trim() || 'Genel', ozet: String(k.ozet ?? '').trim() } : {}),
+      ...(tur === 'diger' ? { kategori: digerKategori(String(k.kategori ?? '').trim()), ozet: String(k.ozet ?? '').trim() } : {}),
       ...(tur === 'is'
         ? {
             kategori: String(k.kategori ?? '').trim() || 'Firma',
@@ -132,7 +148,7 @@ export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalar
       /* sayfa okunamazsa yalnizca link (YouTube'da video) ile denenir */
     }
   }
-  const v = await aiKoleksiyon(girdi, parca, await kategoriler())
+  const v = await aiKoleksiyon(girdi, parca, await kategoriler(), await etiketHavuzu())
   return kolSonucuKaydet(v, kaynak, kapak, parca?.kareler?.[0] ?? '')
 }
 
@@ -155,7 +171,7 @@ export async function elleKoleksiyon(tur: LzKolTur, girdi: string, durum: (s: st
     }
   }
   durum('Araştırılıyor…')
-  const v = await aiKoleksiyon(`${metin}\n(Kullanıcı bunu ${kolAd(tur)} olarak kaydediyor; tür "${tur}" olsun.)`, parca, await kategoriler())
+  const v = await aiKoleksiyon(`${metin}\n(Kullanıcı bunu ${kolAd(tur)} olarak kaydediyor; tür "${tur}" olsun.)`, parca, await kategoriler(), await etiketHavuzu())
   const s = await kolSonucuKaydet({ tur, kayitlar: v.kayitlar }, kaynak, kapak)
   if (!s) throw new Error('Bu paylaşımdan kayıt çıkarılamadı. Linki ya da adı kontrol et.')
   return { ids: s.ids, yeni: s.yeni }

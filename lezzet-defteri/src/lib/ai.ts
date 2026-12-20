@@ -2313,7 +2313,7 @@ export interface KolJson {
   tur: 'mekan' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger' | 'is'
   kayitlar: KolKayitJson[]
 }
-export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategoriler: string[] = []): Promise<KolJson> {
+export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategoriler: string[] = [], etiketHavuzu: string[] = []): Promise<KolJson> {
   const icerik: Parca[] = []
   // 1.0.314: Gemini videonun kendisini de izler (YouTube / Shorts linki, indirilen video ya da ses); film adları çoğu zaman
   // yalnızca videoda söylenir ya da ekranda yazar. Parça yoksa linkteki YouTube videosu doğrudan verilir.
@@ -2350,9 +2350,9 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
 
       '"diger": yukarıdakilerin hiçbiri (ör. bir şeyin yapılış fikri, kokteyl / içecek, market alışverişi listesi, finans, teknoloji, yazılım, makale, hayat tüyosu, kişisel gelişim, bahçe, evcil hayvan, seyahat bilgisi…). ' +
       'mekan ise kayitlar boş liste olsun. ' +
-      'diger ise TEK kayıt: ad (kısa başlık), kategori (içeriğe en uygun kısa Türkçe kategori adı, 1-2 kelime, ör. "Finans", "Teknoloji", "Bahçe"; ' +
-      (kategoriler.length ? `mevcut kategoriler: ${kategoriler.slice(0, 40).join(', ')} — uygun olan varsa AYNEN onu kullan, yoksa yeni kategori aç; ` : 'uygun yeni bir kategori aç; ') +
-      'kategori her zaman dolu olsun), ozet (2-3 cümle, içerikte ne anlatılıyor), etiketler. ' +
+      'diger ise TEK kayıt: ad (kısa başlık), kategori (' +
+      `kategori YALNIZCA şu listeden biri, AYNEN yaz: ${kategoriler.join(', ')}. Konunun ASIL ne olduğuna bak: bir ürün / yiyecek karşılaştırması ya da market ürünü "Yemek & Market"tir (içinde sağlık lafı geçse bile), yalnızca hastalık, tedavi, ilaç, doktor tavsiyesi "Sağlık"tır; hiçbirine uymuyorsa "Diğer"), ` +
+      'ozet (2-3 cümle, içerikte ne anlatılıyor), etiketler. ' +
       'is ise her firma / mağaza AYRI kayıt: ad (firmanın / mağazanın adı), kategori (kısa: "Toptancı", "Mağaza", "Tedarikçi", "Üretici", "Online mağaza", "Atölye", "Showroom"…), ozet (ne satıyor / ne iş yapıyor, 1-2 cümle), ' +
       'yer_adi, yer_adres, yer_sehir (fiziksel adresi; Google\'da ara), telefon, web_sitesi, instagram (hesap adı, @ olmadan); bulamadığını boş bırak, UYDURMA. ' +
       'Diğer türlerde her ürün / film ayrı kayıt olur; videoda 10 film sayılıyorsa 10 ayrı kayıt yaz, hiçbirini atlama (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
@@ -2361,7 +2361,9 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
       'Film: ad (filmin / dizinin özgün adı), yil (çıkış yılı, bilmiyorsan boş), film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
       'Kokteyl: ad, malzemeler (oranlarıyla, ör. "50 ml cin", "25 ml limon suyu"), adimlar, bardak, alkollu (true/false), kisi (kaç kişilik, söylenmediyse 1). ' +
       'yer_adi, yer_adres, yer_sehir: paylaşımda bir yer geçiyorsa (ürünün yapıldığı ya da satıldığı mağaza / atölye / parfümeri, kokteylin yapıldığı bar, antrenmanın yapıldığı salon…) adı, açık adresi (sokak + ilçe) ve şehri; adresi Google\'da ara, bulamazsan boş bırak, UYDURMA. ' +
-      'etiketler: içerikten en fazla 5 kısa etiket. Kullanılmayan alanları boş bırak (metin "", liste [], kisi 0, alkollu false). ' +
+      'etiketler: her kayda 5-8 SOMUT etiket: konunun kendisi (ör. "Mayonez", "Diz ağrısı", "Masa ayağı"), içerik türü (ör. "Karşılaştırma", "Tarif", "Öneri", "İnceleme", "Nasıl yapılır", "Ürün tanıtımı"), varsa marka / platform / yer adı, ve ilgili 1-2 üst konu. "Sağlık", "Hayat", "Bilgi" gibi genel kelimeleri yalnızca içerik gerçekten o konudaysa kullan. Her etiket 1-3 kelime, Türkçe, baş harfi büyük. ' +
+      (etiketHavuzu.length ? `Daha önce kullanılan etiketler: ${etiketHavuzu.join(', ')} — aynı anlama gelen varsa AYNEN onu yaz, yeni ikiz etiket açma. ` : '') +
+      'Kullanılmayan alanları boş bırak (metin "", liste [], kisi 0, alkollu false). ' +
       'Linkleri UYDURMA: yalnızca gerçekten bulduğun linki yaz, bulamazsan boş bırak. Fiyatı, platformu, oranı bulamazsan boş bırak, UYDURMA. Türkçe yaz.',
     icerik,
     {
