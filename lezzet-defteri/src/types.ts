@@ -361,6 +361,9 @@ export interface LzKoleksiyon {
   yerAdres?: string
   yerSehir?: string
   yerArandi?: boolean
+  yerLink?: string // 1.0.326: yapıştırılan Google Haritalar linki (Haritada aç / Yol tarifi bununla)
+  yerLat?: number
+  yerLon?: number
   // Diğer: yapay zekanın içeriğe göre koyduğu kategori (ör. Finans, Teknoloji, Bahçe) ve kısa özet
   kategori?: string
   ozet?: string

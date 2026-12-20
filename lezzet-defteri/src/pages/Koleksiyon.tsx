@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { IS_KATEGORI, KOL_TURLER, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
+import { IS_KATEGORI, KOL_TURLER, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
@@ -172,7 +172,8 @@ const Liste = ({ baslik, l, sirali }: { baslik: string; l?: string[]; sirali?: b
 // Yer kaydedilmemişse "Yerini bul" tek Google aramasıyla arar; bulunamazsa uydurulmaz.
 function YerBolumu({ x }: { x: LzKoleksiyon }) {
   const [durum, setDurum] = useState('')
-  const hedef = [x.yerAd, x.yerAdres, x.yerSehir].filter(Boolean).join(', ')
+  const hedef = x.yerLat || x.yerLon ? `${x.yerLat},${x.yerLon}` : [x.yerAd, x.yerAdres, x.yerSehir].filter(Boolean).join(', ')
+  const [link, setLink] = useState('')
   if (x.yerAd) {
     return (
       <div className="space-y-2" data-yer>
@@ -182,15 +183,29 @@ function YerBolumu({ x }: { x: LzKoleksiyon }) {
           <button className="lz-btn-primary !min-h-[48px] text-[13.5px]" onClick={() => void disariAc(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(hedef)}`)} data-yer-yol>
             Yol tarifi
           </button>
-          <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => void disariAc(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hedef)}`)}>
+          <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => void disariAc(x.yerLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hedef)}`)}>
             Haritada aç
           </button>
         </div>
       </div>
     )
   }
+  const linktenBul = async () => {
+    const l = haritaLinki(link)
+    if (!l) return setDurum('Bu bir Google Haritalar linki değil. Haritalar’da yerde Paylaş → Bağlantıyı kopyala de, buraya yapıştır.')
+    setDurum('Yer aranıyor…')
+    const s = await yeriHaritaLinkinden(x.id!, l, x.ad)
+    setLink('')
+    setDurum(s.cozuldu ? '' : 'Linkteki yerin adı okunamadı ama link kaydedildi: Yol tarifi ve Haritada aç bu linkle açılır.')
+  }
   return (
     <div className="space-y-1">
+      <div className="flex gap-2" data-yer-link>
+        <input className="lz-input flex-1 !min-h-[48px] text-[14px]" placeholder="Google Haritalar linkini yapıştır" value={link} onChange={(e) => setLink(e.target.value)} />
+        <button className="lz-btn-primary !min-h-[48px] px-4 text-[14px]" disabled={!link.trim() || durum === 'Yer aranıyor…'} onClick={() => void linktenBul()}>
+          Ekle
+        </button>
+      </div>
       <button
         className="lz-btn-soft w-full !min-h-[48px] text-[13.5px]"
         disabled={durum === 'Yer aranıyor…'}
@@ -425,6 +440,7 @@ export function KoleksiyonDetay() {
 const satirlar = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
 function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; kapat: () => void; kaydedildi: () => void }) {
   const [f, setF] = useState<Record<string, string>>({})
+  const [kayit, setKayit] = useState('')
   useEffect(() => {
     if (!ac) return
     setF({
@@ -487,7 +503,22 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
     // 1.0.325: Bölüm değiştirilebilir (ör. Diğer → İş & Alışveriş); alanlar korunur
     const bolum = (f.bolum || x.tur) as LzKolTur
     const tasima: Partial<LzKoleksiyon> = bolum !== x.tur ? { tur: bolum, ...((bolum === 'diger' || bolum === 'is') && !(ozel.kategori ?? x.kategori) ? { kategori: bolum === 'is' ? 'Firma' : 'Genel' } : {}) } : {}
+    // 1.0.326: Yer kutularından birine Google Haritalar linki yapıştırıldıysa çözülür (ad, adres, şehir, konum)
+    const hLink = haritaLinki(`${f.yerAd ?? ''} ${f.yerAdres ?? ''} ${f.yerSehir ?? ''}`)
+    if (hLink) {
+      const temizle = (v?: string) => (v ?? '').replace(hLink, '').trim()
+      Object.assign(ortak, { yerAd: temizle(ortak.yerAd), yerAdres: temizle(ortak.yerAdres), yerSehir: temizle(ortak.yerSehir) })
+    } else if ((ortak.yerAd ?? '') !== (x.yerAd ?? '') || (ortak.yerAdres ?? '') !== (x.yerAdres ?? '')) {
+      // Yer elle değiştirildi: eski konum / link artık geçersiz
+      Object.assign(ortak, { yerLink: undefined, yerLat: undefined, yerLon: undefined })
+    }
     await lzDb.koleksiyon.update(x.id!, { ...ortak, ...ozel, ...tasima })
+    if (hLink) {
+      setKayit('Haritadaki yer okunuyor…')
+      const s = await yeriHaritaLinkinden(x.id!, hLink, ortak.yerAd || x.ad)
+      setKayit('')
+      if (!s.cozuldu) alert('Linkteki yerin adı okunamadı ama link kaydedildi: Yol tarifi ve Haritada aç bu linkle açılır.')
+    }
     kapat()
     kaydedildi()
   }
@@ -544,13 +575,13 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
           </>
         )}
         {x.tur === 'antrenman' && kutu('Hareketler (her satıra: ad | kas | set | tekrar | süre | dinlenme)', 'hareketler', true)}
-        {kutu('Yer (mağaza, atölye, bar…)', 'yerAd')}
+        {kutu('Yer (mağaza, atölye, bar… ya da Google Haritalar linki)', 'yerAd', false, 'ad yaz ya da Haritalar linkini yapıştır')}
         {kutu('Yer adresi', 'yerAdres')}
         {kutu('Yer şehri', 'yerSehir')}
         {kutu('Not', 'not', true)}
         {kutu('Etiketler (virgülle)', 'etiketler')}
-        <button className="lz-btn-primary w-full !min-h-[48px]" onClick={() => void kaydet()}>
-          Kaydet
+        <button className="lz-btn-primary w-full !min-h-[48px]" disabled={!!kayit} onClick={() => void kaydet()}>
+          {kayit || 'Kaydet'}
         </button>
       </div>
     </Sheet>

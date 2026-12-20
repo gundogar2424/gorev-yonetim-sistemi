@@ -311,3 +311,35 @@ export async function afisleriTamamla(): Promise<void> {
     await lzDb.koleksiyon.update(x.id!, { afisDenendi: true, afisDeneme: simdi, afisSurum: AFIS_SURUM, ...(foto ? { foto } : {}) })
   }
 }
+
+// 1.0.326 - Google Haritalar linki (maps.app.goo.gl, goo.gl/maps, google.com/maps…) yer kutusuna yapıştırılınca
+// mekanlardaki gibi çözülür: ad, adres, şehir, konum. Çözülemese bile link saklanır; Yol tarifi / Haritada aç linkle çalışır.
+export function haritaLinki(s: string): string {
+  return s.match(/https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\S*/i)?.[0] ?? ''
+}
+function adrestenSehir(adres: string): string {
+  // "… 34000 Ümraniye/İstanbul, Türkiye" -> İstanbul
+  const t = adres.replace(/,?\s*(Türkiye|Turkey)\s*$/i, '')
+  const m = t.match(/\/\s*([^,/]+?)\s*$/)
+  if (m) return m[1].trim()
+  return (t.split(',').pop() ?? '').replace(/\d{5}/, '').trim()
+}
+export async function yeriHaritaLinkinden(id: number, link: string, eskiAd = ''): Promise<{ cozuldu: boolean; hata?: string }> {
+  try {
+    const { haritaLinkindenYer } = await import('./burada')
+    const y = await haritaLinkindenYer(link)
+    if (!y) throw new Error('Yer okunamadı')
+    await lzDb.koleksiyon.update(id, {
+      yerAd: y.ad || eskiAd,
+      yerAdres: y.adres,
+      yerSehir: adrestenSehir(y.adres),
+      yerLink: link,
+      ...(y.lat || y.lon ? { yerLat: y.lat, yerLon: y.lon } : {}),
+      yerArandi: true
+    })
+    return { cozuldu: true }
+  } catch (e) {
+    await lzDb.koleksiyon.update(id, { yerAd: eskiAd || 'Haritadaki yer', yerLink: link, yerArandi: true })
+    return { cozuldu: false, hata: (e as Error)?.message }
+  }
+}
