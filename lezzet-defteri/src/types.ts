@@ -312,7 +312,7 @@ export interface LzSabitEklenen {
 }
 
 // 1.0.309 - Yeni koleksiyonlar: Güzellik, Antrenman, Film / Dizi, Kokteyl (ayni defterin sayfalari)
-export type LzKolTur = 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
+export type LzKolTur = 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger' | 'is' // 1.0.325: is = İş & Alışveriş (kokteyl artık yeni kayıt almaz)
 export interface LzHareket {
   ad: string
   kas?: string // kas grubu
@@ -364,6 +364,10 @@ export interface LzKoleksiyon {
   // Diğer: yapay zekanın içeriğe göre koyduğu kategori (ör. Finans, Teknoloji, Bahçe) ve kısa özet
   kategori?: string
   ozet?: string
+  // 1.0.325 İş & Alışveriş: firmanın iletişim bilgileri (bulunamazsa boş)
+  telefon?: string
+  web?: string
+  instagram?: string
   // Kokteyl
   malzemeler?: string[] // oranlı
   bardak?: string
@@ -382,4 +386,21 @@ export interface LzListe {
   aciklama?: string
   ogeler: LzListeOge[]
   createdAt: number
+}
+
+// 1.0.325 - Fuar takvimi (İstanbul, Ankara, Konya… seçilen şehirler); yapay zeka Google'da arar, takip ettiklerin saklanır
+export interface LzFuar {
+  id?: number
+  ad: string
+  sehir: string
+  yer: string // fuar alanı (ör. TÜYAP, CNR Expo, ATO Congresium, KTO Tüyap Konya)
+  baslangic: string // YYYY-MM-DD
+  bitis: string // YYYY-MM-DD
+  konu: string // sektör / ne fuarı
+  organizator: string
+  link: string // resmi sayfa; bulunamazsa ''
+  takip: boolean
+  not?: string
+  createdAt: number
+  updatedAt?: number
 }

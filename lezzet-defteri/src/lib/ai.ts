@@ -2304,10 +2304,13 @@ export interface KolKayitJson {
   yer_adi: string
   yer_adres: string
   yer_sehir: string
+  telefon: string
+  web_sitesi: string
+  instagram: string
   etiketler: string[]
 }
 export interface KolJson {
-  tur: 'mekan' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger'
+  tur: 'mekan' | 'guzellik' | 'antrenman' | 'film' | 'kokteyl' | 'diger' | 'is'
   kayitlar: KolKayitJson[]
 }
 export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategoriler: string[] = []): Promise<KolJson> {
@@ -2342,15 +2345,17 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
       '"guzellik": cilt bakımı, makyaj, saç, kozmetik ürünü tanıtımı ya da uygulaması. ' +
       '"antrenman": egzersiz, spor hareketi, antrenman programı. ' +
       '"film": film ya da dizi önerisi / tanıtımı. ' +
-      '"kokteyl": kokteyl ya da içecek (alkollü / alkolsüz) tarifi. ' +
       '"mekan": restoran, kafe, yeme-içme ya da gezilecek mekan tanıtımı. ' +
+      '"is": iş ve alışverişle ilgili yer ya da firma (yeme-içme DIŞI): mağaza, butik, toptancı, tedarikçi, üretici, fabrika, atölye, showroom, çarşı / pasaj, AVM, online mağaza, ürün satan Instagram hesabı, ithalatçı / ihracatçı, iş ortağı olabilecek firma, fuar. ' +
 
-      '"diger": yukarıdakilerin hiçbiri (ör. ürün satan firma / atölye, bir şeyin yapılış fikri, market alışverişi, finans, teknoloji, yazılım, makale, hayat tüyosu, kişisel gelişim, bahçe, evcil hayvan, seyahat bilgisi…). ' +
+      '"diger": yukarıdakilerin hiçbiri (ör. bir şeyin yapılış fikri, kokteyl / içecek, market alışverişi listesi, finans, teknoloji, yazılım, makale, hayat tüyosu, kişisel gelişim, bahçe, evcil hayvan, seyahat bilgisi…). ' +
       'mekan ise kayitlar boş liste olsun. ' +
       'diger ise TEK kayıt: ad (kısa başlık), kategori (içeriğe en uygun kısa Türkçe kategori adı, 1-2 kelime, ör. "Finans", "Teknoloji", "Bahçe"; ' +
       (kategoriler.length ? `mevcut kategoriler: ${kategoriler.slice(0, 40).join(', ')} — uygun olan varsa AYNEN onu kullan, yoksa yeni kategori aç; ` : 'uygun yeni bir kategori aç; ') +
       'kategori her zaman dolu olsun), ozet (2-3 cümle, içerikte ne anlatılıyor), etiketler. ' +
-      'Diğer türlerde her ürün / film / kokteyl ayrı kayıt olur; videoda 10 film sayılıyorsa 10 ayrı kayıt yaz, hiçbirini atlama (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
+      'is ise her firma / mağaza AYRI kayıt: ad (firmanın / mağazanın adı), kategori (kısa: "Toptancı", "Mağaza", "Tedarikçi", "Üretici", "Online mağaza", "Atölye", "Showroom"…), ozet (ne satıyor / ne iş yapıyor, 1-2 cümle), ' +
+      'yer_adi, yer_adres, yer_sehir (fiziksel adresi; Google\'da ara), telefon, web_sitesi, instagram (hesap adı, @ olmadan); bulamadığını boş bırak, UYDURMA. ' +
+      'Diğer türlerde her ürün / film ayrı kayıt olur; videoda 10 film sayılıyorsa 10 ayrı kayıt yaz, hiçbirini atlama (antrenmanda tüm hareketler TEK kayıtta, hareketler listesinde sırayla). ' +
       'Güzellik: ad (ürün adı), marka, ne_ise_yarar, adimlar (nasıl uygulanır), ipuclari, urun_linki (ürünün gerçek satış / marka sayfası linki), alternatif_linki (yakın alternatif ürünün gerçek linki), fiyat (TL; videoda ya da linkte yazıyorsa), ne_icin (ör. "Kuru cilt"). ' +
       'Antrenman: ad (antrenmanın adı), hareketler (her biri: ad, kas grubu, set, tekrar, süre, dinlenme), video_linki. ' +
       'Film: ad (filmin / dizinin özgün adı), yil (çıkış yılı, bilmiyorsan boş), film_turu (ör. "Dram", "Gerilim"), platform (Netflix, Prime Video, Disney+, MUBI, BluTV, Exxen, TOD, Tabii, sinema… Türkiye\'de nerede izlendiği; Google\'da ara). ' +
@@ -2364,13 +2369,13 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
       additionalProperties: false,
       required: ['tur', 'kayitlar'],
       properties: {
-        tur: { type: 'string', enum: ['mekan', 'guzellik', 'antrenman', 'film', 'kokteyl', 'diger'] },
+        tur: { type: 'string', enum: ['mekan', 'is', 'guzellik', 'antrenman', 'film', 'diger'] },
         kayitlar: {
           type: 'array',
           items: {
             type: 'object',
             additionalProperties: false,
-            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'yil', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'yer_adi', 'yer_adres', 'yer_sehir', 'etiketler'],
+            required: ['ad', 'marka', 'ne_ise_yarar', 'adimlar', 'ipuclari', 'urun_linki', 'alternatif_linki', 'fiyat', 'ne_icin', 'hareketler', 'video_linki', 'film_turu', 'platform', 'yil', 'malzemeler', 'bardak', 'alkollu', 'kisi', 'kategori', 'ozet', 'yer_adi', 'yer_adres', 'yer_sehir', 'telefon', 'web_sitesi', 'instagram', 'etiketler'],
             properties: {
               ad: metinA,
               marka: metinA,
@@ -2403,6 +2408,9 @@ export async function aiKoleksiyon(metin: string, p?: VideoParcalari, kategorile
               yer_adi: metinA,
               yer_adres: metinA,
               yer_sehir: metinA,
+              telefon: metinA,
+              web_sitesi: metinA,
+              instagram: metinA,
               etiketler: liste
             }
           }
@@ -2428,4 +2436,45 @@ export async function aiYerBul(bilgi: string): Promise<{ ad: string; adres: stri
     true
   )
   return { ad: String(v?.ad ?? '').trim(), adres: String(v?.adres ?? '').trim(), sehir: String(v?.sehir ?? '').trim() }
+}
+
+// 1.0.325 - FUAR TAKVİMİ: bir şehirde önümüzdeki 12 ayda yapılacak fuarlar (Google araması ile; bulunamayan alan boş)
+export interface FuarJson {
+  ad: string
+  sehir: string
+  yer: string
+  baslangic: string
+  bitis: string
+  konu: string
+  organizator: string
+  link: string
+}
+export async function aiFuarlar(sehir: string, bugun: string): Promise<FuarJson[]> {
+  const m = { type: 'string' }
+  const v = await jsonCagri<{ fuarlar: FuarJson[] }>(
+    `Türkiye'deki fuar takvimini çıkarıyorsun. Bugün ${bugun}. ${sehir} şehrinde bugünden itibaren önümüzdeki 12 ay içinde yapılacak TİCARİ FUARLARI Google'da ara ` +
+      '(fuar alanlarının ve organizatörlerin takvim sayfaları: TÜYAP, CNR Expo, İstanbul Fuar Merkezi, Ankara ATO Congresium, KTO Tüyap Konya, Fuar İzmir, Antalya Expo, Merinos AKKM, TOBB fuar takvimi, Ticaret Bakanlığı onaylı fuarlar vb.). ' +
+      'Her fuar için: ad (resmi adı), sehir, yer (fuar alanı), baslangic ve bitis (YYYY-AA-GG; kaynağında yazmıyorsa o fuarı YAZMA), konu (sektör, kısa: "Mobilya", "Ev tekstili", "Gıda", "Ambalaj"…), organizator, link (fuarın kendi resmi sayfası; bulamazsan boş). ' +
+      'Yalnızca kaynakta gerçekten gördüğün fuarları yaz; tarih, yer, link UYDURMA. Bitmiş fuarları yazma. En fazla 60 fuar, tarih sırasıyla. Türkçe yaz.',
+    `${sehir} fuar takvimi ${bugun.slice(0, 4)}-${Number(bugun.slice(0, 4)) + 1}`,
+    {
+      type: 'object',
+      additionalProperties: false,
+      required: ['fuarlar'],
+      properties: {
+        fuarlar: {
+          type: 'array',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['ad', 'sehir', 'yer', 'baslangic', 'bitis', 'konu', 'organizator', 'link'],
+            properties: { ad: m, sehir: m, yer: m, baslangic: m, bitis: m, konu: m, organizator: m, link: m }
+          }
+        }
+      }
+    },
+    12000,
+    true
+  )
+  return Array.isArray(v?.fuarlar) ? v.fuarlar : []
 }

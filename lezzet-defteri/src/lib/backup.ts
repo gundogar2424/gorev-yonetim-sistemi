@@ -1,7 +1,7 @@
 // Lezzet Defteri yedegi: tarifler, sofralar, haftalik plan ve alisveris listesi
 // tek JSON dosyasina indirilir; istenince geri yuklenir. API anahtari YAZILMAZ.
 import { lzDb } from '../db'
-import type { LzBilet, LzDikkat, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
+import type { LzBilet, LzDikkat, LzFuar, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
 
 interface LzBackup {
   app: 'lezzet-defteri'
@@ -19,6 +19,7 @@ interface LzBackup {
   dikkat?: LzDikkat[] // Dikkatimi Çeken Yerler: Firma Detayı bilgileri, iletisim ve etiketlerle
   koleksiyon?: LzKoleksiyon[] // 1.0.309: Güzellik, Antrenman, Film / Dizi, Kokteyl
   listeler?: LzListe[] // 1.0.309: Listeler
+  fuarlar?: LzFuar[] // 1.0.325: Fuar takvimi (takip ettiklerin)
   ayarlar?: Record<string, string> // takip edilen influencer'lar, fotograflari, kendi etiketlerim, profil… (API anahtari YOK)
 }
 
@@ -58,6 +59,17 @@ function ayarlariYukle(a: Record<string, string> | undefined): void {
   }
 }
 
+// 1.0.325: Buyuk yedek (film afisleri, fotograflar) tek seferde yazilinca telefon koprusu takiliyordu: 512 KB parcalarla yazilir
+type FsDizin = import('@capacitor/filesystem').Directory
+async function parcaliYaz(path: string, directory: FsDizin, metin: string): Promise<string> {
+  const { Filesystem, Encoding } = await import('@capacitor/filesystem')
+  const P = 512 * 1024
+  const ilk = await Filesystem.writeFile({ path, data: metin.slice(0, P), directory, encoding: Encoding.UTF8, recursive: true })
+  for (let i = P; i < metin.length; i += P) await Filesystem.appendFile({ path, data: metin.slice(i, i + P), directory, encoding: Encoding.UTF8 })
+  return ilk.uri
+}
+export const yedekBoyutu = (metin: string) => `${(metin.length / 1024 / 1024).toFixed(1)} MB`
+
 export async function downloadBackup(): Promise<void> {
   const data: LzBackup = {
     app: 'lezzet-defteri',
@@ -73,6 +85,7 @@ export async function downloadBackup(): Promise<void> {
     dikkat: await lzDb.dikkat.toArray(),
     koleksiyon: await lzDb.koleksiyon.toArray(),
     listeler: await lzDb.listeler.toArray(),
+    fuarlar: await lzDb.fuarlar.toArray(),
     sabitIsaret: await lzDb.sabitIsaret.toArray(),
     sabitEklenen: await lzDb.sabitEklenen.toArray(),
     ayarlar: ayarlariOku()
@@ -83,10 +96,10 @@ export async function downloadBackup(): Promise<void> {
   // Telefonda (APK) indirme baglantisi calismaz: dosya yazilip paylasim menusu acilir (Drive, e-posta, WhatsApp, Dosyalar…)
   const { Capacitor } = await import('@capacitor/core')
   if (Capacitor.isNativePlatform()) {
-    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+    const { Directory } = await import('@capacitor/filesystem')
     const { Share } = await import('@capacitor/share')
-    const yaz = await Filesystem.writeFile({ path: ad, data: metin, directory: Directory.Cache, encoding: Encoding.UTF8 })
-    await Share.share({ title: 'My Life yedeği', dialogTitle: 'Yedeği kaydet (Drive, e-posta…)', files: [yaz.uri] })
+    const uri = await parcaliYaz(ad, Directory.Cache, metin)
+    await Share.share({ title: 'My Life yedeği', dialogTitle: 'Yedeği kaydet (Drive, e-posta…)', files: [uri] })
     return
   }
   const blob = new Blob([metin], { type: 'application/json' })
@@ -117,7 +130,7 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   let eklendi = 0
   let atlandi = 0
   let mekan = 0
-  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret, lzDb.sabitEklenen, lzDb.koleksiyon, lzDb.listeler], async () => {
+  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret, lzDb.sabitEklenen, lzDb.koleksiyon, lzDb.listeler, lzDb.fuarlar], async () => {
     // Senin eklediğin sabit yerler: ayni kimlik bir kez
     for (const x of data.sabitEklenen ?? []) if (x?.id && !(await lzDb.sabitEklenen.get(x.id))) await lzDb.sabitEklenen.put(x)
     // Sabit yer isaretleri: uzerine yazilmaz, birlestirilir; eski isaret silinmez (Gitmek istiyorum / Gittim / Favori acik kalir,
@@ -263,6 +276,18 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
       const { id: _lid, ...kalan } = l
       await lzDb.listeler.add({ ...kalan, ogeler })
     }
+    // 1.0.325 Fuarlar: ayni ad + ayni baslangic atlanir; yedekte takip edilen, telefondakinde edilmiyorsa takip acilir
+    const mevcutFuar = await lzDb.fuarlar.toArray()
+    for (const f of data.fuarlar ?? []) {
+      if (!f?.ad || !f.baslangic) continue
+      const var_ = mevcutFuar.find((y) => s2(y.ad) === s2(f.ad) && y.baslangic === f.baslangic)
+      if (var_) {
+        if (f.takip && !var_.takip) await lzDb.fuarlar.update(var_.id!, { takip: true })
+        continue
+      }
+      const { id: _fid, ...fk } = f
+      await lzDb.fuarlar.add(fk)
+    }
   })
   return { eklendi, atlandi, mekan }
 }
@@ -305,6 +330,7 @@ export async function otomatikYedek(zorla = false): Promise<string> {
     dikkat: await lzDb.dikkat.toArray(),
     koleksiyon: await lzDb.koleksiyon.toArray(),
     listeler: await lzDb.listeler.toArray(),
+    fuarlar: await lzDb.fuarlar.toArray(),
     sabitIsaret: await lzDb.sabitIsaret.toArray(),
     sabitEklenen: await lzDb.sabitEklenen.toArray(),
     ayarlar: ayarlariOku()
@@ -312,8 +338,9 @@ export async function otomatikYedek(zorla = false): Promise<string> {
   const d = new Date()
   const iki = (n: number) => String(n).padStart(2, '0')
   const ad = `my-life-oto-${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}-${iki(d.getHours())}${iki(d.getMinutes())}.json`
-  const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
-  await Filesystem.writeFile({ path: `${OTO_KLASOR}/${ad}`, data: JSON.stringify(data), directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true })
+  const { Filesystem, Directory } = await import('@capacitor/filesystem')
+  const metin = JSON.stringify(data)
+  await parcaliYaz(`${OTO_KLASOR}/${ad}`, Directory.Documents, metin)
   localStorage.setItem(KEY_OTO, JSON.stringify({ zaman: Date.now(), tarif: recipes.length, mekan: mekanlar.length }))
   // Eskileri temizle (son 10 gun kalir)
   try {
@@ -323,7 +350,7 @@ export async function otomatikYedek(zorla = false): Promise<string> {
   } catch {
     /* temizlenemezse sorun degil */
   }
-  return `✓ Yedeklendi: ${recipes.length} tarif, ${mekanlar.length} mekan (Belgeler/${OTO_KLASOR}/${ad})`
+  return `✓ Yedeklendi: ${recipes.length} tarif, ${mekanlar.length} mekan, ${data.koleksiyon?.length ?? 0} diğer kayıt · ${yedekBoyutu(metin)} (Belgeler/${OTO_KLASOR}/${ad})`
 }
 
 // Telefonda hic tarif yoksa (veri kaybi / yeni kurulum) tarif sitesindeki yedek kendiliginden yuklenir.

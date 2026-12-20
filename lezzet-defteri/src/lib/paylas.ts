@@ -570,10 +570,12 @@ export async function koleksiyonHtml(x: import('../types').LzKoleksiyon): Promis
   const satir = (b: string, d?: string) => (d ? `<li><label><b>${k(b)}:</b> ${k(d)}</label></li>` : '')
   const liste = (b: string, l?: string[]) => (l?.length ? `<div class="kart"><h2>${k(b)}</h2><ul class="m">${l.map((o) => `<li><label>${k(o)}</label></li>`).join('')}</ul></div>` : '')
   const link = (u: string | undefined, y: string) => (u && /^https?:/.test(u) ? `<a class="btn y" href="${k(u)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">${k(y)}</a>` : '')
-  const turAd = { guzellik: 'Güzellik', antrenman: 'Antrenman', film: 'Film / Dizi', kokteyl: 'Kokteyl', diger: `Diğer · ${x.kategori ?? ''}` }[x.tur]
+  const turAd = { guzellik: 'Güzellik', antrenman: 'Antrenman', film: 'Film / Dizi', kokteyl: 'Kokteyl', diger: `Diğer · ${x.kategori ?? ''}`, is: `İş & Alışveriş · ${x.kategori ?? ''}` }[x.tur]
   const ozel =
     x.tur === 'diger'
       ? (x.ozet ? `<div class="kart"><p>${k(x.ozet)}</p></div>` : '')
+      : x.tur === 'is'
+      ? `<div class="kart">${x.ozet ? `<p>${k(x.ozet)}</p>` : ''}<ul class="m">${satir('Telefon', x.telefon)}${satir('Instagram', x.instagram ? '@' + x.instagram : '')}${satir('Adres', [x.yerAdres, x.yerSehir].filter(Boolean).join(', '))}</ul></div>`
       : x.tur === 'guzellik'
       ? `<div class="kart"><ul class="m">${satir('Marka', x.marka)}${satir('Ne işe yarar', x.neIsYarar)}${satir('Ne için', x.neIcin)}${satir('Fiyat', x.fiyat)}</ul></div>` + liste('Nasıl uygulanır', x.adimlar) + liste('İpuçları', x.ipuclari)
       : x.tur === 'antrenman'
@@ -583,7 +585,7 @@ export async function koleksiyonHtml(x: import('../types').LzKoleksiyon): Promis
           : `<div class="kart"><ul class="m">${satir('Bardak', x.bardak)}${satir('Alkol', x.alkollu ? 'Alkollü' : 'Alkolsüz')}${satir('Kaç kişilik', x.kisi ? String(x.kisi) : '')}</ul></div>` + liste('Malzemeler', x.malzemeler) + liste('Hazırlanışı', x.adimlar)
   const govde = `${foto ? `<img class="foto" src="${k(foto)}" alt="">` : ''}
 <h1>${k(x.ad)}</h1><div class="meta">${k(turAd)}</div>
-<div class="kart" style="display:grid;gap:8px">${link(x.kaynak, 'Videoyu aç')}${link(x.urunLinki, 'Ürün linki')}${link(x.alternatifLinki, 'Alternatif ürün')}${link(x.videoLinki && x.videoLinki !== x.kaynak ? x.videoLinki : '', 'Hareket videosu')}${x.yerAd ? link(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([x.yerAd, x.yerAdres, x.yerSehir].filter(Boolean).join(', '))}`, `Yol tarifi: ${x.yerAd}`) : ''}</div>
+<div class="kart" style="display:grid;gap:8px">${link(x.kaynak, 'Videoyu aç')}${link(x.web, 'Web sitesi')}${link(x.urunLinki, 'Ürün linki')}${link(x.alternatifLinki, 'Alternatif ürün')}${link(x.videoLinki && x.videoLinki !== x.kaynak ? x.videoLinki : '', 'Hareket videosu')}${x.yerAd ? link(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([x.yerAd, x.yerAdres, x.yerSehir].filter(Boolean).join(', '))}`, `Yol tarifi: ${x.yerAd}`) : ''}</div>
 ${ozel}
 <div class="alt">My Life ile paylaşıldı</div>`
   return sayfa(x.ad, govde, '{}')

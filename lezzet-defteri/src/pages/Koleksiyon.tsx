@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { KOL_TURLER, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
+import { IS_KATEGORI, KOL_TURLER, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
@@ -36,7 +36,7 @@ export function KoleksiyonListe() {
   const gorunen = liste
     .filter((x) => !fav || x.favori)
     .filter((x) => !kat || x.kategori === kat)
-    .filter((x) => !q.trim() || esles(q, [x.ad, x.kategori, x.ozet, x.marka, x.neIsYarar, x.platform, x.filmTuru, x.not, ...(x.etiketler ?? []), ...(x.malzemeler ?? []), ...(x.hareketler ?? []).map((h) => h.ad)].filter(Boolean).join(' ')))
+    .filter((x) => !q.trim() || esles(q, [x.ad, x.kategori, x.ozet, x.yerAd, x.yerAdres, x.yerSehir, x.instagram, x.marka, x.neIsYarar, x.platform, x.filmTuru, x.not, ...(x.etiketler ?? []), ...(x.malzemeler ?? []), ...(x.hareketler ?? []).map((h) => h.ad)].filter(Boolean).join(' ')))
     // Film / Dizi: izlenecekler en üstte, izlenenler altta; diğerlerinde en yeni en üstte
     .sort((a, b) => (t === 'film' ? Number(a.durum === 'izlendi') - Number(b.durum === 'izlendi') : 0) || b.createdAt - a.createdAt)
   const kaydet = async () => {
@@ -65,7 +65,8 @@ export function KoleksiyonListe() {
             ★ Favoriler
           </button>
         </div>
-        {t === 'diger' && katlar.length > 0 && (
+        {t === 'is' && <IseTasi />}
+        {(t === 'diger' || t === 'is') && katlar.length > 0 && (
           <div className="flex flex-wrap gap-1.5" data-kategoriler>
             {katlar.map((k) => (
               <button key={k} className={`lz-chip !min-h-[48px] text-[13.5px] ${kat === k ? 'lz-chip-on' : ''}`} onClick={() => setKat(kat === k ? '' : k)}>
@@ -104,7 +105,35 @@ export function KoleksiyonListe() {
   )
 }
 
+// 1.0.325: Diğer'de duran ve iş / alışverişe benzeyen kayıtlar: tek dokunuşla İş & Alışveriş'e taşınır (sormadan taşınmaz)
+function IseTasi() {
+  const adaylar = useLiveQuery(() => lzDb.koleksiyon.where('tur').equals('diger').toArray(), [], [] as LzKoleksiyon[])?.filter((x) => IS_KATEGORI.test(`${x.kategori ?? ''} ${x.ad} ${x.ozet ?? ''}`)) ?? []
+  const [acik, setAcik] = useState(false)
+  if (!adaylar.length) return null
+  const tasi = (l: LzKoleksiyon[]) => Promise.all(l.map((x) => lzDb.koleksiyon.update(x.id!, { tur: 'is', updatedAt: Date.now() })))
+  return (
+    <div className="lz-card space-y-2" data-ise-tasi>
+      <div className={`text-[14px] font-semibold ${T_BASLIK}`}>Diğer'de {adaylar.length} kayıt iş / alışverişle ilgili görünüyor</div>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="lz-btn-soft !min-h-[48px] text-[14px]" onClick={() => setAcik(!acik)}>{acik ? 'Gizle' : 'Tek tek bak'}</button>
+        <button className="lz-btn-primary !min-h-[48px] text-[14px]" onClick={() => void tasi(adaylar)}>Hepsini buraya taşı</button>
+      </div>
+      {acik &&
+        adaylar.map((x) => (
+          <div key={x.id} className="flex items-center gap-2 min-h-[48px]">
+            <span className={`flex-1 min-w-0 text-[14px] ${T_GOVDE}`}>
+              <b className="block truncate">{x.ad}</b>
+              <span className={`text-[12px] ${T_SOLUK}`}>{x.kategori}</span>
+            </span>
+            <button className="lz-chip !min-h-[44px] text-[13px]" onClick={() => void tasi([x])}>Taşı</button>
+          </div>
+        ))}
+    </div>
+  )
+}
+
 function kartAlt(x: LzKoleksiyon): string {
+  if (x.tur === 'is') return [x.kategori || YOK, x.yerSehir, x.ozet].filter(Boolean).join(' · ')
   if (x.tur === 'diger') return [x.kategori || YOK, x.ozet].filter(Boolean).join(' · ')
   if (x.tur === 'guzellik') return [x.marka || YOK, x.fiyat, x.neIcin].filter(Boolean).join(' · ')
   if (x.tur === 'antrenman') return `${(x.hareketler ?? []).length} hareket` + (x.yapmaSayisi ? ` · ${x.yapmaSayisi} kez yaptın` : '')
@@ -311,6 +340,16 @@ export function KoleksiyonDetay() {
               </div>
             </>
           )}
+          {x.tur === 'is' && (
+            <>
+              <Satir ad="Kategori" deger={x.kategori} />
+              <Satir ad="Ne yapıyor" deger={x.ozet} />
+              <Satir ad="Telefon" deger={x.telefon} link={x.telefon ? `tel:${x.telefon.replace(/[^\d+]/g, '')}` : undefined} />
+              <Satir ad="Web sitesi" deger={x.web ? 'Aç' : ''} link={x.web} />
+              <Satir ad="Instagram" deger={x.instagram ? `@${x.instagram}` : ''} link={x.instagram ? `https://www.instagram.com/${x.instagram}/` : undefined} />
+              <Satir ad="Kaynak" deger={/^https?:/.test(x.kaynak) ? 'Aç' : ''} link={x.kaynak} />
+            </>
+          )}
           {x.tur === 'diger' && (
             <>
               <Satir ad="Kategori" deger={x.kategori} />
@@ -409,6 +448,10 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
       yerAdres: x.yerAdres ?? '',
       yerSehir: x.yerSehir ?? '',
       ozet: x.ozet ?? '',
+      telefon: x.telefon ?? '',
+      web: x.web ?? '',
+      instagram: x.instagram ?? '',
+      bolum: x.tur,
       hareketler: (x.hareketler ?? []).map((h) => [h.ad, h.kas, h.set, h.tekrar, h.sure, h.dinlenme].map((v) => v ?? '').join(' | ')).join('\n')
     })
   }, [ac])
@@ -433,19 +476,32 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
             ? { filmTuru: f.filmTuru.trim(), platform: f.platform.trim() }
             : x.tur === 'diger'
               ? { kategori: f.kategori.trim() || 'Genel', ozet: f.ozet.trim() }
+            : x.tur === 'is'
+              ? { kategori: f.kategori.trim() || 'Firma', ozet: f.ozet.trim(), telefon: f.telefon.trim(), web: f.web.trim(), instagram: f.instagram.trim().replace(/^@/, '') }
             : {
                 hareketler: satirlar(f.hareketler).map((t) => {
                   const [ad = '', kas = '', set = '', tekrar = '', sure = '', dinlenme = ''] = t.split('|').map((v) => v.trim())
                   return { ad, kas, set, tekrar, sure, dinlenme }
                 }).filter((h) => h.ad)
               }
-    await lzDb.koleksiyon.update(x.id!, { ...ortak, ...ozel })
+    // 1.0.325: Bölüm değiştirilebilir (ör. Diğer → İş & Alışveriş); alanlar korunur
+    const bolum = (f.bolum || x.tur) as LzKolTur
+    const tasima: Partial<LzKoleksiyon> = bolum !== x.tur ? { tur: bolum, ...((bolum === 'diger' || bolum === 'is') && !(ozel.kategori ?? x.kategori) ? { kategori: bolum === 'is' ? 'Firma' : 'Genel' } : {}) } : {}
+    await lzDb.koleksiyon.update(x.id!, { ...ortak, ...ozel, ...tasima })
     kapat()
     kaydedildi()
   }
   return (
     <Sheet open={ac} onClose={kapat} title="Düzenle">
       <div className="space-y-3">
+        <label className={`block text-[13px] font-semibold ${T_BASLIK}`}>
+          Bölüm
+          <select className="lz-input mt-1 font-normal" value={f.bolum ?? x.tur} onChange={(e) => setF({ ...f, bolum: e.target.value })} data-kol-bolum>
+            {KOL_TURLER.filter((k) => !k.gizli || k.tur === x.tur).map((k) => (
+              <option key={k.tur} value={k.tur}>{k.ad}</option>
+            ))}
+          </select>
+        </label>
         {kutu('Ad', 'ad')}
         {x.tur === 'guzellik' && (
           <>
@@ -470,6 +526,15 @@ function Duzenle({ x, ac, kapat, kaydedildi }: { x: LzKoleksiyon; ac: boolean; k
           <>
             {kutu('Tür', 'filmTuru')}
             {kutu('Platform', 'platform')}
+          </>
+        )}
+        {x.tur === 'is' && (
+          <>
+            {kutu('Kategori', 'kategori', false, 'örn. Toptancı, Mağaza, Tedarikçi')}
+            {kutu('Ne yapıyor', 'ozet', true)}
+            {kutu('Telefon', 'telefon')}
+            {kutu('Web sitesi', 'web')}
+            {kutu('Instagram', 'instagram', false, 'hesap adı')}
           </>
         )}
         {x.tur === 'diger' && (

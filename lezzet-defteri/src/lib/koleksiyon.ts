@@ -5,13 +5,17 @@ import type { LzKolTur, LzKoleksiyon, LzListe, LzListeOge } from '../types'
 import { aiKoleksiyon, type KolJson, type VideoParcalari } from './ai'
 import { uzaktanFotoIndir } from './image'
 
-export const KOL_TURLER: { tur: LzKolTur; ad: string; tekil: string; ikon: string }[] = [
+// gizli: ana sayfada kutusu yok, yeni kayıt almaz (eski kayıtlar ve yedek aynen kalır)
+export const KOL_TURLER: { tur: LzKolTur; ad: string; tekil: string; ikon: string; gizli?: boolean }[] = [
+  { tur: 'is', ad: 'İş & Alışveriş', tekil: 'İş / alışveriş yeri', ikon: 'pin' },
   { tur: 'guzellik', ad: 'Güzellik', tekil: 'Güzellik ürünü', ikon: 'sparkle' },
   { tur: 'antrenman', ad: 'Antrenman', tekil: 'Antrenman', ikon: 'leaf' },
   { tur: 'film', ad: 'Film / Dizi', tekil: 'Film / Dizi', ikon: 'star' },
-  { tur: 'kokteyl', ad: 'Kokteyl', tekil: 'Kokteyl', ikon: 'sparkle' },
-  { tur: 'diger', ad: 'Diğer', tekil: 'Diğer', ikon: 'file' }
+  { tur: 'diger', ad: 'Diğer', tekil: 'Diğer', ikon: 'file' },
+  { tur: 'kokteyl', ad: 'Kokteyl', tekil: 'Kokteyl', ikon: 'sparkle', gizli: true }
 ]
+// 1.0.325: Diğer'deki kayıtlardan İş & Alışveriş'e uygun görünenler (taşımak kullanıcıya sorulur)
+export const IS_KATEGORI = /firma|mağaza|magaza|toptan|tedarik|alışveriş|alisveris|ticaret|üretici|uretici|atölye|atolye|showroom|ihracat|ithalat|dükkan|market|satıcı|perakende|e-ticaret|fuar|b2b|işletme|iş yeri|ürün/i
 export const kolAd = (t: LzKolTur) => KOL_TURLER.find((x) => x.tur === t)?.ad ?? t
 export const kolTurMu = (t: string): t is LzKolTur => KOL_TURLER.some((x) => x.tur === t)
 
@@ -83,6 +87,15 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
         : {}),
       ...(tur === 'film' ? { filmTuru: String(k.film_turu ?? '').trim(), platform: String(k.platform ?? '').trim(), yil: String(k.yil ?? '').trim(), durum: 'izlenecek' as const } : {}),
       ...(tur === 'diger' ? { kategori: String(k.kategori ?? '').trim() || 'Genel', ozet: String(k.ozet ?? '').trim() } : {}),
+      ...(tur === 'is'
+        ? {
+            kategori: String(k.kategori ?? '').trim() || 'Firma',
+            ozet: String(k.ozet ?? '').trim(),
+            telefon: String(k.telefon ?? '').trim(),
+            web: linkTemiz(k.web_sitesi),
+            instagram: String(k.instagram ?? '').trim().replace(/^@/, '')
+          }
+        : {}),
       ...(tur === 'kokteyl'
         ? { malzemeler: temiz(k.malzemeler, 20), adimlar: temiz(k.adimlar, 12), bardak: String(k.bardak ?? '').trim(), alkollu: k.alkollu === true, kisi: Number(k.kisi) > 0 ? Math.round(Number(k.kisi)) : 1 }
         : {})

@@ -30,6 +30,7 @@ import GeziPlani from './pages/GeziPlani'
 import Harita from './pages/Harita'
 import Etiketler from './pages/Etiketler'
 import EtiketSonuc from './pages/EtiketSonuc'
+import Fuarlar from './pages/Fuarlar'
 import MekanOner from './pages/MekanOner'
 import CevreHype from './pages/CevreHype'
 import SakaryaBuHafta from './pages/SakaryaBuHafta'
@@ -151,6 +152,7 @@ export default function LzApp() {
           <Route path="/harita" element={<Harita />} />
           <Route path="/etiketler" element={<Etiketler />} />
           <Route path="/etiket/:ad" element={<EtiketSonuc />} />
+          <Route path="/fuarlar" element={<Fuarlar />} />
           <Route path="/oner" element={<MekanOner />} />
           <Route path="/cevre-hype" element={<CevreHype />} />
           <Route path="/sakarya-bu-hafta" element={<SakaryaBuHafta />} />

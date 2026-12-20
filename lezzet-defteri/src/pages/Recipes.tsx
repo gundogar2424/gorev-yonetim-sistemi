@@ -16,6 +16,7 @@ import { YAZI_BOYUTLARI, yaziBoyutu, yaziDinle, yaziSonraki } from '../lib/yazi'
 import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
 import { AramaEtiketleri } from './EtiketSonuc'
+import { YaklasanFuarlar } from './Fuarlar'
 import type { LzRecipe, LzTable } from '../types'
 import { Header, Icon, IskeletKartlar, Logo, PlatformLabel, Sheet, SofraRozet, T_BASLIK, T_SOLUK, Thumb, sureYaz } from '../components/ui'
 
@@ -216,6 +217,7 @@ export default function Recipes() {
       <div className="px-4 space-y-3">
         {/* 1.0.324: aramada tum bolumlerin etiketleri ve diger bolumlerdeki kayitlar da cikar */}
         {sekme !== 'kultur' && <AramaEtiketleri q={q} />}
+        {!q && <YaklasanFuarlar />}
         {/* Hizli erisim: emojisiz, ayni boyda simgeli kutular */}
         <div className="grid grid-cols-3 gap-3">
           {(
@@ -227,10 +229,12 @@ export default function Recipes() {
               ['/diyet', 'leaf', 'Diyetim'],
               ['/sira', 'inbox', 'Sıra'],
               // 1.0.309: yeni koleksiyonlar
+              // 1.0.325: Kokteyl kaldırıldı; İş & Alışveriş ve Fuarlar eklendi
+              ['/koleksiyon/is', 'cart', 'İş & Alışveriş'],
+              ['/fuarlar', 'calendar', 'Fuarlar'],
               ['/koleksiyon/guzellik', 'heart', 'Güzellik'],
               ['/koleksiyon/antrenman', 'clock', 'Antrenman'],
               ['/koleksiyon/film', 'play', 'Film / Dizi'],
-              ['/koleksiyon/kokteyl', 'sparkle', 'Kokteyl'],
               ['/koleksiyon/diger', 'file', 'Diğer'],
               ['/listeler', 'list', 'Listeler']
             ] as const
