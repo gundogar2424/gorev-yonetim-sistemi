@@ -361,6 +361,7 @@ export interface LzKoleksiyon {
   yerAdres?: string
   yerSehir?: string
   yerArandi?: boolean
+  kapakSurum?: number // 1.0.328: video kapağı arandı (bulunamazsa yöntem değişince yeniden)
   yerLink?: string // 1.0.326: yapıştırılan Google Haritalar linki (Haritada aç / Yol tarifi bununla)
   yerLat?: number
   yerLon?: number

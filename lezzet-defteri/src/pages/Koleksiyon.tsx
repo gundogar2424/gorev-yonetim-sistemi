@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { IS_KATEGORI, KOL_TURLER, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
+import { IS_KATEGORI, KOL_TURLER, kapaklariTamamla, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
@@ -30,7 +30,8 @@ export function KoleksiyonListe() {
   const navigate = useNavigate()
   // Film / Dizi: afişi olmayan kayıtlara arka planda afiş aranır (her biri bir kez)
   useEffect(() => {
-    if (t === 'film') void afisleriTamamla()
+    if (t === 'film') void afisleriTamamla().then(() => kapaklariTamamla())
+    else void kapaklariTamamla() // 1.0.328: resmi olmayan kayıtlara video kapağı
   }, [t])
   const gorunen = liste
     .filter((x) => !fav || x.favori)

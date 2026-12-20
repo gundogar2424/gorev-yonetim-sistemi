@@ -44,6 +44,8 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
   let foto = ''
   if (/^data:image\//.test(kapak)) foto = kapak
   else if (/^https:\/\//i.test(kapak)) foto = await uzaktanFotoIndir(kapak).catch(() => '')
+  // 1.0.328: kapak gelmediyse YouTube videosunun kendi kapak resmi
+  if (!foto) foto = await videoKapagi(kaynak).catch(() => '')
   const ids: number[] = []
   let yeni = 0
   // Bir videoda birden çok film / ürün / kokteyl: her biri ayrı kayıt (en fazla 30)
@@ -370,5 +372,39 @@ export async function listeleriEtiketeCevir(): Promise<void> {
         if (y) await lzDb.dikkat.update(o.id, { etiketler: y })
       }
     }
+  }
+}
+
+// 1.0.328 - VİDEO KAPAĞI: resmi olmayan kayıtlara paylaşılan videonun kapak resmi bulunur (antrenman, güzellik, diğer…).
+// YouTube: videonun kendi kapağı; Instagram / TikTok / site: sayfanın paylaşım resmi. Aynı videodan çıkan kayıtlar aynı kapağı alır.
+const KAPAK_SURUM = 1
+function youtubeKimligi(u: string): string {
+  return u.match(/(?:youtube\.com\/(?:shorts\/|watch\?v=|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ?? ''
+}
+export async function videoKapagi(link: string): Promise<string> {
+  if (!/^https?:\/\//i.test(link)) return ''
+  const yt = youtubeKimligi(link)
+  if (yt) {
+    for (const boy of ['maxresdefault', 'hqdefault']) {
+      const f = await uzaktanFotoIndir(`https://i.ytimg.com/vi/${yt}/${boy}.jpg`).catch(() => '')
+      if (f) return f
+    }
+    return ''
+  }
+  const { linktenTarif } = await import('./importer')
+  const p = (await linktenTarif(link)).draft.photo ?? ''
+  if (/^data:image\//.test(p)) return p
+  if (/^https:\/\//i.test(p)) return uzaktanFotoIndir(p).catch(() => '')
+  return ''
+}
+export async function kapaklariTamamla(): Promise<void> {
+  const hepsi = await lzDb.koleksiyon.toArray()
+  const eksik = hepsi.filter((x) => !x.foto && (x.kapakSurum ?? 0) < KAPAK_SURUM && (x.tur !== 'film' || x.afisDenendi) && /^https?:/.test(x.kaynak || x.videoLinki || '')).slice(0, 8)
+  for (const x of eksik) {
+    const link = x.kaynak || x.videoLinki || ''
+    const kardes = hepsi.find((y) => y.foto && y.kaynak && y.kaynak === x.kaynak)
+    const foto = kardes?.foto || (await videoKapagi(link).catch(() => ''))
+    await lzDb.koleksiyon.update(x.id!, { kapakSurum: KAPAK_SURUM, ...(foto ? { foto } : {}) })
+    if (foto) hepsi.filter((y) => !y.foto && y.kaynak === x.kaynak).forEach((y) => (y.foto = foto))
   }
 }
