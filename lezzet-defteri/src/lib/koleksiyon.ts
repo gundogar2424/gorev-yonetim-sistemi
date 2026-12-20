@@ -38,7 +38,7 @@ export async function kategoriler(): Promise<string[]> {
 }
 
 // Yapay zeka sonucunu kayda cevirir; eklenen kayitlarin kimlikleri doner (bos ise tur mekan / diger)
-export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | undefined> {
+export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = '', yedekKare = ''): Promise<{ tur: LzKolTur; ids: number[]; yeni: number } | undefined> {
   if (!kolTurMu(v.tur) || !v.kayitlar.length) return undefined
   const tur = v.tur
   let foto = ''
@@ -46,6 +46,8 @@ export async function kolSonucuKaydet(v: KolJson, kaynak: string, kapak = ''): P
   else if (/^https:\/\//i.test(kapak)) foto = await uzaktanFotoIndir(kapak).catch(() => '')
   // 1.0.328: kapak gelmediyse YouTube videosunun kendi kapak resmi
   if (!foto) foto = await videoKapagi(kaynak).catch(() => '')
+  // 1.0.329: kapak inmezse videodan alınan kare (tariflerdeki gibi)
+  if (!foto && /^data:image\//.test(yedekKare)) foto = yedekKare
   const ids: number[] = []
   let yeni = 0
   // Bir videoda birden çok film / ürün / kokteyl: her biri ayrı kayıt (en fazla 30)
@@ -131,7 +133,7 @@ export async function paylasimdanKoleksiyon(girdi: string, parca?: VideoParcalar
     }
   }
   const v = await aiKoleksiyon(girdi, parca, await kategoriler())
-  return kolSonucuKaydet(v, kaynak, kapak)
+  return kolSonucuKaydet(v, kaynak, kapak, parca?.kareler?.[0] ?? '')
 }
 
 // Koleksiyon ekranindaki "Link yapıştır → Kaydet": sayfanin aciklamasi ve kapagi alinir, tur o ekranin turu olur
@@ -377,7 +379,9 @@ export async function listeleriEtiketeCevir(): Promise<void> {
 
 // 1.0.328 - VİDEO KAPAĞI: resmi olmayan kayıtlara paylaşılan videonun kapak resmi bulunur (antrenman, güzellik, diğer…).
 // YouTube: videonun kendi kapağı; Instagram / TikTok / site: sayfanın paylaşım resmi. Aynı videodan çıkan kayıtlar aynı kapağı alır.
-const KAPAK_SURUM = 1
+const KAPAK_SURUM = 2 // 1.0.329: Instagram için ek yollar; önceden bulunamayanlar bir kez daha denenir
+export let sonKapakHatasi = ''
+const UA_TEL = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36'
 function youtubeKimligi(u: string): string {
   return u.match(/(?:youtube\.com\/(?:shorts\/|watch\?v=|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)?.[1] ?? ''
 }
@@ -391,10 +395,27 @@ export async function videoKapagi(link: string): Promise<string> {
     }
     return ''
   }
-  const { linktenTarif } = await import('./importer')
-  const p = (await linktenTarif(link)).draft.photo ?? ''
-  if (/^data:image\//.test(p)) return p
-  if (/^https:\/\//i.test(p)) return uzaktanFotoIndir(p).catch(() => '')
+  const hatalar: string[] = []
+  // Instagram: paylaşımın kendi resim adresi (giriş istemezse doğrudan resme yönlenir)
+  const ig = link.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reel|reels|tv)\/([\w-]+)/)?.[1]
+  if (ig) {
+    const f = await uzaktanFotoIndir(`https://www.instagram.com/p/${ig}/media/?size=l`, { 'User-Agent': UA_TEL }).catch((e: Error) => (hatalar.push(`instagram ${e.message}`), ''))
+    if (f && /^data:image\//.test(f)) return f
+  }
+  try {
+    const { linktenTarif } = await import('./importer')
+    const p = (await linktenTarif(link)).draft.photo ?? ''
+    if (/^data:image\//.test(p)) return p
+    if (/^https:\/\//i.test(p)) {
+      const resim = (x: string) => (/^data:image\//.test(x) ? x : '')
+      const f = resim(await uzaktanFotoIndir(p).catch(() => '')) || resim(await uzaktanFotoIndir(p, { 'User-Agent': UA_TEL, Referer: 'https://www.instagram.com/' }).catch((e: Error) => (hatalar.push(`resim ${e.message}`), '')))
+      if (f) return f
+      hatalar.push('resim indirilemedi')
+    } else hatalar.push('sayfada resim yok')
+  } catch (e) {
+    hatalar.push(`sayfa ${(e as Error).message}`)
+  }
+  sonKapakHatasi = hatalar.join(' · ').slice(0, 120)
   return ''
 }
 export async function kapaklariTamamla(): Promise<void> {

@@ -1,14 +1,15 @@
 // 1.0.309 - Güzellik, Antrenman, Film / Dizi, Kokteyl: liste, detay, Antrenman takip ekranı.
 // Ayni defterin sayfalari: kart, arama, favori, paylasim ve yedek diger koleksiyonlarla ayni.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
-import { IS_KATEGORI, KOL_TURLER, kapaklariTamamla, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
+import { IS_KATEGORI, KOL_TURLER, kapaklariTamamla, videoKapagi, sonKapakHatasi, haritaLinki, yeriHaritaLinkinden, afisleriTamamla, elleKoleksiyon, filmAfisi, kolAd, kolTurMu, sonAfisHatasi } from '../lib/koleksiyon'
 import { esles } from '../lib/arama'
 import { disariAc } from '../lib/disariAc'
 import { olcekle } from '../lib/qty'
+import { fotoOku } from '../lib/image'
 import { sesliOku, sesiDurdur } from '../lib/ses'
 import { dosyaPaylas, koleksiyonHtml } from '../lib/paylas'
 import { Header, Sheet, T_BASLIK, T_GOVDE, T_SOLUK, Thumb, Toast, useToast } from '../components/ui'
@@ -234,6 +235,49 @@ function YerBolumu({ x }: { x: LzKoleksiyon }) {
   )
 }
 
+// 1.0.329 - Kaydın resmi: video kapağını bul (olmazsa nedeni yazar) ya da telefondan fotoğraf seç
+function KapakBolumu({ x }: { x: LzKoleksiyon }) {
+  const [durum, setDurum] = useState('')
+  const dosya = useRef<HTMLInputElement>(null)
+  const link = x.kaynak || x.videoLinki || ''
+  const bul = async () => {
+    setDurum('Kapak aranıyor…')
+    const f = await videoKapagi(link).catch(() => '')
+    if (f) {
+      await lzDb.koleksiyon.update(x.id!, { foto: f })
+      setDurum('')
+    } else setDurum(`Kapak bulunamadı${sonKapakHatasi ? ` (${sonKapakHatasi})` : ''}. Telefondan fotoğraf seçebilirsin.`)
+  }
+  return (
+    <div className="space-y-1" data-kapak>
+      <div className="grid grid-cols-2 gap-2">
+        {/^https?:/.test(link) && x.tur !== 'film' && (
+          <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" disabled={durum === 'Kapak aranıyor…'} onClick={() => void bul()} data-kapak-bul>
+            {durum === 'Kapak aranıyor…' ? durum : x.foto ? '🖼 Kapağı yeniden bul' : '🖼 Video kapağını bul'}
+          </button>
+        )}
+        <button className="lz-btn-soft !min-h-[48px] text-[13.5px]" onClick={() => dosya.current?.click()}>
+          📷 {x.foto ? 'Fotoğrafı değiştir' : 'Fotoğraf seç'}
+        </button>
+      </div>
+      <input
+        ref={dosya}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          await lzDb.koleksiyon.update(x.id!, { foto: await fotoOku(f) })
+          setDurum('')
+        }}
+      />
+      {durum && durum !== 'Kapak aranıyor…' && <p className={`text-[12.5px] ${T_SOLUK}`}>{durum}</p>}
+    </div>
+  )
+}
+
 // Aynı paylaşımdan (aynı video) çıkan diğer kayıtlar, ör. bir videoda önerilen 10 filmin diğerleri
 function AyniPaylasim({ x }: { x: LzKoleksiyon }) {
   const digerleri = useLiveQuery(async () => (x.kaynak ? (await lzDb.koleksiyon.where('tur').equals(x.tur).toArray()).filter((y) => y.kaynak === x.kaynak && y.id !== x.id) : []), [x.id, x.kaynak]) ?? []
@@ -309,6 +353,7 @@ export function KoleksiyonDetay() {
               Düzenle
             </button>
           </div>
+          <KapakBolumu x={x} />
           <AyniPaylasim x={x} />
           <YerBolumu x={x} />
           {x.tur === 'guzellik' && (
