@@ -408,3 +408,10 @@ export interface LzFuar {
   createdAt: number
   updatedAt?: number
 }
+
+// 1.0.334: Bölümlerim kartına senin seçtiğin kapak fotoğrafı (id = kartın anahtarı, ör. 'tiyatro', 'kat-Sağlık')
+export interface LzKapak {
+  id: string
+  foto: string // data URL
+  updatedAt: number
+}

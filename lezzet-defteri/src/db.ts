@@ -1,7 +1,7 @@
 // Lezzet Defteri icin AYRI bir Dexie (IndexedDB) veritabani: 'lezzet-defteri'.
 // Diger programlarin veritabanlarina dokunmaz.
 import Dexie, { type Table } from 'dexie'
-import type { LzBilet, LzDikkat, LzFuar, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzDraft, LzMeal, LzMekan, LzPlan, LzRecipe, LzShopItem, LzSira, LzTable } from './types'
+import type { LzBilet, LzDikkat, LzFuar, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzDraft, LzMeal, LzMekan, LzPlan, LzRecipe, LzShopItem, LzSira, LzTable, LzKapak } from './types'
 
 export class LezzetDB extends Dexie {
   recipes!: Table<LzRecipe, number>
@@ -18,6 +18,7 @@ export class LezzetDB extends Dexie {
   sabitEklenen!: Table<LzSabitEklenen, string>
   koleksiyon!: Table<LzKoleksiyon, number>
   listeler!: Table<LzListe, number>
+  kapaklar!: Table<LzKapak, string>
 
   constructor() {
     super('lezzet-defteri')
@@ -45,6 +46,8 @@ export class LezzetDB extends Dexie {
     this.version(9).stores({ koleksiyon: '++id, tur, createdAt', listeler: '++id, createdAt' })
     // v10 (1.0.325): fuar takvimi
     this.version(10).stores({ fuarlar: '++id, baslangic, sehir' })
+    // v11 (1.0.334): Bölümlerim kart kapakları (yeni tablo; eski veriye dokunulmaz)
+    this.version(11).stores({ kapaklar: 'id' })
   }
 }
 

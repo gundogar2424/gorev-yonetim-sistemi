@@ -1,7 +1,7 @@
 // Lezzet Defteri yedegi: tarifler, sofralar, haftalik plan ve alisveris listesi
 // tek JSON dosyasina indirilir; istenince geri yuklenir. API anahtari YAZILMAZ.
 import { lzDb } from '../db'
-import type { LzBilet, LzDikkat, LzFuar, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable } from '../types'
+import type { LzBilet, LzDikkat, LzFuar, LzKoleksiyon, LzListe, LzSabitEklenen, LzSabitIsaret, LzDiyet, LzMekan, LzPlan, LzRecipe, LzShopItem, LzTable, LzKapak } from '../types'
 
 interface LzBackup {
   app: 'lezzet-defteri'
@@ -20,6 +20,7 @@ interface LzBackup {
   koleksiyon?: LzKoleksiyon[] // 1.0.309: Güzellik, Antrenman, Film / Dizi, Kokteyl
   listeler?: LzListe[] // 1.0.309: Listeler
   fuarlar?: LzFuar[] // 1.0.325: Fuar takvimi (takip ettiklerin)
+  kapaklar?: LzKapak[] // 1.0.334: Bölümlerim kart kapakları
   ayarlar?: Record<string, string> // takip edilen influencer'lar, fotograflari, kendi etiketlerim, profil… (API anahtari YOK)
 }
 
@@ -86,6 +87,7 @@ export async function downloadBackup(): Promise<void> {
     koleksiyon: await lzDb.koleksiyon.toArray(),
     listeler: await lzDb.listeler.toArray(),
     fuarlar: await lzDb.fuarlar.toArray(),
+    kapaklar: await lzDb.kapaklar.toArray(),
     sabitIsaret: await lzDb.sabitIsaret.toArray(),
     sabitEklenen: await lzDb.sabitEklenen.toArray(),
     ayarlar: ayarlariOku()
@@ -130,7 +132,7 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
   let eklendi = 0
   let atlandi = 0
   let mekan = 0
-  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret, lzDb.sabitEklenen, lzDb.koleksiyon, lzDb.listeler, lzDb.fuarlar], async () => {
+  await lzDb.transaction('rw', [lzDb.recipes, lzDb.sofralar, lzDb.plans, lzDb.shopping, lzDb.diyet, lzDb.mekanlar, lzDb.biletler, lzDb.dikkat, lzDb.sabitIsaret, lzDb.sabitEklenen, lzDb.koleksiyon, lzDb.listeler, lzDb.fuarlar, lzDb.kapaklar], async () => {
     // Senin eklediğin sabit yerler: ayni kimlik bir kez
     for (const x of data.sabitEklenen ?? []) if (x?.id && !(await lzDb.sabitEklenen.get(x.id))) await lzDb.sabitEklenen.put(x)
     // Sabit yer isaretleri: uzerine yazilmaz, birlestirilir; eski isaret silinmez (Gitmek istiyorum / Gittim / Favori acik kalir,
@@ -288,6 +290,11 @@ export async function restoreBackup(file: File): Promise<{ eklendi: number; atla
       const { id: _fid, ...fk } = f
       await lzDb.fuarlar.add(fk)
     }
+    // 1.0.334 Kart kapakları: telefonda o kartın kapağı yoksa yedektekinden gelir (var olan değişmez)
+    for (const k of data.kapaklar ?? []) {
+      if (!k?.id || !k.foto) continue
+      if (!(await lzDb.kapaklar.get(k.id))) await lzDb.kapaklar.put(k)
+    }
   })
   return { eklendi, atlandi, mekan }
 }
@@ -331,6 +338,7 @@ export async function otomatikYedek(zorla = false): Promise<string> {
     koleksiyon: await lzDb.koleksiyon.toArray(),
     listeler: await lzDb.listeler.toArray(),
     fuarlar: await lzDb.fuarlar.toArray(),
+    kapaklar: await lzDb.kapaklar.toArray(),
     sabitIsaret: await lzDb.sabitIsaret.toArray(),
     sabitEklenen: await lzDb.sabitEklenen.toArray(),
     ayarlar: ayarlariOku()

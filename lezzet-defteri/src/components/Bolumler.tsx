@@ -1,13 +1,14 @@
 // 1.0.331 - BÖLÜMLERİM: ana sayfadaki küçük kutuların yerine büyük bölüm kartları (kayıt sayısı + son kaydın fotoğrafı).
 // Diğer'in sabit kategorileri (Yemek & Market, Sağlık…) kayıt varsa kendi kartı olur. Liste / 2'li ızgara görünümü seçilir.
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
-import type { LzFuar, LzKoleksiyon, LzMekan, LzRecipe } from '../types'
+import type { LzFuar, LzKapak, LzKoleksiyon, LzMekan, LzRecipe } from '../types'
 import { Icon, type IconName, T_SOLUK } from './ui'
 import { DIGER_KATEGORILER } from '../lib/koleksiyon'
 import { bugunStr } from '../lib/fuar'
+import { fotoOku } from '../lib/image'
 import { SiraRozeti } from '../pages/Sira'
 import { useSabitYerler, type SabitYer } from '../lib/sabit'
 import { etkinlikSehri, etkinlikler30 } from '../lib/etkinlik'
@@ -65,6 +66,9 @@ export function Bolumler({ tarifeGit, mekanaGit, kultureGit }: { tarifeGit: () =
   const tarifler = useLiveQuery(() => lzDb.recipes.toArray(), [], [] as LzRecipe[]) ?? []
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const kol = useLiveQuery(() => lzDb.koleksiyon.toArray(), [], [] as LzKoleksiyon[]) ?? []
+  const kapaklar = useLiveQuery(() => lzDb.kapaklar.toArray(), [], [] as LzKapak[]) ?? []
+  const kapakMap = new Map(kapaklar.map((k) => [k.id, k.foto]))
+  const [duzen, setDuzen] = useState(false)
   const fuarlar = useLiveQuery(() => lzDb.fuarlar.toArray(), [], [] as LzFuar[]) ?? []
   const [izgara, setIzgara] = useState(() => {
     try {
@@ -113,14 +117,25 @@ export function Bolumler({ tarifeGit, mekanaGit, kultureGit }: { tarifeGit: () =
     }).filter((k) => k.sayi > 0)
   ]
   kartlar.splice(2, 0, ...kulturKartlari)
+  // 1.0.334: fotoğrafı olmayan karta yakın bir resim: kültür kartları şehirdeki (yoksa Türkiye'deki) bir yerin fotoğrafı,
+  // Fuarlar İş & Alışveriş'teki son fotoğraf. Senin seçtiğin kapak her şeyin önüne geçer.
+  const turFoto = (turler: string[]) => sehirdekiler.find((y) => turler.includes(y.tur) && y.foto)?.foto || (sabitler ?? []).find((y) => turler.includes(y.tur) && y.foto)?.foto || ''
+  const yedek: Record<string, () => string> = {
+    etkinlik: () => turFoto(['Kültür Merkezi', 'Galeri']),
+    tiyatro: () => turFoto(['Kültür Merkezi']) || turFoto(['Galeri']),
+    fuar: () => sonFoto(tur('is')),
+    ...Object.fromEntries(KULTUR_GRUPLAR.map((g) => [g.anahtar, () => turFoto(g.turler)]))
+  }
+  for (const k of kartlar) k.foto = kapakMap.get(k.anahtar) || k.foto || yedek[k.anahtar]?.() || ''
   // Eski kokteyl kayıtları varsa kartı görünür (yeni kayıt almaz)
   if (tur('kokteyl').length) kartlar.push({ anahtar: 'kokteyl', ad: 'Kokteyl', sayi: tur('kokteyl').length, birim: 'kayıt', foto: sonFoto(tur('kokteyl')), ikon: 'sparkle', renk: RENK.kategori, to: '/koleksiyon/kokteyl' })
 
   const icerik = (k: Kart) =>
     izgara ? (
       <>
-        <div className="aspect-[4/3] w-full rounded-xl overflow-hidden flex items-center justify-center bg-white/55 dark:bg-black/20">
-          {k.foto ? <img src={k.foto} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <Icon name={k.ikon} className="w-10 h-10 text-[var(--vurgu)]" />}
+        <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden flex items-center justify-center bg-white/55 dark:bg-black/20">
+          <Icon name={k.ikon} className="w-10 h-10 text-[var(--vurgu)]" />
+          {k.foto && <img src={k.foto} alt="" className="absolute inset-0 w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />}
         </div>
         <div className="pt-2 min-w-0">
           <div className="text-[16px] font-extrabold leading-tight text-[#1A1712] dark:text-white">{k.ad}</div>
@@ -137,24 +152,59 @@ export function Bolumler({ tarifeGit, mekanaGit, kultureGit }: { tarifeGit: () =
             {k.sayi || !/^(oyunlara|konser)/.test(k.birim) ? `${k.sayi} ` : ''}{k.birim}
           </div>
         </div>
-        <div className="w-[76px] h-[76px] rounded-2xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-white/55 dark:bg-black/20">
-          {k.foto ? <img src={k.foto} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <Icon name={k.ikon} className="w-9 h-9 text-[var(--vurgu)]" />}
+        <div className="relative w-[76px] h-[76px] rounded-2xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-white/55 dark:bg-black/20">
+          <Icon name={k.ikon} className="w-9 h-9 text-[var(--vurgu)]" />
+          {k.foto && <img src={k.foto} alt="" className="absolute inset-0 w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} />}
         </div>
       </>
     )
+  const secilecek = useRef('')
+  const dosya = useRef<HTMLInputElement>(null)
+  const fotoSec = (anahtar: string) => {
+    secilecek.current = anahtar
+    dosya.current?.click()
+  }
+  const fotoGeldi = async (f?: File) => {
+    if (!f || !secilecek.current) return
+    try {
+      await lzDb.kapaklar.put({ id: secilecek.current, foto: await fotoOku(f, 700, 0.8), updatedAt: Date.now() })
+    } catch (e) {
+      alert((e as Error).message)
+    }
+  }
   const sinif = (k: Kart) => `${k.renk} block rounded-[20px] p-3 active:scale-[0.98] transition text-left ${izgara ? '' : 'flex items-center gap-3 min-h-[100px] px-4'}`
 
   return (
     <div className="space-y-3" data-bolumler>
       <div className="flex items-center justify-between">
         <h2 className="text-[19px] font-extrabold text-[#1A1712] dark:text-white">Bölümlerim</h2>
-        <button className="lz-chip !min-h-[44px] text-[13px]" onClick={degistir} aria-label="Görünümü değiştir" data-bolum-gorunum>
-          <Icon name={izgara ? 'list' : 'book'} className="w-[18px] h-[18px]" /> {izgara ? 'Liste' : 'Izgara'}
-        </button>
+        <div className="flex gap-2">
+          <button className={`lz-chip !min-h-[44px] text-[13px] ${duzen ? 'lz-chip-on' : ''}`} onClick={() => setDuzen(!duzen)} data-kapak-duzen>
+            {duzen ? 'Bitti' : '📷 Kapaklar'}
+          </button>
+          <button className="lz-chip !min-h-[44px] text-[13px]" onClick={degistir} aria-label="Görünümü değiştir" data-bolum-gorunum>
+            <Icon name={izgara ? 'list' : 'book'} className="w-[18px] h-[18px]" /> {izgara ? 'Liste' : 'Izgara'}
+          </button>
+        </div>
       </div>
+      {duzen && <p className={`text-[13px] ${T_SOLUK}`}>Bir karta dokun, telefonundan fotoğraf seç. Seçtiğin kapak yedeğe de girer.</p>}
+      <input ref={dosya} type="file" accept="image/*" className="hidden" onChange={(e) => { void fotoGeldi(e.target.files?.[0]); e.target.value = '' }} />
       <div className={izgara ? 'grid grid-cols-2 gap-3' : 'space-y-3'}>
         {kartlar.map((k) =>
-          k.to ? (
+          duzen ? (
+            <div key={k.anahtar} className={`${sinif(k)} ring-2 ring-dashed ring-[var(--vurgu)] relative`} data-bolum={k.anahtar}>
+              <button className="absolute inset-0 z-10" aria-label={`${k.ad} kapağını değiştir`} onClick={() => fotoSec(k.anahtar)} />
+              {icerik(k)}
+              <div className="flex gap-2 mt-2 relative z-20">
+                <button className="lz-chip !min-h-[40px] flex-1 justify-center text-[12.5px]" onClick={() => fotoSec(k.anahtar)}>📷 Seç</button>
+                {kapakMap.has(k.anahtar) && (
+                  <button className="lz-chip !min-h-[40px] flex-1 justify-center text-[12.5px]" onClick={() => void lzDb.kapaklar.delete(k.anahtar)} data-kapak-kaldir>
+                    Kaldır
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : k.to ? (
             <Link key={k.anahtar} to={k.to} className={sinif(k)} data-bolum={k.anahtar}>
               {icerik(k)}
             </Link>
