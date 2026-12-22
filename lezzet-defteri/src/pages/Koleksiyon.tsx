@@ -24,6 +24,7 @@ export function KoleksiyonListe() {
   const [q, setQ] = useState('')
   const [fav, setFav] = useState(false)
   const [arg] = useSearchParams()
+  const [tasinan, setTasinan] = useState<LzKoleksiyon | null>(null)
   const [kat, setKat] = useState(() => arg.get('kat') ?? '') // Diğer: kategori süzgeci (1.0.331: bölüm kartından gelir)
   // "Diğer" süzgeci: sabit listede olmayan (eski) kategoriler de buraya düşer
   const katUyar = (x: LzKoleksiyon, k: string) => (k === 'Diğer' && t === 'diger' ? !DIGER_KATEGORILER.filter((d) => d !== 'Diğer').includes(x.kategori ?? '') : x.kategori === k)
@@ -91,21 +92,74 @@ export function KoleksiyonListe() {
         {liste.length > 0 && !gorunen.length && <div className={`lz-card text-center text-sm ${T_GOVDE}`}>Bu seçime uyan kayıt yok.</div>}
         <div className="grid grid-cols-2 gap-3">
           {gorunen.map((x) => (
-            <Link key={x.id} to={`/koleksiyon/${t}/${x.id}`} className="lz-card !p-0 overflow-hidden flex flex-col min-w-0" data-kol-kart>
-              <div className="relative">
-                <Thumb src={x.foto} className="w-full aspect-[4/3]" />
-                {x.favori && <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center text-lz-600">★</span>}
+            <div key={x.id} className="lz-card !p-0 overflow-hidden flex flex-col min-w-0" data-kol-kart>
+              <Link to={`/koleksiyon/${t}/${x.id}`} className="block">
+                <div className="relative">
+                  <Thumb src={x.foto} className="w-full aspect-[4/3]" />
+                  {x.favori && <span className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 flex items-center justify-center text-lz-600">★</span>}
+                </div>
+                <div className="p-2.5 pb-1 space-y-0.5">
+                  <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{x.ad}</div>
+                  <div className={`text-[12px] ${T_SOLUK} line-clamp-2`}>{kartAlt(x)}</div>
+                </div>
+              </Link>
+              {/* 1.0.332: kartta etiketler (basınca o etiketin bütün kayıtları) + yanlış bölümdeyse Taşı */}
+              <div className="px-2.5 pb-2.5 mt-auto space-y-1.5">
+                {(x.etiketler ?? []).length > 0 && (
+                  <div className="flex flex-wrap gap-1" data-kart-etiket>
+                    {(x.etiketler ?? []).slice(0, 4).map((e) => (
+                      <Link key={e} to={etiketLinki(e)} className="px-2 py-1 rounded-full bg-[#F1EEE6] dark:bg-[#2C261F] text-[11.5px] font-semibold text-[#1A1712] dark:text-[#F5EEDD] max-w-full truncate">
+                        #{e}
+                      </Link>
+                    ))}
+                    {(x.etiketler ?? []).length > 4 && <span className={`px-1 py-1 text-[11.5px] ${T_SOLUK}`}>+{(x.etiketler ?? []).length - 4}</span>}
+                  </div>
+                )}
+                <button className="lz-chip !min-h-[40px] w-full justify-center text-[12.5px]" onClick={() => setTasinan(x)} data-kart-tasi>
+                  ⇄ Taşı
+                </button>
               </div>
-              <div className="p-2.5 space-y-0.5">
-                <div className={`lz-baslik font-semibold text-[14.5px] leading-snug line-clamp-2 ${T_BASLIK}`}>{x.ad}</div>
-                <div className={`text-[12px] ${T_SOLUK} line-clamp-2`}>{kartAlt(x)}</div>
-              </div>
-            </Link>
+            </div>
           ))}
         </div>
         <div className="h-28" />
       </div>
+      <TasiSheet x={tasinan} kapat={() => setTasinan(null)} />
     </div>
+  )
+}
+
+// 1.0.332: kaydı başka bölüme / Diğer kategorisine taşı (alanlar korunur)
+function TasiSheet({ x, kapat }: { x: LzKoleksiyon | null; kapat: () => void }) {
+  const [toast, goster] = useToast()
+  const yerler: { ad: string; tur: LzKolTur; kategori?: string }[] = [
+    ...KOL_TURLER.filter((k) => !k.gizli && k.tur !== 'diger').map((k) => ({ ad: k.ad, tur: k.tur })),
+    ...DIGER_KATEGORILER.map((k) => ({ ad: k === 'Diğer' ? 'Diğer (genel)' : `Diğer › ${k}`, tur: 'diger' as LzKolTur, kategori: k }))
+  ]
+  const burada = (y: (typeof yerler)[number]) => !!x && y.tur === x.tur && (y.tur !== 'diger' || y.kategori === x.kategori)
+  const tasi = async (y: (typeof yerler)[number]) => {
+    if (!x) return
+    const kategori = y.tur === 'diger' ? y.kategori : y.tur === 'is' ? (x.tur === 'is' ? x.kategori : 'Firma') : x.kategori
+    await lzDb.koleksiyon.update(x.id!, { tur: y.tur, kategori, updatedAt: Date.now() })
+    goster(`"${x.ad}" → ${y.ad}`)
+    kapat()
+  }
+  return (
+    <>
+      <Sheet open={!!x} onClose={kapat} title="Nereye taşınsın?">
+        {x && (
+          <div className="space-y-2" data-tasi-liste>
+            <p className={`text-[13px] ${T_SOLUK}`}>{x.ad}</p>
+            {yerler.map((y) => (
+              <button key={y.ad} disabled={burada(y)} className={`lz-chip !min-h-[48px] w-full justify-start text-[14.5px] ${burada(y) ? 'lz-chip-on' : ''}`} onClick={() => void tasi(y)}>
+                {y.ad} {burada(y) && <span className="ml-auto text-[12px]">şu an burada</span>}
+              </button>
+            ))}
+          </div>
+        )}
+      </Sheet>
+      <Toast text={toast} />
+    </>
   )
 }
 
