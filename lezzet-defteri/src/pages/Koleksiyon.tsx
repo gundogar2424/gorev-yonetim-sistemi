@@ -1,7 +1,7 @@
 // 1.0.309 - Güzellik, Antrenman, Film / Dizi, Kokteyl: liste, detay, Antrenman takip ekranı.
 // Ayni defterin sayfalari: kart, arama, favori, paylasim ve yedek diger koleksiyonlarla ayni.
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lzDb } from '../db'
 import type { LzKolTur, LzKoleksiyon } from '../types'
@@ -23,7 +23,10 @@ export function KoleksiyonListe() {
   const liste = useLiveQuery(() => lzDb.koleksiyon.where('tur').equals(t).toArray(), [t]) ?? []
   const [q, setQ] = useState('')
   const [fav, setFav] = useState(false)
-  const [kat, setKat] = useState('') // Diğer: kategori süzgeci
+  const [arg] = useSearchParams()
+  const [kat, setKat] = useState(() => arg.get('kat') ?? '') // Diğer: kategori süzgeci (1.0.331: bölüm kartından gelir)
+  // "Diğer" süzgeci: sabit listede olmayan (eski) kategoriler de buraya düşer
+  const katUyar = (x: LzKoleksiyon, k: string) => (k === 'Diğer' && t === 'diger' ? !DIGER_KATEGORILER.filter((d) => d !== 'Diğer').includes(x.kategori ?? '') : x.kategori === k)
   const katlar = [...new Set(liste.map((x) => (x.kategori ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr'))
   const [girdi, setGirdi] = useState('')
   const [durum, setDurum] = useState('')
@@ -36,7 +39,7 @@ export function KoleksiyonListe() {
   }, [t])
   const gorunen = liste
     .filter((x) => !fav || x.favori)
-    .filter((x) => !kat || x.kategori === kat)
+    .filter((x) => !kat || katUyar(x, kat))
     .filter((x) => !q.trim() || esles(q, [x.ad, x.kategori, x.ozet, x.yerAd, x.yerAdres, x.yerSehir, x.instagram, x.marka, x.neIsYarar, x.platform, x.filmTuru, x.not, ...(x.etiketler ?? []), ...(x.malzemeler ?? []), ...(x.hareketler ?? []).map((h) => h.ad)].filter(Boolean).join(' ')))
     // Film / Dizi: izlenecekler en üstte, izlenenler altta; diğerlerinde en yeni en üstte
     .sort((a, b) => (t === 'film' ? Number(a.durum === 'izlendi') - Number(b.durum === 'izlendi') : 0) || b.createdAt - a.createdAt)
@@ -54,7 +57,7 @@ export function KoleksiyonListe() {
   }
   return (
     <div>
-      <Header title={kolAd(t)} subtitle={`${liste.length} kayıt`} back>
+      <Header title={kat && t === 'diger' ? kat : kolAd(t)} subtitle={`${kat && t === 'diger' ? liste.filter((x) => katUyar(x, kat)).length : liste.length} kayıt`} back>
         <input className="lz-arama !pl-4" placeholder={`${kolAd(t)} içinde ara…`} value={q} onChange={(e) => setQ(e.target.value)} data-kol-ara />
       </Header>
       <div className="px-4 pt-1 space-y-3">

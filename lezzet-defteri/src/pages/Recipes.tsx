@@ -9,7 +9,7 @@ import { SonAramalar } from '../components/SonAramalar'
 import { adaylar } from '../lib/hesaplar'
 import { addTable, deleteTable, listRecipes, lzDb, toggleFavorite } from '../db'
 import { apiAnahtari } from '../lib/ai'
-import { SiraRozeti, useSiraOzeti } from './Sira'
+import { useSiraOzeti } from './Sira'
 import Mekanlar, { useYakinMekanSayisi } from './Mekanlar'
 import GezimiPlanla from './GezimiPlanla'
 import { YAZI_BOYUTLARI, yaziBoyutu, yaziDinle, yaziSonraki } from '../lib/yazi'
@@ -17,6 +17,7 @@ import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
 import { AramaEtiketleri } from './EtiketSonuc'
 import { YaklasanFuarlar } from './Fuarlar'
+import { Araclar, Bolumler } from '../components/Bolumler'
 import type { LzRecipe, LzTable } from '../types'
 import { Header, Icon, IskeletKartlar, Logo, PlatformLabel, Sheet, SofraRozet, T_BASLIK, T_SOLUK, Thumb, sureYaz } from '../components/ui'
 
@@ -218,55 +219,9 @@ export default function Recipes() {
         {/* 1.0.324: aramada tum bolumlerin etiketleri ve diger bolumlerdeki kayitlar da cikar */}
         {sekme !== 'kultur' && <AramaEtiketleri q={q} />}
         {!q && <YaklasanFuarlar />}
-        {/* Hizli erisim: emojisiz, ayni boyda simgeli kutular */}
-        <div className="grid grid-cols-3 gap-3">
-          {(
-            [
-              // 1.0.327: Favoriler ve Etiketler en üstte; Listeler kaldırıldı (liste adları etikete dönüştü)
-              ['/favoriler', 'star', 'Favoriler'],
-              ['/etiketler', 'list', 'Etiketler'],
-              ['/ne-pisirsem', 'sparkle', 'Ne pişirsem'],
-              ['/hype', 'star', 'Hype tarifler'],
-              ['/mekanlar', 'pin', 'Mekanlar'],
-              ['/takip', 'users', 'Influencer'],
-              ['/diyet', 'leaf', 'Diyetim'],
-              ['/sira', 'inbox', 'Sıra'],
-              // 1.0.309: yeni koleksiyonlar
-              // 1.0.325: Kokteyl kaldırıldı; İş & Alışveriş ve Fuarlar eklendi
-              ['/koleksiyon/is', 'cart', 'İş & Alışveriş'],
-              ['/fuarlar', 'calendar', 'Fuarlar'],
-              ['/koleksiyon/guzellik', 'heart', 'Güzellik'],
-              ['/koleksiyon/antrenman', 'clock', 'Antrenman'],
-              ['/koleksiyon/film', 'play', 'Film / Dizi'],
-              ['/koleksiyon/diger', 'file', 'Diğer']
-            ] as const
-          ).map(([to, ikon, ad]) => (
-            <Link
-              key={to}
-              to={to}
-              onClick={(e) => {
-                // Mekanlar kutusu ayni ekrandaki Mekanlarım sekmesine atlar
-                if (to !== '/mekanlar') return
-                e.preventDefault()
-                sekmeyeGec('mekanlar')
-              }}
-              className="lz-card relative flex flex-col items-center justify-center gap-1.5 px-1.5 py-2.5 min-h-[76px] min-w-0 text-center active:scale-[0.97] transition"
-            >
-              {/* Simge ustte, yazi altta tam genislikte: sozcuk ortasindan bolunmez */}
-              <span className="lz-ikon-kutu w-8 h-8">
-                <Icon name={ikon} className="w-[18px] h-[18px]" />
-              </span>
-              {/* 14 px siyah kalin; sigmazsa bosluktan 2 satira iner (sozcuk bolunmez) */}
-              <span className="text-[14px] font-bold leading-tight tracking-[-0.02em] text-black dark:text-white [overflow-wrap:normal] [word-break:normal]">{ad}</span>
-              {to === '/sira' && <SiraRozeti />}
-              {to === '/takip' && adaylar().length > 0 && (
-                <span className="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1.5 rounded-full bg-lz-600 text-white text-[12px] font-extrabold flex items-center justify-center ring-2 ring-white dark:ring-[#16130F] shadow-sm">
-                  {adaylar().length}
-                </span>
-              )}
-            </Link>
-          ))}
-        </div>
+        {/* 1.0.331: küçük kutuların yerine araç çipleri + büyük bölüm kartları (sayı + son kaydın fotoğrafı) */}
+        <Araclar influencerSayi={adaylar().length} />
+        <Bolumler tarifeGit={() => sekmeyeGec('tarifler')} mekanaGit={() => sekmeyeGec('mekanlar')} />
         <DurumSeridi
           yakindakiler={() => {
             sekmeyeGec('mekanlar')
