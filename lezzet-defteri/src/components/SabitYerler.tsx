@@ -84,8 +84,8 @@ export function SabitKart({ y, km, isr }: { y: SabitYer; km?: number; isr?: LzSa
 
 // KATEGORI BASLIKLARI: her tur ayri baslik, alt alta; o listede kac yer oldugu yazar (0 olan da gorunur).
 // Basliga dokununca yalnizca o kategorinin listesi acilir; tekrar dokununca kapanir. Harita panelinde de ayni basliklar.
-export function KategoriBasliklari({ yerler, kart }: { yerler: SabitYer[]; kart: (y: SabitYer) => ReactNode }) {
-  const [acik, setAcik] = useState('')
+export function KategoriBasliklari({ yerler, kart, ilkAcik = '' }: { yerler: SabitYer[]; kart: (y: SabitYer) => ReactNode; ilkAcik?: string }) {
+  const [acik, setAcik] = useState(ilkAcik)
   return (
     <div className="space-y-2" data-kategori-basliklar>
       {SABIT_TURLER.map((t) => {
@@ -122,6 +122,16 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
   const gomuluSayi = useGomuluSayisi()
   const mz = useMerkez()
   const isaretler = useLiveQuery(() => lzDb.sabitIsaret.toArray(), [], []) ?? []
+  // 1.0.333: Bölümlerim'deki Müzeler / Tarihi yerler… kartından gelindiyse o başlık açık gelir (bir kez)
+  const [ilkAcik] = useState(() => (() => {
+    try {
+      const v = sessionStorage.getItem('lz-sabit-kat')
+      sessionStorage.removeItem('lz-sabit-kat')
+      return v
+    } catch {
+      return null
+    }
+  })() ?? '')
   const [ek, setEk] = useState<string[]>([]) // ek suzgecler birlikte secilebilir; biri digerini silmez
   const [yakinda, setYakinda] = useState(false) // GPS / Yakınında modu: mesafe cipleri yalnizca burada
   const [dkm, setDkm] = useState<number>(MESAFE_KM[0])
@@ -199,7 +209,7 @@ export function SabitYerListesi({ sehir }: { sehir: string }) {
           {gorunen.length} yer · {yakinda ? `${dkm} km içinde` : sehir} · {sira === 'ad' ? 'Ada göre sıralı' : mz.konum ? 'Yakından uzağa sıralı' : 'Konum alınınca yakından uzağa sıralanır'}
         </p>
       )}
-      {hepsi !== null && <KategoriBasliklari yerler={gorunen} kart={(y) => <SabitKart key={y.id} y={y} km={km(y)} isr={isr(y.id)} />} />}
+      {hepsi !== null && <KategoriBasliklari ilkAcik={ilkAcik} yerler={gorunen} kart={(y) => <SabitKart key={y.id} y={y} km={km(y)} isr={isr(y.id)} />} />}
       <button className="lz-btn-soft w-full !min-h-[48px] text-[14px]" onClick={() => setEkleAc(true)} data-sabit-eksik-ekle>
         + Eksik sabit yeri ekle
       </button>

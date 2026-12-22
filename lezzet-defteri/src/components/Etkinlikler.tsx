@@ -225,7 +225,16 @@ export function EtkinlikListesi({ sehir, gun, biletlerimAc, isimKutusu = true }:
   const [zaman, setZaman] = useState(0)
   const [durum, setDurum] = useState('')
   const [hata, setHata] = useState('')
-  const [cip, setCip] = useState<Cip>('Hepsi')
+  // 1.0.333: Bölümlerim'deki Tiyatro / Etkinlikler kartından gelindiyse o süzgeçle açılır (bir kez)
+  const [cip, setCip] = useState<Cip>(() => ((() => {
+    try {
+      const v = sessionStorage.getItem('lz-etkinlik-cip')
+      sessionStorage.removeItem('lz-etkinlik-cip')
+      return v
+    } catch {
+      return null
+    }
+  })() as Cip | null) || 'Hepsi')
   const [detay, setDetay] = useState<Etkinlik | null>(null)
   const [form, setForm] = useState<BiletForm | null>(null)
   const [toast, goster] = useToast()

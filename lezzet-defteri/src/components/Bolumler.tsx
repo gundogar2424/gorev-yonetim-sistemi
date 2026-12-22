@@ -9,6 +9,18 @@ import { Icon, type IconName, T_SOLUK } from './ui'
 import { DIGER_KATEGORILER } from '../lib/koleksiyon'
 import { bugunStr } from '../lib/fuar'
 import { SiraRozeti } from '../pages/Sira'
+import { useSabitYerler, type SabitYer } from '../lib/sabit'
+import { etkinlikSehri, etkinlikler30 } from '../lib/etkinlik'
+
+// 1.0.333: Kültür & sanat kartları (seçili şehrin sabit yerleri + etkinlikleri). Basınca Kültürel yerler sekmesi o bölümle açılır.
+export type KulturHedef = { alt: 'etkinlik'; cip: string } | { alt: 'sabit'; turler: string[] }
+const KULTUR_GRUPLAR: { anahtar: string; ad: string; turler: string[]; ikon: IconName }[] = [
+  { anahtar: 'muze', ad: 'Müzeler', turler: ['Müze'], ikon: 'book' },
+  { anahtar: 'tarihi', ad: 'Tarihi yerler', turler: ['Tarihi Yer', 'Ören Yeri', 'Antik Kent', 'Kale', 'Anıt'], ikon: 'star' },
+  { anahtar: 'kulturmerkezi', ad: 'Kültür merkezleri & galeriler', turler: ['Kültür Merkezi', 'Galeri'], ikon: 'sparkle' },
+  { anahtar: 'doga', ad: 'Parklar & mesire', turler: ['Milli Park', 'Tabiat Parkı', 'Mesire Alanı', 'Piknik Alanı', 'Rekreasyon Alanı'], ikon: 'leaf' },
+  { anahtar: 'ibadet', ad: 'Camiler & kiliseler', turler: ['Cami', 'Kilise'], ikon: 'pin' }
+]
 
 type Kart = { anahtar: string; ad: string; sayi: number; birim: string; foto: string; ikon: IconName; renk: string; to?: string; tikla?: () => void }
 
@@ -20,6 +32,7 @@ const RENK: Record<string, string> = {
   guzellik: 'bg-[#FBE4EE] dark:bg-[#3A1A2A] [--vurgu:#B83280]',
   antrenman: 'bg-[#E3F2E1] dark:bg-[#18301C] [--vurgu:#2F855A]',
   film: 'bg-[#ECE6F8] dark:bg-[#271F3D] [--vurgu:#6B46C1]',
+  kultur: 'bg-[#E2F1F0] dark:bg-[#15302E] [--vurgu:#2C7A7B]',
   fuar: 'bg-[#FCEBDC] dark:bg-[#3A2516] [--vurgu:#C05621]',
   kategori: 'bg-[#EFEAE0] dark:bg-[#2C261F] [--vurgu:#5C5245]'
 }
@@ -46,7 +59,9 @@ const sonFoto = (l: { foto?: string; photo?: string; createdAt: number }[]) => {
   return x?.foto || x?.photo || ''
 }
 
-export function Bolumler({ tarifeGit, mekanaGit }: { tarifeGit: () => void; mekanaGit: () => void }) {
+export function Bolumler({ tarifeGit, mekanaGit, kultureGit }: { tarifeGit: () => void; mekanaGit: () => void; kultureGit: (h: KulturHedef) => void }) {
+  const sabitler = useSabitYerler()
+  const sehir = etkinlikSehri()
   const tarifler = useLiveQuery(() => lzDb.recipes.toArray(), [], [] as LzRecipe[]) ?? []
   const mekanlar = useLiveQuery(() => lzDb.mekanlar.toArray(), [], [] as LzMekan[]) ?? []
   const kol = useLiveQuery(() => lzDb.koleksiyon.toArray(), [], [] as LzKoleksiyon[]) ?? []
@@ -85,6 +100,19 @@ export function Bolumler({ tarifeGit, mekanaGit }: { tarifeGit: () => void; meka
     { anahtar: 'fuar', ad: 'Fuarlar', sayi: fuarlar.filter((f) => f.bitis >= bugun).length, birim: 'yaklaşan fuar', foto: '', ikon: 'calendar', renk: RENK.fuar, to: '/fuarlar' },
     ...kategoriKartlari
   ]
+  // Kültür & sanat: Mekanlar kartının hemen ardından
+  const etk = etkinlikler30(sehir)
+  const tiyatro = etk.filter((e) => e.tur === 'Tiyatro')
+  const sehirdekiler = (sabitler ?? []).filter((y: SabitYer) => y.sehir === sehir || y.il === sehir)
+  const kulturKartlari: Kart[] = [
+    { anahtar: 'etkinlik', ad: 'Etkinlikler', sayi: etk.length, birim: etk.length ? 'etkinlik · 30 gün' : 'konser, sergi, festival', foto: '', ikon: 'calendar', renk: RENK.kultur, tikla: () => kultureGit({ alt: 'etkinlik', cip: 'Hepsi' }) },
+    { anahtar: 'tiyatro', ad: 'Tiyatro', sayi: tiyatro.length, birim: tiyatro.length ? 'oyun · 30 gün' : 'oyunlara bak', foto: '', ikon: 'users', renk: RENK.kultur, tikla: () => kultureGit({ alt: 'etkinlik', cip: 'Tiyatro' }) },
+    ...KULTUR_GRUPLAR.map((g) => {
+      const l = sehirdekiler.filter((y) => g.turler.includes(y.tur))
+      return { anahtar: g.anahtar, ad: g.ad, sayi: l.length, birim: 'yer', foto: l.find((y) => y.foto)?.foto ?? '', ikon: g.ikon, renk: RENK.kultur, tikla: () => kultureGit({ alt: 'sabit', turler: g.turler.filter((t) => l.some((y) => y.tur === t)) }) }
+    }).filter((k) => k.sayi > 0)
+  ]
+  kartlar.splice(2, 0, ...kulturKartlari)
   // Eski kokteyl kayıtları varsa kartı görünür (yeni kayıt almaz)
   if (tur('kokteyl').length) kartlar.push({ anahtar: 'kokteyl', ad: 'Kokteyl', sayi: tur('kokteyl').length, birim: 'kayıt', foto: sonFoto(tur('kokteyl')), ikon: 'sparkle', renk: RENK.kategori, to: '/koleksiyon/kokteyl' })
 
@@ -92,12 +120,12 @@ export function Bolumler({ tarifeGit, mekanaGit }: { tarifeGit: () => void; meka
     izgara ? (
       <>
         <div className="aspect-[4/3] w-full rounded-xl overflow-hidden flex items-center justify-center bg-white/55 dark:bg-black/20">
-          {k.foto ? <img src={k.foto} alt="" className="w-full h-full object-cover" /> : <Icon name={k.ikon} className="w-10 h-10 text-[var(--vurgu)]" />}
+          {k.foto ? <img src={k.foto} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <Icon name={k.ikon} className="w-10 h-10 text-[var(--vurgu)]" />}
         </div>
         <div className="pt-2 min-w-0">
           <div className="text-[16px] font-extrabold leading-tight text-[#1A1712] dark:text-white">{k.ad}</div>
           <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--vurgu)] dark:opacity-90">
-            {k.sayi} {k.birim}
+            {k.sayi || !/^(oyunlara|konser)/.test(k.birim) ? `${k.sayi} ` : ''}{k.birim}
           </div>
         </div>
       </>
@@ -106,11 +134,11 @@ export function Bolumler({ tarifeGit, mekanaGit }: { tarifeGit: () => void; meka
         <div className="flex-1 min-w-0">
           <div className="text-[19px] font-extrabold leading-tight text-[#1A1712] dark:text-white">{k.ad}</div>
           <div className="text-[12.5px] font-bold uppercase tracking-wide mt-1 text-[var(--vurgu)] dark:opacity-90">
-            {k.sayi} {k.birim}
+            {k.sayi || !/^(oyunlara|konser)/.test(k.birim) ? `${k.sayi} ` : ''}{k.birim}
           </div>
         </div>
         <div className="w-[76px] h-[76px] rounded-2xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-white/55 dark:bg-black/20">
-          {k.foto ? <img src={k.foto} alt="" className="w-full h-full object-cover" /> : <Icon name={k.ikon} className="w-9 h-9 text-[var(--vurgu)]" />}
+          {k.foto ? <img src={k.foto} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <Icon name={k.ikon} className="w-9 h-9 text-[var(--vurgu)]" />}
         </div>
       </>
     )

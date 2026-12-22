@@ -17,7 +17,7 @@ import { kulturelMi } from '../lib/mekanGoster'
 import { merkezAl } from '../lib/merkez'
 import { AramaEtiketleri } from './EtiketSonuc'
 import { YaklasanFuarlar } from './Fuarlar'
-import { Araclar, Bolumler } from '../components/Bolumler'
+import { Araclar, Bolumler, type KulturHedef } from '../components/Bolumler'
 import type { LzRecipe, LzTable } from '../types'
 import { Header, Icon, IskeletKartlar, Logo, PlatformLabel, Sheet, SofraRozet, T_BASLIK, T_SOLUK, Thumb, sureYaz } from '../components/ui'
 
@@ -82,6 +82,19 @@ export default function Recipes() {
     }
   }
   const sekmeRef = useRef<HTMLDivElement>(null)
+  // 1.0.333: kültür kartı -> Kültürel yerler sekmesi, Etkinlikler (süzgeçli) ya da Sabit Yerler (başlık açık)
+  const [kulturAnahtar, setKulturAnahtar] = useState(0)
+  const kultureGit = (h: KulturHedef) => {
+    try {
+      sessionStorage.setItem('lz-kultur-alt', h.alt)
+      if (h.alt === 'etkinlik') sessionStorage.setItem('lz-etkinlik-cip', h.cip)
+      else sessionStorage.setItem('lz-sabit-kat', h.turler[0] ?? '')
+    } catch {
+      /* yine de sekme acilir */
+    }
+    setKulturAnahtar((n) => n + 1)
+    sekmeyeGec('kultur')
+  }
   const sekmeyeGec = (x: Sekme) => {
     setSekme(x)
     setTimeout(() => sekmeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
@@ -221,7 +234,7 @@ export default function Recipes() {
         {!q && <YaklasanFuarlar />}
         {/* 1.0.331: küçük kutuların yerine araç çipleri + büyük bölüm kartları (sayı + son kaydın fotoğrafı) */}
         <Araclar influencerSayi={adaylar().length} />
-        <Bolumler tarifeGit={() => sekmeyeGec('tarifler')} mekanaGit={() => sekmeyeGec('mekanlar')} />
+        <Bolumler tarifeGit={() => sekmeyeGec('tarifler')} mekanaGit={() => sekmeyeGec('mekanlar')} kultureGit={kultureGit} />
         <DurumSeridi
           yakindakiler={() => {
             sekmeyeGec('mekanlar')
@@ -319,7 +332,7 @@ export default function Recipes() {
           <Mekanlar gomulu disArama={q} yakinIstek={yakinIstek} />
         ) : !SOFRA_GORUNUR ? (
           // KULTUREL YERLER: sohbet kutusu, tek gunluk kulturel plan, Kayitli kulturel mekanlarim (ayri ekran yok)
-          <GezimiPlanla mod="kultur" gomulu />
+          <GezimiPlanla key={kulturAnahtar} mod="kultur" gomulu />
         ) : (
           <>
             {/* Sofra daireleri ve "Sofra ekle" yalnizca burada */}
