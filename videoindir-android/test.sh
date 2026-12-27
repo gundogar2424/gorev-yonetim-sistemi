@@ -14,7 +14,7 @@ paylas() { # $1 = bağlantı, $2 = bekleme (sn); video sayısı artarsa başarı
     [ "$(say)" -gt "$once" ] && return 0
     adb logcat -d -s VideoIndir | grep -q "indirilemedi" && break
   done
-  adb logcat -d -s VideoIndir AndroidRuntime | tail -30
+  adb logcat -d -s VideoIndir AndroidRuntime | grep -v 'W VideoIndir: .at ' | tail -30
   adb logcat -c
   return 1
 }
@@ -26,12 +26,14 @@ paylas "https://www.w3schools.com/html/mov_bbb.mp4" 240; sonuc=$?
 # Siteler sunucu adreslerini sık engeller; bunlar yalnızca bilgi içindir.
 for u in "https://www.tiktok.com/@leenabhushan/video/6748451240264420610" \
          "https://twitter.com/captainamerica/status/719944021058060289" \
-         "https://www.youtube.com/watch?v=BaW_jenozKc"; do
+         "https://www.youtube.com/watch?v=jNQXAC9IVRw"; do
   if paylas "$u" 120; then echo "SITE TAMAM $u"; else echo "SITE OLMADI $u"; fi
 done
 adb shell am start -W -n $A/.MainActivity; sleep 4
 adb exec-out screencap -p > test-cikti/2-dolu.png
 adb shell "ls -la '/sdcard/Movies/Video İndir'"
 adb pull "/sdcard/Movies/Video İndir" test-cikti/videolar
+adb shell "run-as $A sh -c 'ls -la no_backup/youtubedl-android/yt-dlp; cat shared_prefs/ayar.xml'" | tee test-cikti/guncelleme.txt
+grep -q guncelleme test-cikti/guncelleme.txt || { echo "GUNCELLEME BASARISIZ"; sonuc=1; }
 [ $sonuc = 0 ] && echo "TEST TAMAM" || echo "TEST BASARISIZ"
 exit $sonuc

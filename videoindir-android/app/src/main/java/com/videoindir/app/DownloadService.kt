@@ -21,7 +21,10 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
+import java.util.zip.ZipFile
 
 /** Bağlantıları sırayla indirir; ekran kapansa da bildirimle çalışmayı sürdürür. */
 class DownloadService : Service() {
@@ -139,10 +142,35 @@ class DownloadService : Service() {
     private fun updateTool(): Boolean {
         progress("İndirici güncelleniyor", -1)
         return runCatching {
-            YoutubeDL.updateYoutubeDL(applicationContext)
+            replaceTool()
             getSharedPreferences("ayar", MODE_PRIVATE).edit()
                 .putLong("guncelleme", System.currentTimeMillis()).apply()
         }.onFailure { Log.w(TAG, "güncellenemedi", it) }.isSuccess
+    }
+
+    /**
+     * Kütüphanenin kendi güncelleyicisi GitHub API'sine sorar; o da ortak ağlarda sık sık
+     * sınıra takılır. Son sürümün dosyası doğrudan indirilir.
+     */
+    private fun replaceTool() {
+        val target = File(
+            noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}/${YoutubeDL.ytdlpBin}"
+        )
+        val temp = File(target.path + ".yeni")
+        try {
+            val connection = URL(TOOL_URL).openConnection() as HttpURLConnection
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }
+            // Yarım inen veya hata sayfası olan dosya çalışan sürümün yerine geçmesin.
+            ZipFile(temp).use { zip ->
+                if (zip.getEntry("yt_dlp/version.py") == null) throw IOException("bad tool")
+            }
+            if (!temp.renameTo(target)) throw IOException("rename")
+            Log.i(TAG, "indirici güncellendi")
+        } finally {
+            temp.delete()
+        }
     }
 
     private fun fetch(link: String, dir: File) {
@@ -230,6 +258,8 @@ class DownloadService : Service() {
 
     companion object {
         private const val TAG = "VideoIndir"
+        private const val TOOL_URL =
+            "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
         private const val CHANNEL = "indirme"
         private const val ONGOING = 1
         private const val PROCESS = "indirme"
