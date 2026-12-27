@@ -1,0 +1,36 @@
+name: Instagram yontem denemesi (gecici)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tools/ig-deneme/**', '.github/workflows/ig-deneme.yml']
+permissions:
+  contents: read
+jobs:
+  dene:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        yol: [ytdlp, web, api]
+    env:
+      KOD: DhA7fJ5iqZM
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.yol == 'ytdlp'
+        run: |
+          pip install -q -U --pre "yt-dlp[default,curl-cffi]"
+          U=https://www.instagram.com/reel/$KOD/
+          echo "== duz"; yt-dlp -v --simulate --print "TAMAM %(id)s %(height)s" $U 2>&1 | tail -15 | cut -c1-400
+          echo "== chrome taklidi"; yt-dlp -v --impersonate chrome --simulate --print "TAMAM %(id)s %(height)s" $U 2>&1 | tail -15 | cut -c1-400
+      - if: matrix.yol == 'web'
+        run: |
+          pip install -q playwright
+          python tools/ig-deneme/web.py $KOD
+      - if: matrix.yol == 'api'
+        run: |
+          UA="Mozilla/5.0 (Linux; Android 14; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36"
+          for D in 8845758582119845 10015901848480474 9510064595728286; do
+            echo "== graphql $D"
+            curl -s -m 20 -A "$UA" -H "X-IG-App-ID: 936619743392459" -H "X-FB-LSD: AVqbxe3J_YA" --data-urlencode "lsd=AVqbxe3J_YA" --data-urlencode "variables={\"shortcode\":\"$KOD\"}" --data-urlencode "doc_id=$D" -w "\nkod %{http_code} %{content_type}\n" https://www.instagram.com/graphql/query > o; tail -1 o; head -c 300 o; echo; echo "video_url: $(grep -o video_url o | wc -l) versions: $(grep -o video_versions o | wc -l)"
+          done
+          echo "== embed"; curl -sL -m 20 -A "$UA" -w "\nkod %{http_code} %{url_effective}\n" https://www.instagram.com/reel/$KOD/embed/captioned/ > o; tail -1 o; wc -c o; echo "video_url: $(grep -o video_url o | wc -l) contextJSON: $(grep -o contextJSON o | wc -l)"
