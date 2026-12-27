@@ -111,28 +111,87 @@ class DownloadService : Service() {
 
     private fun download(link: String): List<Uri> {
         checkCancelled()
-        YoutubeDL.init(applicationContext)
-        FFmpeg.getInstance().init(applicationContext)
-        // Siteler sık değişir: indirici üç günde bir ve her başarısızlıkta güncellenir.
-        val prefs = getSharedPreferences("ayar", MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val fresh = now - prefs.getLong("gecelikGuncelleme", 0) > 3 * 24 * 3600_000L && updateTool()
-        checkCancelled()
-
         val dir = File(cacheDir, "indirme")
+        val code = InstagramPage.codeOf(link)
+        val pageFirst = code != null && InstagramPage.isSingleVideo(link)
         try {
-            try {
-                fetch(link, dir)
-            } catch (e: Exception) {
-                if (cancelled || fresh || !updateTool()) throw e
+            if (code == null || !pageFirst || !fetchFromPage(code, dir)) {
                 checkCancelled()
-                fetch(link, dir)
+                try {
+                    fetchWithTool(link, dir)
+                } catch (e: Exception) {
+                    if (cancelled || code == null || pageFirst || !fetchFromPage(code, dir)) throw e
+                }
             }
+            checkCancelled()
             val files = dir.listFiles().orEmpty().filter { mimeOf(it).startsWith("video/") }
             if (files.isEmpty()) throw IOException("no video")
             return files.sortedBy { it.name }.map(::saveToGallery)
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    private fun fetchWithTool(link: String, dir: File) {
+        YoutubeDL.init(applicationContext)
+        FFmpeg.getInstance().init(applicationContext)
+        // Siteler sık değişir: indirici üç günde bir ve her başarısızlıkta güncellenir.
+        val last = getSharedPreferences("ayar", MODE_PRIVATE).getLong("gecelikGuncelleme", 0)
+        val fresh = System.currentTimeMillis() - last > 3 * 24 * 3600_000L && updateTool()
+        checkCancelled()
+        try {
+            fetch(link, dir)
+        } catch (e: Exception) {
+            if (cancelled || fresh || !updateTool()) throw e
+            checkCancelled()
+            fetch(link, dir)
+        }
+    }
+
+    /** Videoyu Instagram'ın herkese açık sayfasından alır; olmazsa false döner. */
+    private fun fetchFromPage(code: String, dir: File): Boolean {
+        progress("Video aranıyor", -1)
+        return try {
+            val page = InstagramPage(applicationContext)
+            val url = page.findVideo(code) { cancelled }
+            if (url == null) {
+                Log.i(TAG, "sayfada video yok")
+                return false
+            }
+            dir.deleteRecursively()
+            dir.mkdirs()
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 20_000
+            connection.setRequestProperty("User-Agent", page.userAgent)
+            val total = connection.contentLengthLong
+            var got = 0L
+            var shown = -1
+            connection.inputStream.use { input ->
+                File(dir, "Instagram [$code].mp4").outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        checkCancelled()
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        output.write(buffer, 0, n)
+                        got += n
+                        val percent = if (total > 0) (got * 100 / total).toInt() else -1
+                        if (percent != shown) {
+                            shown = percent
+                            progress("İndiriliyor", percent)
+                        }
+                    }
+                }
+            }
+            if (got == 0L || (total > 0 && got != total)) throw IOException("yarım indi")
+            Log.i(TAG, "sayfadan indirildi")
+            true
+        } catch (e: Exception) {
+            if (cancelled) throw e
+            Log.w(TAG, "sayfadan alınamadı", e)
+            dir.deleteRecursively()
+            false
         }
     }
 
@@ -250,7 +309,7 @@ class DownloadService : Service() {
         return when {
             "unsupported url" in m || "no video" in m -> "Bu bağlantıda video bulunamadı"
             "login" in m || "log in" in m || "sign in" in m || "private" in m || "cookies" in m ->
-                "Site giriş istiyor. Gizli hesapların videoları indirilemez"
+                "Site bu videoyu giriş yapmadan vermedi"
             "no space" in m || "enospc" in m -> "Telefonda yer kalmadı"
             "resolve" in m || "timed out" in m || "unreachable" in m ->
                 "İnternete bağlanılamadı"
