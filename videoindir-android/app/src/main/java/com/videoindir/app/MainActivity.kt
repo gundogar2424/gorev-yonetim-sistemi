@@ -2,6 +2,7 @@ package com.videoindir.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentUris
 import android.content.Intent
@@ -42,6 +43,13 @@ class MainActivity : Activity() {
             if (DownloadService.state.busy) DownloadService.cancel(this) else pasteAndDownload()
         }
         status = text(17f, Color.WHITE).apply { gravity = Gravity.CENTER }
+        status.setOnClickListener {
+            if (!DownloadService.state.busy && DownloadService.detail.isNotEmpty()) {
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("hata", DownloadService.detail))
+                Toast.makeText(this, "Hata ayrıntısı kopyalandı", Toast.LENGTH_SHORT).show()
+            }
+        }
         heading = text(20f, Color.WHITE).apply { setPadding(0, dp(36), 0, dp(8)) }
 
         val header = LinearLayout(this).apply {
@@ -95,6 +103,8 @@ class MainActivity : Activity() {
         ring.state = state
         status.text = when {
             state.busy -> "${state.text}\nDurdurmak için daireye dokun"
+            DownloadService.detail.isNotEmpty() ->
+                "${state.text}\nAyrıntıyı kopyalamak için buraya dokun"
             state.text.isNotEmpty() -> state.text
             else -> "Videoda Paylaş'a bas, Video İndir'i seç.\n" +
                 "Ya da bağlantıyı kopyalayıp daireye dokun."

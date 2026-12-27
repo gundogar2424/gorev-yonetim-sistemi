@@ -24,7 +24,8 @@ adb shell am start -W -n $A/.MainActivity; sleep 3
 adb exec-out screencap -p > test-cikti/1-bos.png
 paylas "https://www.w3schools.com/html/mov_bbb.mp4" 240; sonuc=$?
 # Siteler sunucu adreslerini sık engeller; bunlar yalnızca bilgi içindir.
-for u in "https://www.tiktok.com/@leenabhushan/video/6748451240264420610" \
+for u in "https://www.instagram.com/reel/DhA7fJ5iqZM/" \
+         "https://www.tiktok.com/@leenabhushan/video/6748451240264420610" \
          "https://twitter.com/captainamerica/status/719944021058060289" \
          "https://www.youtube.com/watch?v=jNQXAC9IVRw"; do
   if paylas "$u" 120; then echo "SITE TAMAM $u"; else echo "SITE OLMADI $u"; fi
@@ -34,6 +35,6 @@ adb exec-out screencap -p > test-cikti/2-dolu.png
 adb shell "ls -la '/sdcard/Movies/Video İndir'"
 adb pull "/sdcard/Movies/Video İndir" test-cikti/videolar
 adb shell "run-as $A sh -c 'ls -la no_backup/youtubedl-android/yt-dlp; cat shared_prefs/ayar.xml'" | tee test-cikti/guncelleme.txt
-grep -q guncelleme test-cikti/guncelleme.txt || { echo "GUNCELLEME BASARISIZ"; sonuc=1; }
+grep -q gecelikGuncelleme test-cikti/guncelleme.txt || { echo "GUNCELLEME BASARISIZ"; sonuc=1; }
 [ $sonuc = 0 ] && echo "TEST TAMAM" || echo "TEST BASARISIZ"
 exit $sonuc

@@ -82,6 +82,7 @@ class DownloadService : Service() {
             else -> explain(error)
         }
         if (error != null && !cancelled) Log.w(TAG, "indirilemedi", error)
+        detail = if (error == null || cancelled) "" else error.message.orEmpty()
         report(State(waiting > 0, -1, text))
         if (!cancelled) {
             val open = result.getOrNull()?.firstOrNull()?.let(::viewIntent)
@@ -115,7 +116,7 @@ class DownloadService : Service() {
         // Siteler sık değişir: indirici üç günde bir ve her başarısızlıkta güncellenir.
         val prefs = getSharedPreferences("ayar", MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        val fresh = now - prefs.getLong("guncelleme", 0) > 3 * 24 * 3600_000L && updateTool()
+        val fresh = now - prefs.getLong("gecelikGuncelleme", 0) > 3 * 24 * 3600_000L && updateTool()
         checkCancelled()
 
         val dir = File(cacheDir, "indirme")
@@ -142,9 +143,10 @@ class DownloadService : Service() {
     private fun updateTool(): Boolean {
         progress("İndirici güncelleniyor", -1)
         return runCatching {
-            replaceTool()
+            // Gecelik sürüm site değişikliklerine günler önce uyum sağlar.
+            runCatching { replaceTool(NIGHTLY_URL) }.getOrElse { replaceTool(STABLE_URL) }
             getSharedPreferences("ayar", MODE_PRIVATE).edit()
-                .putLong("guncelleme", System.currentTimeMillis()).apply()
+                .putLong("gecelikGuncelleme", System.currentTimeMillis()).apply()
         }.onFailure { Log.w(TAG, "güncellenemedi", it) }.isSuccess
     }
 
@@ -152,13 +154,13 @@ class DownloadService : Service() {
      * Kütüphanenin kendi güncelleyicisi GitHub API'sine sorar; o da ortak ağlarda sık sık
      * sınıra takılır. Son sürümün dosyası doğrudan indirilir.
      */
-    private fun replaceTool() {
+    private fun replaceTool(url: String) {
         val target = File(
             noBackupFilesDir, "${YoutubeDL.baseName}/${YoutubeDL.ytdlpDirName}/${YoutubeDL.ytdlpBin}"
         )
         val temp = File(target.path + ".yeni")
         try {
-            val connection = URL(TOOL_URL).openConnection() as HttpURLConnection
+            val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 10_000
             connection.readTimeout = 20_000
             connection.inputStream.use { input -> temp.outputStream().use { input.copyTo(it) } }
@@ -258,7 +260,9 @@ class DownloadService : Service() {
 
     companion object {
         private const val TAG = "VideoIndir"
-        private const val TOOL_URL =
+        private const val NIGHTLY_URL =
+            "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp"
+        private const val STABLE_URL =
             "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp"
         private const val CHANNEL = "indirme"
         private const val ONGOING = 1
@@ -267,6 +271,10 @@ class DownloadService : Service() {
         private const val CANCEL = "iptal"
 
         var state = State(false, -1, "")
+            private set
+
+        /** Son hatanın teknik metni; ekrandaki yazıya dokununca kopyalanır. */
+        var detail = ""
             private set
         var listener: ((State) -> Unit)? = null
 
