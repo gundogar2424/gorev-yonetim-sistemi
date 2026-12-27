@@ -29,7 +29,12 @@ object Pool {
         return coroutineScope {
             val official = OFFICIAL[market]?.let { f -> async { f(progress) } }
             val pool = async(Dispatchers.IO) { fetchComplete(market, progress) { AktuelimSource.read(market) } }
-            merge(market, official?.await(), pool.await())
+            val au = if (market in AktuelUrunlerSource.SLUGS) async(Dispatchers.IO) { fetchComplete(market, progress) { AktuelUrunlerSource.read(market) } } else null
+            merge(market, listOfNotNull(
+                official?.let { o -> "Resmi site" to o.await() },
+                AktuelimSource.NAME to pool.await(),
+                au?.let { a -> AktuelUrunlerSource.NAME to a.await() }
+            ))
         }
     }
 
@@ -42,48 +47,46 @@ object Pool {
         return "$w|${q?.let { "%.3f%s".format(java.util.Locale.ROOT, it.amount, it.unit) }.orEmpty()}"
     }
 
-    internal fun merge(market: Market, official: CatalogResult?, pool: CatalogResult): CatalogResult {
-        val notes = mutableListOf<String>()
+    /**
+     * Kaynakları sırayla birleştirir: ürünü olan ilk kaynak temel alınır, sonrakilerden yalnızca
+     * daha önce gösterilmeyen ürünler eklenir. Her kaynağın kendi sayımı ayrı doğrulanır.
+     */
+    internal fun merge(market: Market, sources: List<Pair<String, CatalogResult>>): CatalogResult {
         fun describe(name: String, r: CatalogResult) = when {
-            r.complete -> "$name: tamam (${r.got} ürün)"
+            r.complete -> "$name: tamam (${r.got} ürün)" + if (r.note.isNotEmpty()) " (${r.note})" else ""
             r.got > 0 -> "$name: eksik ${r.got}/${r.expected}" + if (r.note.isNotEmpty()) " (${r.note})" else ""
             r.networkError -> "$name: bağlanılamadı"
             else -> "$name: " + r.note.ifEmpty { "ürün yok" }
         }
-        official?.let { notes += describe("Resmi site", it) }
-        notes += describe(AktuelimSource.NAME, pool)
-        if (pool.complete && pool.note.isNotEmpty()) notes += pool.note
-
-        val base = official?.takeIf { it.got > 0 }
-        if (base == null) {
-            val all = (official?.got ?: 0) == 0 && pool.got == 0
-            return pool.copy(
-                networkError = (official?.networkError ?: true) && pool.networkError,
-                note = (if (all) "Havuzdaki tüm kaynaklar denendi · " else "") + notes.joinToString(" · ")
+        val notes = sources.map { (n, r) -> describe(n, r) }.toMutableList()
+        val withData = sources.filter { it.second.got > 0 }
+        if (withData.isEmpty()) {
+            val last = sources.last().second
+            return last.copy(
+                networkError = sources.all { it.second.networkError },
+                note = "Havuzdaki tüm kaynaklar denendi · " + notes.joinToString(" · ")
             )
         }
-        // Resmi sitedeki ürünler + yalnızca havuzda olanlar
-        val matcher = DupMatcher(base.deals)
-        val isDup = pool.deals.associateWith { matcher.has(it) }
-        val extra = pool.deals.filter { !isDup.getValue(it) }
-        val dropped = pool.deals.groupBy { it.dateLabel }.mapValues { (_, l) -> l.count { isDup.getValue(it) } }
-        // Havuz gruplarının sayısı: diğer kaynakta zaten gösterilen ürünler beklenenden düşülür
-        val poolGroups = pool.groups.mapNotNull { g ->
-            val d = dropped[g.label] ?: 0
-            val got = g.got - d
-            if (got <= 0) null else GroupCount(g.label, got, if (g.expected < 0) -1 else g.expected - d)
+        val deals = withData.first().second.deals.toMutableList()
+        val groups = withData.first().second.groups.toMutableList()
+        for ((name, r) in withData.drop(1)) {
+            val matcher = DupMatcher(deals)
+            val isDup = r.deals.associateWith { matcher.has(it) }
+            val extra = r.deals.filter { !isDup.getValue(it) }
+            val dropped = r.deals.groupBy { it.dateLabel }.mapValues { (_, l) -> l.count { isDup.getValue(it) } }
+            val labels = groups.map { it.label }.toSet()
+            // Aynı etiket iki kaynakta varsa sonrakine kaynak adı eklenir
+            fun fix(l: String) = if (l in labels) "$l · $name" else l
+            // Bu kaynağın sayısı: diğer kaynakta zaten gösterilen ürünler beklenenden düşülür
+            groups += r.groups.mapNotNull { g ->
+                val d = dropped[g.label] ?: 0
+                val got = g.got - d
+                if (got <= 0) null else GroupCount(fix(g.label), got, if (g.expected < 0) -1 else g.expected - d)
+            }
+            deals += extra.map { it.copy(dateLabel = fix(it.dateLabel)) }
+            if (extra.isNotEmpty()) notes += "${extra.size} ürün $name kaynağından eklendi"
         }
-        val labels = base.groups.map { it.label }.toSet()
-        // Aynı etiket iki kaynakta varsa havuzunkine ek yapılır
-        val extraFixed = extra.map { if (it.dateLabel in labels) it.copy(dateLabel = it.dateLabel + " · ${AktuelimSource.NAME}") else it }
-        val fixedGroups = poolGroups.map { if (it.label in labels) it.copy(label = it.label + " · ${AktuelimSource.NAME}") else it }
-        // Her kaynağın sayımı ayrı ayrı doğrulanır (eksik kaynak gizlenmez)
-        val groups = base.groups + fixedGroups
-        return CatalogResult(
-            market, base.deals + extraFixed, groups,
-            networkError = false,
-            note = notes.joinToString(" · ") + if (extra.isNotEmpty()) " · ${extra.size} ürün ${AktuelimSource.NAME}'den eklendi" else ""
-        )
+        return CatalogResult(market, deals, groups, networkError = false, note = notes.joinToString(" · "))
     }
 
     /**

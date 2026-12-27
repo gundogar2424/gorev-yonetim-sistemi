@@ -37,7 +37,7 @@ object Categorizer {
         r(Category.TEMIZLIK, "makine deterjan", "makinesi deterjan", "makine tablet", "makinesi tablet", "makine temizleyici",
             "makinesi temizleyici", "makine tuzu", "makinesi tuzu", "makine parlatıcı", "makinesi parlatıcı", "makine kapsül",
             "makinesi kapsül", "kağıt havlu", "dev havlu", "rulo havlu", "halı şampuan", "çamaşır suyu")
-        r(Category.AKTUEL, "antifriz", "cam suyu", "=akü", "akü ", "motosiklet", "moped", "şemsiye", "=priz", "priz ", "cam sileceğ")
+        r(Category.AKTUEL, "hot wheels", "hotwheels", "matchbox", "monster truck", "antifriz", "cam suyu", "=akü", "akü ", "motosiklet", "moped", "şemsiye", "=priz", "priz ", "cam sileceğ")
         r(Category.KAHVALTI, "örgü peynir", "dil peynir", "çeçil", "coco pops", "mısır gevreğ", "kellogg")
         r(Category.EV, "whiskas", "pedigree", "perfect fit", "felix", "pro plan", "proplan", "reflex", "yaş mama", "kuru mama",
             "kedi mama", "köpek mama", "kedi kum", "yavru kedi")
