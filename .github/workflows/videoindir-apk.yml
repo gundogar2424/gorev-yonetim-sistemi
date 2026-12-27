@@ -36,6 +36,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk ../emulator.apk
           gradle clean assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../video-indir.apk
+          cd .. && zip -j video-indir-apk.zip video-indir.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -56,7 +57,9 @@ jobs:
           body: |
             Paylaşılan bağlantıdaki videoyu Galeri'ye kaydeder.
             İndir, telefonda aç, "bilinmeyen kaynaklara izin ver" deyip kur.
-          files: video-indir.apk
+          files: |
+            video-indir.apk
+            video-indir-apk.zip
           make_latest: false
 
   test:
