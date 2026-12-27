@@ -37,5 +37,9 @@ adb shell "ls -la '/sdcard/Movies/Video İndir'"
 adb pull "/sdcard/Movies/Video İndir" test-cikti/videolar
 adb shell "run-as $A sh -c 'ls -la no_backup/youtubedl-android/yt-dlp; cat shared_prefs/ayar.xml'" | tee test-cikti/guncelleme.txt
 grep -q gecelikGuncelleme test-cikti/guncelleme.txt || { echo "GUNCELLEME BASARISIZ"; sonuc=1; }
+# Her videoda ses (mp4a) ve görüntü (avc1/hvc1/vp09) kaydı olmalı.
+for v in test-cikti/videolar/*.mp4; do
+  if grep -aq mp4a "$v" && grep -aqE "avc1|hvc1|hev1|vp09|av01" "$v"; then echo "SES VAR $v"; else echo "SES YOK $v"; sonuc=1; fi
+done
 [ $sonuc = 0 ] && echo "TEST TAMAM" || echo "TEST BASARISIZ"
 exit $sonuc
