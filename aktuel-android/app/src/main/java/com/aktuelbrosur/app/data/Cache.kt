@@ -36,7 +36,7 @@ fun dealToJson(d: Deal): JSONObject = JSONObject().apply {
     put("m", d.market.name); put("t", d.title); put("b", d.brand); put("s", d.size)
     put("p", d.price); put("i", d.image); put("l", d.link); put("d", d.dateLabel)
     put("st", d.start?.toString() ?: ""); put("en", d.end?.toString() ?: "")
-    put("po", d.posterOnly); put("op", d.oldPrice); put("dc", d.discount); put("c2", d.category.name); put("cg", d.catGuess); put("nt", d.note); put("src", d.source)
+    put("po", d.posterOnly); put("op", d.oldPrice); put("dc", d.discount); put("c2", d.category.name); put("cg", d.catGuess); put("nt", d.note); put("src", d.source); put("is", d.imageSource)
 }
 
 fun dealFromJson(o: JSONObject): Deal? {
@@ -59,6 +59,7 @@ fun dealFromJson(o: JSONObject): Deal? {
             ?: Categorizer.fromName(o.optString("t"), o.optString("b"), o.optString("s")),
         note = o.optString("nt"),
         source = o.optString("src"),
+        imageSource = o.optString("is"),
         catGuess = o.optBoolean("cg", false)
     )
 }

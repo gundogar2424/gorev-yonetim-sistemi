@@ -55,6 +55,8 @@ data class Deal(
     val note: String = "",
     /** Verinin alındığı yer (marketin kendi sitesi değilse kartta yazar), ör. "Aktuelim" */
     val source: String = "",
+    /** Resim başka yerden geldiyse nereden, ör. "broşürden" (kartta yazar) */
+    val imageSource: String = "",
     /** Kategori anahtar kelimeden/kaynaktan değil "en yakın" tahminden geldiyse true (benzerlerle düzeltilebilir) */
     val catGuess: Boolean = Categorizer.byKeyword(title, brand) == null
 ) {

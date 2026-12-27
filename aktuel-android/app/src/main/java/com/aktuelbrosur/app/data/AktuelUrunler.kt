@@ -55,7 +55,8 @@ object AktuelUrunlerSource {
                 if (td.isEmpty()) return@mapNotNull null
                 val name = td[0].text().trim()
                 val price = td.getOrNull(1)?.text().orEmpty().let { Regex("(\\d+(?:\\.\\d{3})*(?:,\\d{1,2})?)").find(it)?.groupValues?.get(1) }
-                if (name.isEmpty()) null
+                // "Kaynak: aktuel-urunler.com" gibi ürün olmayan, fiyatsız satırlar atlanır
+                if (name.isEmpty() || name.startsWith("Kaynak:") || price == null) null
                 else TarimKrediSource.deal(name, price, start, end, label, url, NAME, market = market)
             }
             if (rows.isEmpty()) continue

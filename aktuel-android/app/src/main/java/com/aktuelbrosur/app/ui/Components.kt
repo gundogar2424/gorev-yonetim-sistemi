@@ -41,7 +41,8 @@ import com.aktuelbrosur.app.data.Market
 val LocalShowSource = androidx.compose.runtime.staticCompositionLocalOf { true }
 
 /** Kartın kaynak etiketi: marketin kendi sitesi ya da havuzdaki kaynak (Aktuelim, TGRT Haber…). */
-fun sourceText(d: Deal): String = "Kaynak: " + d.source.ifBlank { "${d.market.label} sitesi" }
+fun sourceText(d: Deal): String = "Kaynak: " + d.source.ifBlank { "${d.market.label} sitesi" } +
+    if (d.imageSource.isNotBlank()) " · Resim: ${d.imageSource}" else ""
 
 /** Başlangıç–bitiş: "3-9 Aralık", "28 Kasım - 4 Aralık"; tek gün: "8 Aralık Salı'dan itibaren"; yoksa "Şu an geçerli". */
 fun dateRangeText(d: Deal): String {

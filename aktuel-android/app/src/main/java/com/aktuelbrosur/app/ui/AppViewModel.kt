@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.aktuelbrosur.app.data.Pool
+import com.aktuelbrosur.app.data.ProductImages
 import com.aktuelbrosur.app.data.Categorizer
 import com.aktuelbrosur.app.data.CatalogResult
 import com.aktuelbrosur.app.data.Cache
@@ -24,6 +25,8 @@ import com.aktuelbrosur.app.data.StoreFinder
 import com.aktuelbrosur.app.notif.Reminder
 import com.aktuelbrosur.app.notif.Reminders
 import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -209,7 +212,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             merged += old.filter { it.market !in markets }
             oldCounts.filterKeys { k -> markets.none { k.startsWith("${it.name}|") } }.forEach { (k, v) -> counts.putIfAbsent(k, v) }
             // KURAL 1 adım 3: anahtar kelimesi tutmayan ürünler benzerlerinin kategorisine
-            val categorized = Categorizer.bySimilar(merged)
+            val categorized = Categorizer.bySimilar(
+                // Resmi olmayan ürünlere broşürden kesilmiş ürün resimleri (aktuel-resimler dalı)
+                withContext(Dispatchers.IO) { ProductImages.apply(merged) }
+            )
             merged.clear(); merged += categorized
             val now = System.currentTimeMillis()
             // Önbellekte yalnızca TAM kataloglar durur
