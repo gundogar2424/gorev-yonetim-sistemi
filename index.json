@@ -1,0 +1,227 @@
+{
+"surum": 1,
+"urunler": [
+{
+"m": "A101",
+"ad": "Torku Yarım Yağlı Yoğurt 2 kg",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/9617689b353a.jpg"
+},
+{
+"m": "A101",
+"ad": "Sütaş Kaymaklı Tava Yoğurt 1 kg",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/75086b91a097.jpg"
+},
+{
+"m": "A101",
+"ad": "Erpiliç Dondurulmuş Piliç Kanat",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/a00ad0198842.jpg"
+},
+{
+"m": "A101",
+"ad": "Beşler Dana Kangal Sucuk 450 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/cc6f90ad02a3.jpg"
+},
+{
+"m": "A101",
+"ad": "Torku Çemensiz Dana Pastırma 120 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/c7aab0412364.jpg"
+},
+{
+"m": "A101",
+"ad": "Torku Dilimli Dana Macar Salam 3x50 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/79fbaf99eafe.jpg"
+},
+{
+"m": "A101",
+"ad": "Banvit Piliç Salam 950 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/db2d4b24911f.jpg"
+},
+{
+"m": "A101",
+"ad": "Ahir Yarım Yağlı Telli Eritme Peyniri 1 kg",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/0a128abd6bf4.jpg"
+},
+{
+"m": "A101",
+"ad": "Peysan Tam Yağlı Taze Süzme Peynir 600 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/018dc09076be.jpg"
+},
+{
+"m": "A101",
+"ad": "Ülker Çokokrem Kakaolu Fındık Kreması 1100 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/0e632c573b2c.jpg"
+},
+{
+"m": "A101",
+"ad": "Altınkılıç Laktozsuz Sade Quark 140 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/10fac515f00e.jpg"
+},
+{
+"m": "A101",
+"ad": "Danone Meyveli Yoğurt 400 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/b209fd732339.jpg"
+},
+{
+"m": "A101",
+"ad": "Eker Ayran 1,5 L",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/f3c15f88d7f0.jpg"
+},
+{
+"m": "A101",
+"ad": "Kühne Cüccü Kornişon Turşu 340 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/36e171aa4e86.jpg"
+},
+{
+"m": "A101",
+"ad": "Tat Sos Çeşitleri (Ranch 220 g / Burger Sos 210 g / Barbekü 250 g)",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/a7328d2be9dc.jpg"
+},
+{
+"m": "A101",
+"ad": "Rios Macaron 120 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/4640d28ef84a.jpg"
+},
+{
+"m": "A101",
+"ad": "Burcu Mısırlı Garnitür Konservesi 570 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/8cc180284bd8.jpg"
+},
+{
+"m": "A101",
+"ad": "Mezzet Meze Çeşitleri 200 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/fbf3e16e7114.jpg"
+},
+{
+"m": "A101",
+"ad": "Burcu Zeytinyağlı Kabak Çiçeği Dolması 100 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/03e2d8edc663.jpg"
+},
+{
+"m": "A101",
+"ad": "Cem Mısır Konservesi 6x150 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/e700df97b8ef.jpg"
+},
+{
+"m": "A101",
+"ad": "Hacıoğlu Dondurulmuş İçli Köfte 320 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/6b8d07e6b75a.jpg"
+},
+{
+"m": "A101",
+"ad": "Koket Dondurulmuş Kadife Pasta 600 g",
+"bas": "2026-12-31",
+"bit": "2027-01-06",
+"resim": "img/a101/f7a4c1d01969.jpg"
+}
+],
+"denenen": [
+{
+"m": "A101",
+"ad": "Sütaş Süzme Yoğurt 750 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Tarabya Rende Mozzarella Peyniri 200 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Tarabya Tam Yağlı Dilimli Tost Peyniri 700 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Alaçatı Zeytinyağlı & Fesleğenli Grissini 200 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Activia Shot Probiyotik İçecek 80 ml",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Activia Probiyotikli Yoğurt 183 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Activia Probiyotik Bowl 150 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Tukaş Ajvar Sos 300 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Danone Bitkisel Yağlı Kremsos 500 ml",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Danette Selection Puding Çeşitleri (122 g / 124 g)",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Lievito Dondurulmuş Alaturka Pizza 505 g",
+"bit": "2027-01-06"
+},
+{
+"m": "A101",
+"ad": "Karpedo Sade Maraş Dondurması 500 ml",
+"bit": "2027-01-06"
+}
+],
+"bakilan": {
+"https://aktuel-urunler.com/a101-31-aralik-2026-aktuel-urunler-katalogu/": [
+6
+]
+},
+"guncelleme": "2026-12-27"
+}
